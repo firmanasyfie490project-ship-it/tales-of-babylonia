@@ -391,8 +391,8 @@ const LOADC = [0xa0603a, 0x8a5a30, 0xc8b090];
 
 // ---------------------------------------------------------------- penjaga Babilonia (helm perunggu, tunik, perisai, tombak)
 /** tinggi sendi pinggul prajurit (poros ayun kaki saat melangkah) */
-const GUARD_HIP = 0.58;
-function guardGeo(tunic: number, legs = true) {
+export const GUARD_HIP = 0.58;
+export function guardGeo(tunic: number, legs = true) {
   // REVISI v28: prajurit patroli lebih GAGAH — bahu lebar ber-pauldron, zirah sisik, jubah, helm berjambul,
   //  wajah jelas (dua mata, alis) & janggut ikal di BAWAH mulut (dulu kotak hitam setinggi mata seperti visor)
   const L: THREE.BufferGeometry[] = [];
@@ -426,9 +426,9 @@ function guardGeo(tunic: number, legs = true) {
   return merge(L);
 }
 /** REVISI v30: bidang wajah prajurit (kepala y 1.66 di lokal badan) — satu geometri dipakai bersama */
-const WAR_FACE = faceDecalGeometry(warriorHeadShape(1.66), FACE_CELL.warrior);
+export const WAR_FACE = faceDecalGeometry(warriorHeadShape(1.66), FACE_CELL.warrior);
 /** REVISI NPC: satu kaki prajurit (betis + pelindung kulit + sandal), poros di pinggul (y = 0) → bisa diayun melangkah */
-function guardLegGeo() {
+export function guardLegGeo() {
   const L: THREE.BufferGeometry[] = [];
   const SK = 0xb07a50;
   put(L, cyl(0.075, 0.06, 0.55, 12), SK, [0, 0.3 - GUARD_HIP, 0]);
