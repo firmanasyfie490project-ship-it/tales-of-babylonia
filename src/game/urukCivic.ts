@@ -34,6 +34,13 @@ import {
   boatRide,
   boatDock,
   BOAT_DECK_Y,
+  GOV_DOORS,
+  GOV_ROOMS,
+  govAt,
+  govLocal,
+  govWorld,
+  govYaw,
+  type GovRoom,
 } from "./urukWorld";
 import {
   loadRomance,
@@ -125,7 +132,16 @@ export const CIVIC = {
 } as const;
 
 export type QuestId =
-  "vendor" | "farmer" | "fisher" | "siduri" | "bakery" | "letter" | "water" | "torch" | "weave" | "boat";
+  | "vendor"
+  | "farmer"
+  | "fisher"
+  | "siduri"
+  | "bakery"
+  | "letter"
+  | "water"
+  | "torch"
+  | "weave"
+  | "boat";
 /** REVISI v28: semua quest harian (urutan = urutan simpan) */
 export const QUEST_IDS: readonly QuestId[] = [
   "vendor",
@@ -252,7 +268,16 @@ export interface CivicState extends CivicSave {
   /** REVISI v28: sedang di dalam rumah (0 = di luar, 1 = rumah, 2 = rumah mewah) */
   home: 0 | 1 | 2;
   /** REVISI v28: transisi layar masuk/keluar rumah */
-  trans: { t: number; home: 0 | 1 | 2; to: [number, number]; yaw: number; moved: boolean } | null;
+  trans: {
+    t: number;
+    home: 0 | 1 | 2;
+    to: [number, number];
+    yaw: number;
+    moved: boolean;
+    /** REVISI v71: teks layar transisi & banner setelah pindah (balai pemerintahan) */
+    fade?: string;
+    banner?: string;
+  } | null;
   /** REVISI v28: pindah posisi tertunda (duduk di kursi / berbaring di kasur / berdiri lagi) */
   tp: { x: number; z: number; y: number | null; yaw: number } | null;
   /** REVISI v28: berbaring/duduk dari mana (titik berdiri saat bangun) */
@@ -353,12 +378,24 @@ let _squad: ResidentPlan | null = null;
 export function squadPlan(): ResidentPlan {
   if (_squad) return _squad;
   const B = facilities().find((F) => F.id === "barracks")!;
-  _squad = { id: "capitano-squad", home: null, work: settle(...facPoint(B, 8, -8)), out: settle(MOAT.o + 9, 6), shift: 0.25 };
+  _squad = {
+    id: "capitano-squad",
+    home: null,
+    work: settle(...facPoint(B, 8, -8)),
+    out: settle(MOAT.o + 9, 6),
+    shift: 0.25,
+  };
   return _squad;
 }
 /** titik kerja fasilitas (lokal kota) */
 const facAt = (id: "hospital" | "barracks", u: number, t: number): [number, number] =>
-  settle(...facPoint(facilities().find((F) => F.id === id)!, u, t));
+  settle(
+    ...facPoint(
+      facilities().find((F) => F.id === id)!,
+      u,
+      t,
+    ),
+  );
 /** REVISI v28: titik tepi sungai untuk memancing — 2.2 m dari bibir air (dulu 4.5 m → pelampung jatuh di tanah) */
 export const FISH_BANK = RIVER_HALF_W + 2.2;
 /** REVISI v35: titik ikan kerja perahu malam (sudut cincin Sungai Eufrat) — tersebar jauh di sepanjang sungai */
@@ -496,7 +533,10 @@ export function civicPlaces() {
       giver: "Juragan Perahu Lugal-banda",
       at: harborLocal(harborFrame().rb - 3.2, -1.6),
       steps: [
-        harborLocal(harborFrame().piers[0]!.u1 - 1.4, (harborFrame().piers[0]!.t0 + harborFrame().piers[0]!.t1) / 2),
+        harborLocal(
+          harborFrame().piers[0]!.u1 - 1.4,
+          (harborFrame().piers[0]!.t0 + harborFrame().piers[0]!.t1) / 2,
+        ),
         riverSpot(BOAT_SPOTS[0]!),
         riverSpot(BOAT_SPOTS[1]!),
         riverSpot(BOAT_SPOTS[2]!),
@@ -653,19 +693,115 @@ export function civicPlaces() {
     yardH = facAt("barracks", 3.2, 13.4);
   const squad = squadPlan();
   const residents: Resident[] = [
-    { id: "anastasya", name: "Anastasya", hero: 0, at: adminA, face: [adminA[0], ADMIN.deskA.s0], act: "read", rom: true },
-    { id: "rinnedottir", name: "Rinnedottir", hero: 1, at: temple, face: [TEMPLE.f, TEMPLE.s], act: "watch", rom: true },
-    { id: "rukkha", name: "Rukkhadevata", hero: 8, at: hosp, face: facAt("hospital", -0.6, 3.5), act: "read", rom: true },
+    {
+      id: "anastasya",
+      name: "Anastasya",
+      hero: 0,
+      at: adminA,
+      face: [adminA[0], ADMIN.deskA.s0],
+      act: "read",
+      rom: true,
+    },
+    {
+      id: "rinnedottir",
+      name: "Rinnedottir",
+      hero: 1,
+      at: temple,
+      face: [TEMPLE.f, TEMPLE.s],
+      act: "watch",
+      rom: true,
+    },
+    {
+      id: "rukkha",
+      name: "Rukkhadevata",
+      hero: 8,
+      at: hosp,
+      face: facAt("hospital", -0.6, 3.5),
+      act: "read",
+      rom: true,
+    },
     { id: "arthur", name: "Arthur", hero: 5, at: yardA, face: yardH, act: "train", rom: false },
-    { id: "heracles", name: "Heracles", hero: 11, at: yardH, face: yardA, act: "train", rom: false },
-    { id: "ali", name: "Ali", hero: 7, at: off(front(18), 1.5, -1.5), face: front(18), act: "idle", rom: false },
-    { id: "ghost", name: "Ghost", hero: 6, at: off(torches[1]!, -3, 0), face: torches[1]!, act: "watch", rom: false },
-    { id: "capitano", name: "Il Capitano", hero: 2, at: squad.work, face: facAt("barracks", 0, -8), act: "watch", rom: false },
-    { id: "pierro", name: "Pierro", hero: 3, at: adminP, face: [adminP[0], ADMIN.deskP.s0], act: "read", rom: false },
-    { id: "xbalaque", name: "Xbalaque", hero: 10, at: off(band(0, 1.4, 0.15), 0, 0), face: band(0, 1.46, 0.5), act: "watch", rom: false },
-    { id: "ninsun", name: "Ninsun", hero: null, at: off(qAt("vendor"), 1.2, 1.6), face: qAt("vendor"), act: "idle", rom: true },
-    { id: "ninlil", name: "Ninlil", hero: null, at: off(qAt("water"), -1.2, 1.6), face: qAt("water"), act: "idle", rom: true },
-    { id: "amagestin", name: "Ama-gestin", hero: null, at: off(qAt("weave"), 1.4, -1.4), face: qAt("weave"), act: "idle", rom: true },
+    {
+      id: "heracles",
+      name: "Heracles",
+      hero: 11,
+      at: yardH,
+      face: yardA,
+      act: "train",
+      rom: false,
+    },
+    {
+      id: "ali",
+      name: "Ali",
+      hero: 7,
+      at: off(front(18), 1.5, -1.5),
+      face: front(18),
+      act: "idle",
+      rom: false,
+    },
+    {
+      id: "ghost",
+      name: "Ghost",
+      hero: 6,
+      at: off(torches[1]!, -3, 0),
+      face: torches[1]!,
+      act: "watch",
+      rom: false,
+    },
+    {
+      id: "capitano",
+      name: "Il Capitano",
+      hero: 2,
+      at: squad.work,
+      face: facAt("barracks", 0, -8),
+      act: "watch",
+      rom: false,
+    },
+    {
+      id: "pierro",
+      name: "Pierro",
+      hero: 3,
+      at: adminP,
+      face: [adminP[0], ADMIN.deskP.s0],
+      act: "read",
+      rom: false,
+    },
+    {
+      id: "xbalaque",
+      name: "Xbalaque",
+      hero: 10,
+      at: off(band(0, 1.4, 0.15), 0, 0),
+      face: band(0, 1.46, 0.5),
+      act: "watch",
+      rom: false,
+    },
+    {
+      id: "ninsun",
+      name: "Ninsun",
+      hero: null,
+      at: off(qAt("vendor"), 1.2, 1.6),
+      face: qAt("vendor"),
+      act: "idle",
+      rom: true,
+    },
+    {
+      id: "ninlil",
+      name: "Ninlil",
+      hero: null,
+      at: off(qAt("water"), -1.2, 1.6),
+      face: qAt("water"),
+      act: "idle",
+      rom: true,
+    },
+    {
+      id: "amagestin",
+      name: "Ama-gestin",
+      hero: null,
+      at: off(qAt("weave"), 1.4, -1.4),
+      face: qAt("weave"),
+      act: "idle",
+      rom: true,
+    },
   ];
   // REVISI v32 (HERO PENGHUNI BEBAS BERJALAN): pekerjaan, rumah masing-masing (pintu rumah terdekat dari tempat kerja,
   //  tak ada dua penghuni serumah) & tempat santai siang — sebagian keluar gerbang ke padang pasir / tepi Efrat.
@@ -698,14 +834,21 @@ export function civicPlaces() {
     // REVISI v70: ruang administrasi di teras istana (tak terjangkau peta rute jalan) → langsung di meja 06.00–18.30;
     //  Il Capitano memimpin barisan prajurit (rencana bersama squadPlan)
     if (r.id === "anastasya" || r.id === "pierro") {
-      r.plan = { id: r.id, home: null, work: r.at, out: null, shift: r.id === "pierro" ? 0.5 : 0.8 };
+      r.plan = {
+        id: r.id,
+        home: null,
+        work: r.at,
+        out: null,
+        shift: r.id === "pierro" ? 0.5 : 0.8,
+      };
       return;
     }
     if (r.id === "capitano") {
       r.plan = squad;
       return;
     }
-    const h = housesNear(r.at, 6, 0, 10).find((d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36)) ?? null;
+    const h =
+      housesNear(r.at, 6, 0, 10).find((d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36)) ?? null;
     if (h) taken.push(h);
     r.plan = { id: r.id, home: h, work: r.at, out: j.out, shift: ((i * 0.37) % 1) * 1.2 };
   });
@@ -1276,10 +1419,18 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   };
   const { x, z } = inp;
   // REVISI v35: pengaman perahu — quest perahu batal/dihukum → turun ke dermaga; quest perahu tanpa perahu → ulang naik
-  if (boatRide() && !(c.quest?.id === "boat" && c.quest.i >= 1 && c.quest.i < questDef("boat").steps.length)) {
+  if (
+    boatRide() &&
+    !(c.quest?.id === "boat" && c.quest.i >= 1 && c.quest.i < questDef("boat").steps.length)
+  ) {
     setBoatRide(false);
     out.tele = W2(questDef("boat").steps[0]!);
-  } else if (!boatRide() && c.quest?.id === "boat" && c.quest.i >= 1 && c.quest.i < questDef("boat").steps.length)
+  } else if (
+    !boatRide() &&
+    c.quest?.id === "boat" &&
+    c.quest.i >= 1 &&
+    c.quest.i < questDef("boat").steps.length
+  )
     c.quest.i = 0;
   // REVISI v28: layar transisi MASUK / KELUAR RUMAH (gelap ±0.4 dtk → pindah → terang ±0.4 dtk)
   if (c.trans) {
@@ -1291,9 +1442,11 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
       c.home = tr.home;
       out.tele = tr.to;
       out.teleYaw = tr.yaw;
-      out.banner = tr.home
-        ? `${HOMES[tr.home - 1]!.name.toUpperCase()} — KASUR: TIDUR · KURSI: DUDUK SANTAI`
-        : null;
+      out.banner = tr.banner
+        ? tr.banner
+        : tr.home
+          ? `${HOMES[tr.home - 1]!.name.toUpperCase()} — KASUR: TIDUR · KURSI: DUDUK SANTAI`
+          : null;
     }
     if (tr.t >= CIVIC.fadeT) c.trans = null;
   }
@@ -1567,17 +1720,65 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (at(H.exitAt, 2.6)) o.push({ id: "home:exit", label: "KELUAR RUMAH" });
     return o;
   }
+  // REVISI v71: DI DALAM BALAI PEMERINTAHAN — pintu keluar & tangga dalam antar-lantai
+  const G = govAt(x, z);
+  if (G) {
+    const [u, v] = govLocal(G, x, z);
+    const at = (p: [number, number], r: number) => (p[0] - u) ** 2 + (p[1] - v) ** 2 < r * r;
+    if (at(G.stairAt, 2.8))
+      o.push(
+        G.floor === 1
+          ? { id: "gov:up", label: "NAIK KE LANTAI 2 — ADMINISTRASI & KEUANGAN" }
+          : { id: "gov:down", label: "TURUN KE LANTAI 1 — PENGADILAN & PERPUSTAKAAN" },
+      );
+    if (at(G.exitAt, 2.8)) {
+      if (G.floor === 1) o.push({ id: "gov:out1", label: "KELUAR BALAI PEMERINTAHAN" });
+      else if (palaceAllowed(c)) o.push({ id: "gov:out2", label: "KELUAR KE TERAS ISTANA" });
+      else
+        o.push({
+          id: "none",
+          label: "PENGAWAL: PINTU TERAS KHUSUS PEJABAT — TURUN LEWAT LANTAI 1",
+        });
+    }
+    return o;
+  }
   const P = civicPlaces();
+  // REVISI v71: pintu Balai Pemerintahan — lantai 1 (serambi kaki istana, terbuka untuk rakyat) & lantai 2 (teras 1)
+  {
+    const busyG = c.wanted > 0 || c.chasers.length > 0;
+    const D = GOV_DOORS;
+    if (near(D.f1.at, x, z, D.f1.r) && !onTop(x, z))
+      o.push(
+        busyG
+          ? { id: "none", label: "PENGAWAL BALAI: BURONAN DILARANG MASUK!" }
+          : { id: "gov:in1", label: "MASUK BALAI PEMERINTAHAN (LANTAI 1)" },
+      );
+    if (
+      near(D.f2.at, x, z, D.f2.r) &&
+      Math.abs(exploreFloor(x, z) - (CY + ZIG.tiers[0]!.top)) < 1.5
+    )
+      o.push(
+        busyG
+          ? { id: "none", label: "PENGAWAL BALAI: BURONAN DILARANG MASUK!" }
+          : { id: "gov:in2", label: "MASUK LANTAI 2 — ADMINISTRASI NEGARA & KEUANGAN" },
+      );
+  }
   for (const q of P.quests) {
     if (q.id === "siduri") continue; // hanya lewat menu Siduri
     if (!near(q.at, x, z)) continue;
     if (c.quest?.id === q.id) continue;
     if (questDoneToday(c, q.id)) o.push({ id: "none", label: `${q.giver}: SUDAH CUKUP HARI INI` });
     else if (q.id === "boat" && !boatOpen(civicHour(c)))
-      o.push({ id: "none", label: `${q.giver.toUpperCase()}: PERAHU BERANGKAT MALAM (${jobHoursLabel("fish")})` });
+      o.push({
+        id: "none",
+        label: `${q.giver.toUpperCase()}: PERAHU BERANGKAT MALAM (${jobHoursLabel("fish")})`,
+      });
     // REVISI v37: pemberi quest PULANG di luar jam kerjanya → quest tidak tersedia
     else if (!questOpen(q.id, civicHour(c)))
-      o.push({ id: "none", label: `${q.giver.toUpperCase()} SUDAH PULANG — BUKA ${jobHoursLabel(QUEST_JOB[q.id]!)}` });
+      o.push({
+        id: "none",
+        label: `${q.giver.toUpperCase()} SUDAH PULANG — BUKA ${jobHoursLabel(QUEST_JOB[q.id]!)}`,
+      });
     else if (!c.quest && c.wanted === 0)
       o.push({ id: `quest:${q.id}`, label: `KERJA: ${q.name.toUpperCase()} (+${q.reward})` });
   }
@@ -1586,7 +1787,10 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (c.wanted > 0) o.push({ id: "none", label: "PENJAGA: PERGI, BURONAN!" });
     // REVISI v37: Siduri hanya melayani di jam kerja istana (kecuali ada panggilan resmi Raja)
     else if (c.meet < 0 && !c.summon && !questOpen("siduri", civicHour(c)))
-      o.push({ id: "none", label: `PENJAGA: SIDURI SUDAH BERISTIRAHAT — KEMBALI ${jobHoursLabel("palace")}` });
+      o.push({
+        id: "none",
+        label: `PENJAGA: SIDURI SUDAH BERISTIRAHAT — KEMBALI ${jobHoursLabel("palace")}`,
+      });
     else if (c.meet < 0) o.push({ id: "siduri:call", label: "TEMUI SIDURI" });
     else {
       if (c.summon) o.push({ id: "siduri:audience", label: "MENGHADAP RAJA (PANGGILAN RESMI)" });
@@ -1605,7 +1809,8 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
   // REVISI v30: INTERAKSI SOSIAL — ngobrol, puji/goda, hadiah, nyatakan perasaan, kencan (jeda ringan anti-spam)
   const rid = romNearId(c, x, z);
   if (rid) {
-    if (c.wanted > 0) o.push({ id: "none", label: `${romTarget(rid)!.name.toUpperCase()} MENJAUHI BURONAN` });
+    if (c.wanted > 0)
+      o.push({ id: "none", label: `${romTarget(rid)!.name.toUpperCase()} MENJAUHI BURONAN` });
     else o.push(...romanceOptions(c.rom, rid, Date.now(), c.gold));
   }
   if ((c.audience || c.summon) && nearThrone(x, z) && nextHonor(c))
@@ -1650,7 +1855,13 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
         : { id: "home:lux", label: "MASUK RUMAH MEWAH" },
     );
   // REVISI v37: pasar tutup (tak ada pedagang) → tidak ada yang bisa dicuri
-  if (c.stealCd <= 0 && c.wanted < 2 && jobOpen("market", civicHour(c)) && inCity(x, z) && !onTop(x, z)) {
+  if (
+    c.stealCd <= 0 &&
+    c.wanted < 2 &&
+    jobOpen("market", civicHour(c)) &&
+    inCity(x, z) &&
+    !onTop(x, z)
+  ) {
     const [f, s] = toLocal(x, z);
     if (urukLayout().stalls.some((st) => dist2([st.f, st.s], f, s) < 3.8 * 3.8))
       o.push({ id: "steal", label: "CURI DAGANGAN" });
@@ -1705,6 +1916,55 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
       yaw: H.spawn.yaw,
       moved: false,
     };
+    return null;
+  }
+  // REVISI v71: masuk / keluar / naik-turun Balai Pemerintahan (layar transisi sama dengan rumah)
+  if (id.startsWith("gov:")) {
+    const F1 = GOV_ROOMS[0]!,
+      F2 = GOV_ROOMS[1]!;
+    const go = (to: [number, number], yaw: number, fade: string, banner: string) => {
+      c.trans = { t: 0, home: 0, to, yaw, moved: false, fade, banner };
+      return null;
+    };
+    const into = (G: GovRoom, sp: { u: number; v: number; du: number; dv: number }) =>
+      [govWorld(G, sp.u, sp.v), govYaw(sp.du, sp.dv)] as const;
+    const outYaw = (p: [number, number], df: number, ds: number) => {
+      const [ax, az] = W2(p),
+        [bx, bz] = toWorld(p[0] + df, p[1] + ds);
+      return Math.atan2(bx - ax, bz - az);
+    };
+    if (id === "gov:in1") {
+      const [to, yaw] = into(F1, F1.spawn);
+      return go(to, yaw, "Memasuki Balai Pemerintahan…", `${F1.name.toUpperCase()} — LANTAI 1`);
+    }
+    if (id === "gov:in2") {
+      const [to, yaw] = into(F2, F2.spawn);
+      return go(to, yaw, "Memasuki lantai 2…", `${F2.name.toUpperCase()} — LANTAI 2`);
+    }
+    if (id === "gov:up") {
+      const [to, yaw] = into(F2, F2.stairSpawn);
+      return go(to, yaw, "Menaiki tangga istana…", `${F2.name.toUpperCase()} — LANTAI 2`);
+    }
+    if (id === "gov:down") {
+      const [to, yaw] = into(F1, F1.stairSpawn);
+      return go(to, yaw, "Menuruni tangga istana…", `${F1.name.toUpperCase()} — LANTAI 1`);
+    }
+    if (id === "gov:out1")
+      return go(
+        W2(GOV_DOORS.f1.out),
+        outYaw(GOV_DOORS.f1.out, 0, -1),
+        "Keluar balai…",
+        "HALAMAN ISTANA RAJA GILGAMESH",
+      );
+    if (id === "gov:out2") {
+      c.lastOk = W2(GOV_DOORS.f2.out);
+      return go(
+        W2(GOV_DOORS.f2.out),
+        outYaw(GOV_DOORS.f2.out, 0, -1),
+        "Keluar ke teras…",
+        "TERAS ISTANA — RUANG ADMINISTRASI",
+      );
+    }
     return null;
   }
   if (id === "home:exit") {
@@ -1872,7 +2132,15 @@ export interface CivicHud {
   /** REVISI v28: layar transisi masuk/keluar rumah — kegelapan 0..1 & teks */
   fade: { k: number; text: string } | null;
   /** REVISI v30: status hubungan target sosial terdekat */
-  rel: { name: string; stage: string; p: number; next: number | null; dating: boolean; mood: Mood | null; likes: string | null } | null;
+  rel: {
+    name: string;
+    stage: string;
+    p: number;
+    next: number | null;
+    dating: boolean;
+    mood: Mood | null;
+    likes: string | null;
+  } | null;
   /** REVISI v30: daftar hubungan ringkas (hanya yang sudah dikenal) */
   rels: RelRow[];
   /** REVISI v32: penghuni terdekat — nama, pekerjaan & kegiatan sekarang */
@@ -1881,42 +2149,83 @@ export interface CivicHud {
 /** REVISI v70: kalimat hero penghuni sesuai kegiatan (dipilih bergiliran tiap setengah jam kota) */
 const SAY: Record<string, Resident["say"]> = {
   anastasya: {
-    work: ["Pajak gandum musim ini sudah kucatat. Jangan ganggu hitunganku, ya.", "Lumbung istana cukup sampai musim banjir berikutnya.", "Ada urusan dengan perbendaharaan Raja? Bicaralah singkat."],
-    walk: ["Aku harus segera ke ruang administrasi.", "Hari ini banyak tablet yang harus kuperiksa."],
+    work: [
+      "Pajak gandum musim ini sudah kucatat. Jangan ganggu hitunganku, ya.",
+      "Lumbung istana cukup sampai musim banjir berikutnya.",
+      "Ada urusan dengan perbendaharaan Raja? Bicaralah singkat.",
+    ],
+    walk: [
+      "Aku harus segera ke ruang administrasi.",
+      "Hari ini banyak tablet yang harus kuperiksa.",
+    ],
     rest: ["Sesekali aku juga butuh angin sungai."],
   },
   rinnedottir: {
-    work: ["Semoga Anu melindungi langkahmu, Firman.", "Persembahan pagi sudah kunaikkan ke puncak kuil.", "Bintang malam ini akan cerah. Para dewa sedang tenang."],
+    work: [
+      "Semoga Anu melindungi langkahmu, Firman.",
+      "Persembahan pagi sudah kunaikkan ke puncak kuil.",
+      "Bintang malam ini akan cerah. Para dewa sedang tenang.",
+    ],
     walk: ["Aku pergi menyiapkan doa senja.", "Kuil tak boleh sepi terlalu lama."],
     rest: ["Air Efrat juga anugerah para dewa."],
   },
   rukkha: {
-    work: ["Ada yang terluka? Bawa ke ranjang dekat jendela.", "Ramuan daun kurma ini meredakan demam.", "Kebun herbal butuh disiram sebelum siang."],
-    walk: ["Aku harus kembali ke rumah sakit.", "Persediaan obat menipis, aku mencari tanaman di tepi sungai."],
+    work: [
+      "Ada yang terluka? Bawa ke ranjang dekat jendela.",
+      "Ramuan daun kurma ini meredakan demam.",
+      "Kebun herbal butuh disiram sebelum siang.",
+    ],
+    walk: [
+      "Aku harus kembali ke rumah sakit.",
+      "Persediaan obat menipis, aku mencari tanaman di tepi sungai.",
+    ],
     rest: ["Tanah tepi sungai ini kaya akan tanaman obat."],
   },
   arthur: {
-    work: ["Kuda-kuda rendah! Pertahanan dimulai dari kaki.", "Prajurit Uruk tidak boleh lengah sedetik pun.", "Mau ikut berlatih? Pedangku tidak akan menahan diri."],
+    work: [
+      "Kuda-kuda rendah! Pertahanan dimulai dari kaki.",
+      "Prajurit Uruk tidak boleh lengah sedetik pun.",
+      "Mau ikut berlatih? Pedangku tidak akan menahan diri.",
+    ],
     walk: ["Barak menungguku."],
     rest: ["Istirahat juga bagian dari latihan."],
   },
   heracles: {
-    work: ["Angkat lagi! Otot tak tumbuh dari mengeluh!", "Seratus putaran lagi sebelum makan siang!", "Kau kuat, Firman? Buktikan di lapangan latihan."],
+    work: [
+      "Angkat lagi! Otot tak tumbuh dari mengeluh!",
+      "Seratus putaran lagi sebelum makan siang!",
+      "Kau kuat, Firman? Buktikan di lapangan latihan.",
+    ],
     walk: ["Aku lapar. Pasar pasti punya daging bakar."],
     rest: ["Sedikit kurma dan anggur, lalu kembali latihan."],
   },
   capitano: {
-    work: ["Barisan rapat! Mata ke depan!", "Prajurit, periksa tombak dan perisai kalian.", "Pasukan Uruk siap menjaga kota siang dan malam."],
+    work: [
+      "Barisan rapat! Mata ke depan!",
+      "Prajurit, periksa tombak dan perisai kalian.",
+      "Pasukan Uruk siap menjaga kota siang dan malam.",
+    ],
     walk: ["Barisan, maju! Jaga langkah!", "Patroli menuju istana. Jangan menghalangi jalan."],
     rest: ["Prajuritku, tetap waspada."],
   },
   pierro: {
-    work: ["Setiap dekret Raja harus tertulis rapi di tanah liat.", "Laporan ladang dari seluruh wilayah sudah tiba.", "Arsip ini lebih tua dari tembok kota."],
+    work: [
+      "Setiap dekret Raja harus tertulis rapi di tanah liat.",
+      "Laporan ladang dari seluruh wilayah sudah tiba.",
+      "Arsip ini lebih tua dari tembok kota.",
+    ],
     walk: ["Ruang administrasi tidak berjalan sendiri."],
     rest: ["Bahkan juru tulis perlu menghirup udara."],
   },
 };
-const DOING = ["Di rumah", "Berangkat kerja", "Sedang bekerja", "Jalan-jalan", "Bersantai", "Pulang ke rumah"];
+const DOING = [
+  "Di rumah",
+  "Berangkat kerja",
+  "Sedang bekerja",
+  "Jalan-jalan",
+  "Bersantai",
+  "Pulang ke rumah",
+];
 function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
   if (c.home) return null;
   const [f, s] = toLocal(x, z),
@@ -1931,11 +2240,22 @@ function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
     if (d < bd) {
       bd = d;
       const out = Math.hypot(ps.f, ps.s) > WALL_R + 4;
-      const L = r.say ? (ps.phase === 2 ? r.say.work : ps.phase === 4 ? r.say.rest : r.say.walk) : null;
+      const L = r.say
+        ? ps.phase === 2
+          ? r.say.work
+          : ps.phase === 4
+            ? r.say.rest
+            : r.say.walk
+        : null;
       best = {
         name: r.name,
         role: r.role,
-        doing: r.id === "capitano" && ps.moving ? "Memimpin patroli prajurit" : out && ps.phase === 4 ? "Bersantai di luar Uruk" : DOING[ps.phase]!,
+        doing:
+          r.id === "capitano" && ps.moving
+            ? "Memimpin patroli prajurit"
+            : out && ps.phase === 4
+              ? "Bersantai di luar Uruk"
+              : DOING[ps.phase]!,
         say: L && L.length ? L[Math.floor(hr * 2) % L.length]! : null,
       };
     }
@@ -2049,11 +2369,13 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
             0,
             Math.min(1, 1 - Math.abs(c.trans.t - CIVIC.fadeT / 2) / (CIVIC.fadeT / 2)),
           ),
-          text: c.trans.home
-            ? c.trans.home === 2
-              ? "Memasuki rumah mewah…"
-              : "Memasuki rumah…"
-            : "Keluar rumah…",
+          text:
+            c.trans.fade ??
+            (c.trans.home
+              ? c.trans.home === 2
+                ? "Memasuki rumah mewah…"
+                : "Memasuki rumah…"
+              : "Keluar rumah…"),
         }
       : null,
   };
@@ -2138,7 +2460,11 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
       x: wx,
       z: wz,
       // REVISI v37: ikon quest hanya tampil saat pemberi quest sedang bekerja
-      on: q.id !== "siduri" && !questDoneToday(c, q.id) && c.quest?.id !== q.id && questOpen(q.id, V.hour),
+      on:
+        q.id !== "siduri" &&
+        !questDoneToday(c, q.id) &&
+        c.quest?.id !== q.id &&
+        questOpen(q.id, V.hour),
     };
   });
   // pose karakter
