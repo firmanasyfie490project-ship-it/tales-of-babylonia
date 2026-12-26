@@ -690,6 +690,15 @@ export function createOasisArena(R: number) {
           col += uSunCol * (pow(sd, 240.0) * 2.6 + pow(sd, 28.0) * 0.18);
           float streak = smoothstep(0.72, 0.95, n2(vec2(across * 22.0, along * 0.08 - uT * 0.6))) * mid;   // garis arus halus
           col += vec3(0.6, 0.7, 0.7) * streak * 0.05 * (1.0 - uNight * 0.7);
+          // REVISI v60: AIR SUNGAI HD — gelap di alur dalam (tengah), buih tipis bergerak di sepanjang tebing,
+          //  kilau kecil terpecah riak (siang) / pantulan bulan lembut (malam)
+          float deepK = smoothstep(0.45, 0.95, mid);
+          col *= 1.0 - deepK * 0.22;
+          float bank = 1.0 - smoothstep(0.08, 0.28, mid);
+          float foam = smoothstep(0.55, 0.85, n2(vec2(across * 40.0, along * 0.9 - uT * 1.3)) * 0.7 + n2(vW.xz * 1.7 + uT * 0.4) * 0.5) * bank;
+          col = mix(col, vec3(0.86, 0.9, 0.86) * (1.0 - uNight * 0.7), foam * 0.32);
+          float glint = pow(n2(vW.xz * 3.1 + g * 6.0 + uT * 0.8), 14.0) * pow(sd, 6.0);
+          col += uSunCol * glint * mix(1.4, 0.5, uNight);
           float ends = smoothstep(0.0, 40.0, along) * (1.0 - smoothstep(uLen - 40.0, uLen, along));
           col = mix(col, uFogC, smoothstep(uFogN, uFogF, length(cameraPosition - vW)));
           gl_FragColor = vec4(col, smoothstep(0.0, 0.16, mid) * 0.95 * ends);
