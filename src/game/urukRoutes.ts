@@ -16,6 +16,11 @@ export interface ResidentPlan {
   out: Pt | null;
   /** jam berangkat dasar (dibuat bervariasi per penghuni) */
   shift: number;
+  /** REVISI v72: jam pulang (default 18.5 + shift) */
+  offAt?: number;
+  /** REVISI v72: PATROLI terjadwal — dari jam `from` sampai `to` (boleh melewati tengah malam) berkeliling rute tertutup
+   *  `loop` (lokal kota, titik pertama = titik berangkat). Di luar jam itu jadwal biasa berlaku. */
+  patrol?: { from: number; to: number; loop: Pt[]; speed?: number };
 }
 export interface ResidentPose {
   f: number;
@@ -26,7 +31,7 @@ export interface ResidentPose {
   moving: boolean;
   /** di dalam rumah (malam) → tidak tampil */
   inside: boolean;
-  /** 0 rumah · 1 berangkat kerja · 2 bekerja · 3 jalan-jalan · 4 santai · 5 pulang */
+  /** 0 rumah · 1 berangkat kerja · 2 bekerja · 3 jalan-jalan · 4 santai · 5 pulang · 6 patroli (REVISI v72) */
   phase: number;
 }
 
@@ -259,8 +264,37 @@ function legsOf(p: ResidentPlan): Leg[] {
     L.push({ from: p.work, to: p.out, dep: 11.5 + sh, phase: 3, stay: 4 });
     L.push({ from: p.out, to: p.work, dep: 14.5 + sh, phase: 1, stay: 2 });
   }
-  if (p.home) L.push({ from: p.work, to: p.home, dep: 18.5 + sh, phase: 5, stay: 0 });
+  if (p.home) L.push({ from: p.work, to: p.home, dep: p.offAt ?? 18.5 + sh, phase: 5, stay: 0 });
   return L;
+}
+/** REVISI v72: rute patroli tertutup (A* antar titik jaga → tetap di jalan, tidak menembus rumah) */
+const patrolCache = new WeakMap<ResidentPlan, Route | null>();
+export function patrolRoute(p: ResidentPlan): Route | null {
+  if (!p.patrol) return null;
+  if (patrolCache.has(p)) return patrolCache.get(p)!;
+  const W = p.patrol.loop;
+  const pts: Pt[] = [];
+  for (let i = 0; i < W.length; i++) {
+    const R = routeBetween(W[i]!, W[(i + 1) % W.length]!);
+    const seg = R ? R.pts : [W[i]!, W[(i + 1) % W.length]!];
+    for (const q of seg)
+      if (!pts.length || Math.hypot(q[0] - pts[pts.length - 1]![0], q[1] - pts[pts.length - 1]![1]) > 0.3) pts.push(q);
+  }
+  let r: Route | null = null;
+  if (pts.length > 1) {
+    const cum = [0];
+    for (let k = 1; k < pts.length; k++)
+      cum.push(cum[k - 1]! + Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]));
+    r = { pts, cum, len: cum[cum.length - 1]! };
+  }
+  patrolCache.set(p, r);
+  return r;
+}
+/** sedang dalam jam patroli? */
+export function onPatrol(p: ResidentPlan, hour: number) {
+  const P = p.patrol;
+  if (!P || hour < 0) return false;
+  return P.from <= P.to ? hour >= P.from && hour < P.to : hour >= P.from || hour < P.to;
 }
 /** rute tiap kaki perjalanan disimpan per rencana → tanpa alokasi per frame */
 const legCache = new WeakMap<ResidentPlan, (Leg & { R: Route | null })[]>();
@@ -283,6 +317,22 @@ export function residentPose(p: ResidentPlan, hour: number, o: ResidentPose = bl
     o.s = p.work[1];
     o.phase = 2;
     return o;
+  }
+  // REVISI v72: JAM PATROLI — berjalan keliling rute tertutup (fase 6), kembali ke titik berangkat tiap putaran
+  if (onPatrol(p, hour)) {
+    const R = patrolRoute(p);
+    if (R && R.len > 1) {
+      const P = p.patrol!,
+        win = (P.to - P.from + 24) % 24 || 24,
+        el = (hour - P.from + 24) % 24;
+      // jumlah putaran utuh per jam jaga → akhir jam jaga tepat kembali di titik berangkat (tanpa "teleport")
+      const laps = Math.max(1, Math.round((win * RES_WALK * (P.speed ?? 0.85)) / R.len));
+      const d = ((el / win) * laps * R.len) % R.len;
+      along(R, d, o);
+      o.moving = true;
+      o.phase = 6;
+      return o;
+    }
   }
   for (const lg of legs) {
     const R = lg.R;
