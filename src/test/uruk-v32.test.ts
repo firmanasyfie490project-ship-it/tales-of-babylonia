@@ -15,7 +15,8 @@ describe("Uruk v32", () => {
     const P = civicPlaces();
     // REVISI v70: Anastasya & Pierro bekerja di Ruang Administrasi (teras istana) & Il Capitano memimpin barisan
     //  prajurit — sengaja tanpa rumah di peta rute (pulang = tidak tampil di luar jam kerja)
-    const NO_HOME = ["anastasya", "pierro", "capitano"];
+    // REVISI v72: Heracles jaga malam 21.00–07.00 → siang tinggal & melatih di barak (tanpa rumah sendiri)
+    const NO_HOME = ["anastasya", "pierro", "capitano", "heracles"];
     const heroes = P.residents.filter((r) => r.hero !== null && !NO_HOME.includes(r.id));
     expect(heroes.length).toBeGreaterThan(5);
     const homes = new Set<string>();
