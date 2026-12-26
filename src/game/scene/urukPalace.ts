@@ -300,8 +300,8 @@ interface TierOpt {
   stairW: number;
   plinth: boolean;
   frieze: boolean;
-  /** pintu kerajaan di muka mana saja (nf, ns) */
-  doors: [number, number][];
+  /** pintu kerajaan di muka mana saja (nf, ns) — REVISI v71: opsional [.., alas pintu (y dunia), tinggi maks.] */
+  doors: [number, number, number?, number?][];
   rail: number | null;
   bay: number;
   win: WinFn;
@@ -330,16 +330,24 @@ function tier(B: Bld, o: TierOpt, fires: [number, number, number, number][]) {
   let yFr = yWall0;
   for (const [nf, ns] of FACES) {
     const isFront = nf === 1;
-    const door = o.doors.some(([a, b]) => a === nf && b === ns);
+    const dsp = o.doors.find(([a, b]) => a === nf && b === ns),
+      door = !!dsp,
+      lowDoor = dsp?.[2] !== undefined;
     // FRIEZE relief singa & banteng di kaki (bukan muka depan bertangga)
     if (o.frieze && !isFront) {
       const h = 3.2,
         y = CY + 3.25,
         n = Math.floor((H * 2 - 2) / (h * 2));
       const wpan = (H * 2 - 2) / n;
-      B.face("sand", cf, cs, nf, ns, 0, H + 0.35, y - 0.25, H * 2 + 0.4, 0.25, 0.8);
-      B.face("sand", cf, cs, nf, ns, 0, H + 0.35, y + h, H * 2 + 0.4, 0.3, 0.8, 0xfff0d8);
-      B.face("gold", cf, cs, nf, ns, 0, H + 0.72, y + h + 0.3, H * 2 + 0.3, 0.12, 0.12);
+      // REVISI v71: pintu rendah (Balai Pemerintahan) memotong pita frieze → pita dibangun 2 segmen di kiri-kanan pintu
+      const segs: [number, number][] = lowDoor
+        ? [-1, 1].map((e) => [e * (6.6 + (H + 0.2 - 6.6) / 2), H + 0.2 - 6.6] as [number, number])
+        : [[0, H * 2 + 0.4]];
+      for (const [su, sw] of segs) {
+        B.face("sand", cf, cs, nf, ns, su, H + 0.35, y - 0.25, sw, 0.25, 0.8);
+        B.face("sand", cf, cs, nf, ns, su, H + 0.35, y + h, sw, 0.3, 0.8, 0xfff0d8);
+        B.face("gold", cf, cs, nf, ns, su, H + 0.72, y + h + 0.3, sw - 0.1, 0.12, 0.12);
+      }
       for (let k = 0; k < n; k++) {
         const u = -H + 1 + (k + 0.5) * wpan;
         if (door && Math.abs(u) < 6.5) continue;
@@ -431,8 +439,8 @@ function tier(B: Bld, o: TierOpt, fires: [number, number, number, number][]) {
     }
     // PINTU KERAJAAN perunggu: bingkai batu kapur, ambang roset emas, lengkung emas
     if (door) {
-      const dy = yFr,
-        dh = Math.min(11, yWall1 - dy - 2.5),
+      const dy = dsp?.[2] ?? yFr,
+        dh = Math.min(dsp?.[3] ?? 11, yWall1 - dy - 2.5),
         dw = 5.4;
       B.face("brick", cf, cs, nf, ns, 0, H - 0.2, dy, dw + 0.4, dh + 1.2, 0.6, 0x5a4038); // relung gelap
       B.face("bronze", cf, cs, nf, ns, -dw / 4, H + 0.05, dy, dw / 2 - 0.06, dh, 0.25);
@@ -616,14 +624,18 @@ export function buildPalaceComplex(
         stairW: S.w + 0.6,
         plinth: i === 0,
         frieze: i === 0,
+        // REVISI v71: pintu sisi kiri teras 1 kini PINTU BALAI PEMERINTAHAN (alas di serambi berundak, bisa dimasuki);
+        //  teras 2 sisi kiri mendapat pintu lantai 2 di belakang Ruang Administrasi (lebih rendah dari atapnya)
         doors:
           i === 0
             ? [
                 [0, 1],
-                [0, -1],
+                [0, -1, CY + W.GOV_PORCH.top, 7.2],
                 [-1, 0],
               ]
-            : [],
+            : i === 1
+              ? [[0, -1, CY + Zg.tiers[0]!.top, 4.1]]
+              : [],
         rail: W.TERRACE_RAIL.gaps[i]!,
         bay: 5.2,
         win,
@@ -680,9 +692,19 @@ export function buildPalaceComplex(
     B.box("cedar", cf, (A.s0 + A.s1) / 2 + 0.05, T1 + A.h, D + 0.5, 0.45, L + 0.8, 0xc89a6a);
     B.box("lime", cf, A.s0 - 0.05, T1 + A.h + 0.45, 0.5, 0.35, L + 1, 0xffffff);
     for (let k = 0; k < 8; k++)
-      B.box("cedar", A.f0 + 1.6 + (k * (L - 3.2)) / 7, (A.s0 + A.s1) / 2 + 0.1, T1 + A.h - 0.4, D - 0.4, 0.4, 0.4, 0x9a6a42);
+      B.box(
+        "cedar",
+        A.f0 + 1.6 + (k * (L - 3.2)) / 7,
+        (A.s0 + A.s1) / 2 + 0.1,
+        T1 + A.h - 0.4,
+        D - 0.4,
+        0.4,
+        0.4,
+        0x9a6a42,
+      );
     // tiang ujung (sesuai kotak tabrakan)
-    for (const ef of [A.f0, A.f1]) for (const cs of [A.s0 + 2.6, A.s1 - 1.6]) B.column(ef, cs, T1, A.h, 0.35);
+    for (const ef of [A.f0, A.f1])
+      for (const cs of [A.s0 + 2.6, A.s1 - 1.6]) B.column(ef, cs, T1, A.h, 0.35);
     // papan nama berlapis emas di atas kedua bukaan
     for (const ef of [A.f0, A.f1]) {
       B.box("lapis", ef, (A.s0 + A.s1) / 2, T1 + A.h - 1.2, 3.4, 0.7, 0.12, 0xffffff);
@@ -697,14 +719,17 @@ export function buildPalaceComplex(
         tf = (t.f0 + t.f1) / 2,
         ts = (t.s0 + t.s1) / 2;
       B.box("cedar", tf, ts, T1 + 0.82, t.s1 - t.s0, 0.12, t.f1 - t.f0, 0x8a5a32);
-      for (const lf of [t.f0 + 0.3, tf, t.f1 - 0.3]) for (const ls of [t.s0 + 0.2, t.s1 - 0.2]) B.box("cedar", lf, ls, T1 + 0.05, 0.14, 0.77, 0.14, 0x6a4222);
+      for (const lf of [t.f0 + 0.3, tf, t.f1 - 0.3])
+        for (const ls of [t.s0 + 0.2, t.s1 - 0.2])
+          B.box("cedar", lf, ls, T1 + 0.05, 0.14, 0.77, 0.14, 0x6a4222);
       for (let k = 0; k < 10; k++) {
         const kf = t.f0 + 0.9 + k * ((t.f1 - t.f0 - 1.8) / 9);
         B.box("sand", kf, ts + (k % 2 ? 0.22 : -0.22), T1 + 0.94, 0.32, 0.06, 0.48, 0xc89a6a);
         B.box("sand", kf + 0.3, ts, T1 + 0.94, 0.2, 0.05, 0.3, 0xb88a5a);
       }
       // bangku juru tulis di kedua sisi
-      for (const bs of [t.s0 - 0.75, t.s1 + 0.75]) B.box("cedar", tf, bs, T1 + 0.05, 0.4, 0.42, t.f1 - t.f0 - 1, 0x7a4a2a);
+      for (const bs of [t.s0 - 0.75, t.s1 + 0.75])
+        B.box("cedar", tf, bs, T1 + 0.05, 0.4, 0.42, t.f1 - t.f0 - 1, 0x7a4a2a);
     }
     // meja Anastasya (bendahara: timbangan perunggu & kantong) & meja Pierro (gulungan & tablet)
     for (const d of [A.deskA, A.deskP]) {
@@ -714,30 +739,186 @@ export function buildPalaceComplex(
       B.box("gold", df, ds, T1 + 0.87, d.s1 - d.s0 - 0.2, 0.05, d.f1 - d.f0 - 0.2, 0xffffff);
       B.box("sand", df - 0.5, ds, T1 + 0.92, 0.36, 0.06, 0.5, 0xc89a6a);
     }
-    B.geo("bronze", new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), 0xffffff, A.deskA.f0 + 0.6, (A.deskA.s0 + A.deskA.s1) / 2, T1 + 1.17);
-    B.box("bronze", A.deskA.f0 + 0.6, (A.deskA.s0 + A.deskA.s1) / 2, T1 + 1.4, 0.06, 0.04, 0.7, 0xffffff);
-    for (const sd of [-1, 1]) B.geo("bronze", new THREE.CylinderGeometry(0.14, 0.1, 0.05, 10), 0xffffff, A.deskA.f0 + 0.6 + sd * 0.33, (A.deskA.s0 + A.deskA.s1) / 2, T1 + 1.25);
-    B.geo("cedar", new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8), 0xeadcc0, A.deskP.f1 - 0.6, (A.deskP.s0 + A.deskP.s1) / 2, T1 + 0.97, [0, 0, PI / 2]);
+    B.geo(
+      "bronze",
+      new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6),
+      0xffffff,
+      A.deskA.f0 + 0.6,
+      (A.deskA.s0 + A.deskA.s1) / 2,
+      T1 + 1.17,
+    );
+    B.box(
+      "bronze",
+      A.deskA.f0 + 0.6,
+      (A.deskA.s0 + A.deskA.s1) / 2,
+      T1 + 1.4,
+      0.06,
+      0.04,
+      0.7,
+      0xffffff,
+    );
+    for (const sd of [-1, 1])
+      B.geo(
+        "bronze",
+        new THREE.CylinderGeometry(0.14, 0.1, 0.05, 10),
+        0xffffff,
+        A.deskA.f0 + 0.6 + sd * 0.33,
+        (A.deskA.s0 + A.deskA.s1) / 2,
+        T1 + 1.25,
+      );
+    B.geo(
+      "cedar",
+      new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8),
+      0xeadcc0,
+      A.deskP.f1 - 0.6,
+      (A.deskP.s0 + A.deskP.s1) / 2,
+      T1 + 0.97,
+      [0, 0, PI / 2],
+    );
     // rak arsip tablet: rangka cedar 3 papan, deretan tablet berwarna tanah liat
     for (const sh of A.shelves) {
       const sf = (sh.f0 + sh.f1) / 2,
         ss = (sh.s0 + sh.s1) / 2,
         sl = sh.f1 - sh.f0;
       B.box("cedar", sf, ss - 0.3, T1 + 0.05, 0.12, 2.55, sl, 0x6a4222);
-      for (const ef of [sh.f0, sh.f1]) B.box("cedar", ef, ss, T1 + 0.05, sh.s1 - sh.s0, 2.55, 0.12, 0x6a4222);
+      for (const ef of [sh.f0, sh.f1])
+        B.box("cedar", ef, ss, T1 + 0.05, sh.s1 - sh.s0, 2.55, 0.12, 0x6a4222);
       for (const yy of [0.15, 0.95, 1.75]) {
         B.box("cedar", sf, ss, T1 + yy, sh.s1 - sh.s0, 0.06, sl, 0x8a5a32);
         for (let k = 0; k < Math.floor(sl / 0.42); k++) {
           const tint = [0xc89a6a, 0xb07c4a, 0xd8b080][(k + Math.round(yy * 10)) % 3]!;
-          B.box("sand", sh.f0 + 0.3 + k * 0.42, ss + 0.05, T1 + yy + 0.06, 0.08, 0.5 + (k % 3) * 0.06, 0.32, tint);
+          B.box(
+            "sand",
+            sh.f0 + 0.3 + k * 0.42,
+            ss + 0.05,
+            T1 + yy + 0.06,
+            0.08,
+            0.5 + (k % 3) * 0.06,
+            0.32,
+            tint,
+          );
         }
       }
     }
     // 2 anglo perunggu di dekat bukaan (api kecil, batch api bersama)
     for (const ef of [A.f0 + 2.4, A.f1 - 2.4]) {
-      B.geo("bronze", new THREE.CylinderGeometry(0.4, 0.22, 0.9, 10), 0xffffff, ef, A.s1 - 0.9, T1 + 0.5);
+      B.geo(
+        "bronze",
+        new THREE.CylinderGeometry(0.4, 0.22, 0.9, 10),
+        0xffffff,
+        ef,
+        A.s1 - 0.9,
+        T1 + 0.5,
+      );
       fires.push([ef, A.s1 - 0.9, T1 + 1.05, 0.9]);
     }
+  }
+  // ---- REVISI v71: SERAMBI BERUNDAK PINTU BALAI PEMERINTAHAN (kaki istana sisi kiri, menghadap jembatan parit)
+  //  landasan batu kapur bertepi emas + 6 anak tangga paving (persis W.GOV_PORCH = tabrakan), pipi tangga bata berpita
+  //  lazuardi bertutup emas, 2 tiang lazuardi berkepala emas, papan nama lazuardi-emas & 2 anglo api di pipi tangga.
+  {
+    const Q = W.GOV_PORCH,
+      run = (Q.land - Q.s1) / Q.n,
+      wd = Q.half * 2;
+    B.box("sand", 0, (Q.land + Q.s0) / 2, CY - 0.3, Q.s0 - Q.land, Q.top + 0.3, wd, 0xfff4e0);
+    B.box(
+      "pave",
+      0,
+      (Q.land + Q.s0) / 2,
+      CY + Q.top - 0.04,
+      Q.s0 - Q.land - 0.1,
+      0.06,
+      wd - 0.2,
+      0xf6ead6,
+    );
+    B.box("gold", 0, Q.land + 0.07, CY + Q.top - 0.08, 0.14, 0.1, wd);
+    for (let k = 0; k < Q.n; k++) {
+      const top = (Q.top * (Q.n - k)) / (Q.n + 1),
+        sc = Q.land - (k + 0.5) * run;
+      B.box("pave", 0, sc, CY - 0.3, run + 0.02, top + 0.3, wd, k % 2 ? 0xeebc84 : 0xe8b47c);
+      B.box("lime", 0, sc - run / 2 + 0.06, CY + top - 0.07, 0.12, 0.08, wd + 0.02);
+    }
+    // pipi tangga (kiri-kanan) + pita lazuardi + tutup emas + anglo
+    for (const e of [-1, 1]) {
+      const pf = e * (Q.half + 0.45),
+        len = Q.s0 - Q.s1;
+      B.box("brick", pf, (Q.s0 + Q.s1) / 2, CY - 0.3, len, Q.top + 1.3, 0.9, 0xf2dcc6);
+      B.box("lapis", pf, (Q.s0 + Q.s1) / 2, CY + Q.top + 0.35, len + 0.02, 0.32, 0.94);
+      B.box("gold", pf, (Q.s0 + Q.s1) / 2, CY + Q.top + 0.96, len + 0.1, 0.1, 1.04);
+      B.geo(
+        "bronze",
+        new THREE.CylinderGeometry(0.42, 0.24, 0.8, 12),
+        0xffffff,
+        pf,
+        Q.s1 + 0.6,
+        CY + Q.top + 1.4,
+      );
+      fires.push([pf, Q.s1 + 0.6, CY + Q.top + 1.95, 0.8]);
+      // tiang lazuardi mengapit pintu di landasan
+      B.column(e * 4.3, Q.land + 0.75, CY + Q.top, 7.6, 0.38, "lapis");
+    }
+    // papan nama di atas pintu: lazuardi berbingkai emas + 3 roset
+    B.face(
+      "lapis",
+      0,
+      0,
+      0,
+      -1,
+      0,
+      Zg.tiers[0]!.half + 0.95,
+      CY + Q.top + 7.4 + 1.55,
+      6.6,
+      0.9,
+      0.1,
+    );
+    B.face(
+      "gold",
+      0,
+      0,
+      0,
+      -1,
+      0,
+      Zg.tiers[0]!.half + 1.0,
+      CY + Q.top + 7.4 + 1.5,
+      6.9,
+      0.08,
+      0.12,
+    );
+    B.face(
+      "gold",
+      0,
+      0,
+      0,
+      -1,
+      0,
+      Zg.tiers[0]!.half + 1.0,
+      CY + Q.top + 7.4 + 2.47,
+      6.9,
+      0.08,
+      0.12,
+    );
+    for (const q of [-2, 0, 2])
+      B.geo(
+        "gold",
+        sph(0.2, 10, 8),
+        0xffffff,
+        q,
+        -(Zg.tiers[0]!.half + 1.05),
+        CY + Q.top + 7.4 + 2.0,
+        ROT,
+        [1, 1, 0.4],
+      );
+    // permadani merah dari landasan ke pintu
+    B.box(
+      "glaze",
+      0,
+      (Q.land + Q.s0) / 2 + 0.2,
+      CY + Q.top + 0.02,
+      Q.s0 - Q.land - 0.6,
+      0.03,
+      2.6,
+      0x8a2a22,
+    );
   }
   // ---- TANGGA AGUNG: pijakan paving, bibir batu kapur, muka tegak, pagar bata-lazuardi-emas
   {
