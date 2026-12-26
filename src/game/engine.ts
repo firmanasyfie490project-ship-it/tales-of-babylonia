@@ -10,6 +10,8 @@ import {
   exploreZone,
   homeAt,
   homeWorld,
+  govAt,
+  govWorld,
   HOMES,
   setExploreActive,
   urukLayout,
@@ -131,6 +133,7 @@ const _escP = [0, 0, 0],
   _escD = [0, 0, 0],
   _escO = [0, 0];
 
+let _lastGov: ReturnType<typeof govAt> = null;
 export const FX = {
   SLASH: 0,
   RING: 1,
@@ -947,15 +950,52 @@ export interface ShadowState {
   /** sisa detik "Sovereign of the Obsidian Night" (T) */
   odT: number;
   /** E Blink: Backstab — menghilang di (ox,oz) → muncul di belakang target (bx,bz) → tebas punggung */
-  blink: { t: number; tid: number; ox: number; oz: number; bx: number; bz: number; yaw: number; done: boolean } | null;
+  blink: {
+    t: number;
+    tid: number;
+    ox: number;
+    oz: number;
+    bx: number;
+    bz: number;
+    yaw: number;
+    done: boolean;
+  } | null;
   /** Q Hundred Azure Threads: ratusan benang biru dari titik (x,z) */
-  threads: { t: number; x: number; z: number; ids: number[]; tick: number; hit: boolean; a0?: number; pts?: { x: number; z: number; up: boolean; d: number }[] } | null;
+  threads: {
+    t: number;
+    x: number;
+    z: number;
+    ids: number[];
+    tick: number;
+    hit: boolean;
+    a0?: number;
+    pts?: { x: number; z: number; up: boolean; d: number }[];
+  } | null;
   /** REVISI v41 — C Abyssal Bloodthorn: duri slime hitam dari tanah di (x,z); w1/w2 = gelombang sudah mengenai */
-  spikes?: { t: number; x: number; z: number; ids: number[]; w1: boolean; w2: boolean; seed: number } | null;
+  spikes?: {
+    t: number;
+    x: number;
+    z: number;
+    ids: number[];
+    w1: boolean;
+    w2: boolean;
+    seed: number;
+  } | null;
   /** jeda skill C */
   cCd?: number;
   /** R Shadow Blink Thrust: n = tusukan yang sudah keluar, win = sisa jendela tekan; t = detik sejak tusukan terakhir */
-  stab: { n: number; win: number; t: number; x: number; z: number; ox: number; oz: number; yaw: number; tid: number; q?: boolean } | null;
+  stab: {
+    n: number;
+    win: number;
+    t: number;
+    x: number;
+    z: number;
+    ox: number;
+    oz: number;
+    yaw: number;
+    tid: number;
+    q?: boolean;
+  } | null;
   /** jejak kedipan teleport (afterimage bayangan) dari (ox,oz) ke (x,z) */
   tele: { ox: number; oz: number; x: number; z: number; y: number; t: number }[];
   /** ULTIMATE: I Am... Obsidian Blue Atomic — barier (0..dome) → ledakan (dome..dome+blast) */
@@ -1294,7 +1334,6 @@ export function startGame(g: Game) {
   g.phase = "playing";
 }
 
-
 // Resolve Math.random at call time so deterministic rule tests can mock it.
 const rnd = () => Math.random();
 const TAU = Math.PI * 2;
@@ -1531,7 +1570,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       }
       if (hit.crit)
         hit.damage *=
-          (1 + CRIT.damage + lost * HERC.god.cdPer + (last ? HERC.god.lastCd : 0)) / (1 + CRIT.damage);
+          (1 + CRIT.damage + lost * HERC.god.cdPer + (last ? HERC.god.lastCd : 0)) /
+          (1 + CRIT.damage);
     }
   }
   // kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
@@ -1735,15 +1775,15 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   let d = o.pure
     ? hit.damage
     : divinePunishment(hit.damage, e.vulnT > 0) *
-    (e.shredT > 0 ? 1 / (1 - COMBAT.shred) : 1) *
-    (e.staggerT > 0 ? 1.25 : 1) *
-    kingDefDown *
-    armorDown *
-    qinWeak *
-    qinRecoil *
-    (e.boss === 6 && e.kind === 2 && e.phase === 3 && e.vulnT > 0
-      ? 1 / (1 - CYRUS.tired.defDown)
-      : 1);
+      (e.shredT > 0 ? 1 / (1 - COMBAT.shred) : 1) *
+      (e.staggerT > 0 ? 1.25 : 1) *
+      kingDefDown *
+      armorDown *
+      qinWeak *
+      qinRecoil *
+      (e.boss === 6 && e.kind === 2 && e.phase === 3 && e.vulnT > 0
+        ? 1 / (1 - CYRUS.tired.defDown)
+        : 1);
   if (g.practice && e.boss === ENKIDU_BOSS && !o.pure) d = enkiduDefend(g, e, d, source, o.c);
   let shown = d;
   if (!o.pure && shieldActive(e.shield, e.bindT > 0)) {
@@ -2529,14 +2569,14 @@ function doAttack(g: Game) {
           ? 10
           : 8
         : g.active === FIRMAN_HERO && g.firman.swordT > 0
-        ? FIRMAN.sword.steps
-        : g.active === XBAL_HERO && g.xbal.auraT > 0
-          ? 7
-          : g.active === HERC_HERO
-            ? g.herc.rageT > 0
-              ? 6
-              : HERC.atk.dmg.length
-            : 4);
+          ? FIRMAN.sword.steps
+          : g.active === XBAL_HERO && g.xbal.auraT > 0
+            ? 7
+            : g.active === HERC_HERO
+              ? g.herc.rageT > 0
+                ? 6
+                : HERC.atk.dmg.length
+              : 4);
 }
 
 function doSkill(g: Game) {
@@ -6243,7 +6283,17 @@ function shadowDispatch(
   else if (skill && h.eCd <= 0) shadowBlink(g, h);
   else if (burst && h.qCd <= 0) shadowThreads(g, h);
   else if (skill2 && h.rCd <= 0 && !S.stab) {
-    S.stab = { n: 0, win: SH.stab.window, t: 9, x: p.x, z: p.z, ox: p.x, oz: p.z, yaw: p.yaw, tid: -1 };
+    S.stab = {
+      n: 0,
+      win: SH.stab.window,
+      t: 9,
+      x: p.x,
+      z: p.z,
+      ox: p.x,
+      oz: p.z,
+      yaw: p.yaw,
+      tid: -1,
+    };
     shadowThrust(g);
   } else if (skill3 && (h.tCd ?? 0) <= 0) shadowSovereign(g, h);
   else if (skill5 && (S.cCd ?? 0) <= 0 && !S.spikes) shadowSpikes(g);
@@ -6337,14 +6387,24 @@ function shadowAttack(g: Game, s: number) {
     }
     if (k === 9) {
       const len = O.waveLen * 1.4;
-      lineDamage(g, p.x + fx * O.range * 0.6, p.z + fz * O.range * 0.6, p.x + fx * len, p.z + fz * len, O.waveW, dmg * O.waveMul, {
-        ...hit,
-        reaction: false,
-      });
+      lineDamage(
+        g,
+        p.x + fx * O.range * 0.6,
+        p.z + fz * O.range * 0.6,
+        p.x + fx * len,
+        p.z + fz * len,
+        O.waveW,
+        dmg * O.waveMul,
+        {
+          ...hit,
+          reaction: false,
+        },
+      );
       S.waves.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, len, od: true });
     }
     g.enemies.forEach((e, i) => {
-      if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, k === 9 ? 18 : 10, k === 9);
+      if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6)
+        shadowBleed(g, e, p.yaw, k === 9 ? 18 : 10, k === 9);
     });
     S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 20 + k, r: O.range });
     if (!g.explore && !spin) {
@@ -6372,7 +6432,14 @@ function shadowAttack(g: Game, s: number) {
   const before = g.enemies.map((e) => e.hitT);
   // REVISI v48: SEMUA jurus memakai PEDANG — 2 & 6 tusukan menerjang (jangkauan sedikit lebih jauh), 4 tebasan putar
   if (k === 4) areaDamage(g, p.x, p.z, A.range * 0.85, dmg, SHADOW_HIT);
-  else meleeArc(g, k === 2 || k === 6 ? A.range * 1.12 : A.range, k === 2 || k === 6 ? 0.55 : k === 3 ? A.half * 1.25 : A.half, dmg, SHADOW_HIT);
+  else
+    meleeArc(
+      g,
+      k === 2 || k === 6 ? A.range * 1.12 : A.range,
+      k === 2 || k === 6 ? 0.55 : k === 3 ? A.half * 1.25 : A.half,
+      dmg,
+      SHADOW_HIT,
+    );
   if (wave) {
     const len = A.waveLen * (k === 7 ? 1.25 : 1);
     const ex = p.x + fx * len,
@@ -6389,9 +6456,18 @@ function shadowAttack(g: Game, s: number) {
     g.shake = Math.max(g.shake, k === 7 ? 0.3 : 0.2);
   }
   g.enemies.forEach((e, i) => {
-    if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, k === 7 ? 12 : 7, k === 7);
+    if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6)
+      shadowBleed(g, e, p.yaw, k === 7 ? 12 : 7, k === 7);
   });
-  S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 10 + k, r: wave ? A.range * 1.05 : A.range });
+  S.slashes.push({
+    x: p.x,
+    y: p.y + 1.1,
+    z: p.z,
+    yaw: p.yaw,
+    t: 0,
+    k: 10 + k,
+    r: wave ? A.range * 1.05 : A.range,
+  });
   if (!g.explore && k !== 4) {
     p.x += fx * (k === 2 || k === 6 ? 0.9 : 0.4);
     p.z += fz * (k === 2 || k === 6 ? 0.9 : 0.4);
@@ -6417,7 +6493,13 @@ function shadowBlink(g: Game, h: Game["heroes"][number]) {
     const ul = Math.hypot(ux, uz) || 1;
     ux /= ul;
     uz /= ul;
-    const q = shadowSpot(g, tgt.x + ux * (tgt.r + B.back), tgt.z + uz * (tgt.r + B.back), tgt.x - ux * (tgt.r + B.back), tgt.z - uz * (tgt.r + B.back));
+    const q = shadowSpot(
+      g,
+      tgt.x + ux * (tgt.r + B.back),
+      tgt.z + uz * (tgt.r + B.back),
+      tgt.x - ux * (tgt.r + B.back),
+      tgt.z - uz * (tgt.r + B.back),
+    );
     bx = q.x;
     bz = q.z;
     yaw = Math.atan2(tgt.x - bx, tgt.z - bz);
@@ -6455,7 +6537,12 @@ function shadowThreads(g: Game, h: Game["heroes"][number]) {
   for (let i = pts.length; i < Q.n; i++) {
     const a = a0 + i * 2.39996,
       rr = Q.r * (0.12 + 0.85 * Math.sqrt((i + 0.5) / Q.n));
-    pts.push({ x: p.x + Math.sin(a) * rr, z: p.z + Math.cos(a) * rr, up: i % 2 === 1, d: 0.05 + Math.random() * 0.3 });
+    pts.push({
+      x: p.x + Math.sin(a) * rr,
+      z: p.z + Math.cos(a) * rr,
+      up: i % 2 === 1,
+      d: 0.05 + Math.random() * 0.3,
+    });
   }
   S.threads = { t: 0, x: p.x, z: p.z, ids: [], tick: 0, hit: false, a0, pts };
   p.castT = Math.max(p.castT, 0.55);
@@ -6517,7 +6604,16 @@ function shadowThrust(g: Game) {
     fz = Math.cos(p.yaw);
   const dmg = last ? T.last : T.dmg;
   const before = g.enemies.map((e) => e.hitT);
-  lineDamage(g, p.x, p.z, p.x + fx * 4.2, p.z + fz * 4.2, last ? 1.6 : 1.0, dmg, last ? { ...SHADOW_HIT, crit: true } : SHADOW_HIT);
+  lineDamage(
+    g,
+    p.x,
+    p.z,
+    p.x + fx * 4.2,
+    p.z + fz * 4.2,
+    last ? 1.6 : 1.0,
+    dmg,
+    last ? { ...SHADOW_HIT, crit: true } : SHADOW_HIT,
+  );
   g.enemies.forEach((e, i) => {
     if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, last ? 18 : 7, last);
   });
@@ -6635,7 +6731,10 @@ function shadowUpdate(g: Game, dt: number) {
         shadowBleed(g, e, Math.atan2(e.x - b.x, e.z - b.z), 12, e.kind === 2);
       }
       g.shake = Math.max(g.shake, 0.3);
-      g.banner = { text: `HUNDRED AZURE THREADS — ${b.ids.length} MUSUH TERIKAT · DEF −${Math.round(Q.defDown * 100)}%`, t: 1.6 };
+      g.banner = {
+        text: `HUNDRED AZURE THREADS — ${b.ids.length} MUSUH TERIKAT · DEF −${Math.round(Q.defDown * 100)}%`,
+        t: 1.6,
+      };
       sfx(g, "shadow_pierce");
     }
     if (b.hit) {
@@ -6672,7 +6771,13 @@ function shadowUpdate(g: Game, dt: number) {
           e.rootX = e.x;
           e.rootZ = e.z;
         }
-        shadowBleed(g, e, Math.atan2(e.x - k.x, e.z - k.z) + Math.PI, big ? 20 : 12, big || e.kind === 2);
+        shadowBleed(
+          g,
+          e,
+          Math.atan2(e.x - k.x, e.z - k.z) + Math.PI,
+          big ? 20 : 12,
+          big || e.kind === 2,
+        );
       }
       return n;
     };
@@ -10406,7 +10511,8 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   const arthurLocked =
     (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) ||
     (g.active === FIRMAN_HERO && !!g.firman.jet) ||
-    (g.active === FIRMAN_HERO && (!!g.firman.shadow?.atomic || (!!g.firman.shadow?.blink && !g.firman.shadow.blink.done))) ||
+    (g.active === FIRMAN_HERO &&
+      (!!g.firman.shadow?.atomic || (!!g.firman.shadow?.blink && !g.firman.shadow.blink.done))) ||
     !!g.lovers ||
     xbalBusy(g) ||
     hercBusy(g);
@@ -10597,15 +10703,16 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     if (airborne) {
       cx = tx;
       cz = tz;
-    } else for (let i = 1; i <= n; i++) {
-      const wx2 = exOx + ((tx - exOx) * i) / n,
-        wz2 = exOz + ((tz - exOz) * i) / n;
-      const [ex, ez] = exploreStep(cx, cz, wx2, wz2, g.exploreY ?? 0);
-      if (Math.abs(ex - wx2) + Math.abs(ez - wz2) > 0.02) hit = true;
-      cx = ex;
-      cz = ez;
-      if (hit && p.dashT > 0) break;
-    }
+    } else
+      for (let i = 1; i <= n; i++) {
+        const wx2 = exOx + ((tx - exOx) * i) / n,
+          wz2 = exOz + ((tz - exOz) * i) / n;
+        const [ex, ez] = exploreStep(cx, cz, wx2, wz2, g.exploreY ?? 0);
+        if (Math.abs(ex - wx2) + Math.abs(ez - wz2) > 0.02) hit = true;
+        cx = ex;
+        cz = ez;
+        if (hit && p.dashT > 0) break;
+      }
     p.x = cx;
     p.z = cz;
     if (hit && p.dashT > 0) p.dashT = 0;
@@ -10636,6 +10743,22 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
         p.dashT = 0;
       }
     }
+    // REVISI v71: pengaman Balai Pemerintahan — terdorong keluar kantong ruang (efek/skill) → kembali ke titik muncul
+    if (g.civic && !g.civic.trans) {
+      const gv = govAt(p.x, p.z);
+      if (gv) _lastGov = gv;
+      else if (_lastGov && !inHome) {
+        const L = _lastGov;
+        _lastGov = null;
+        if (Math.abs(p.x - L.x) < 120 && Math.abs(p.z - L.z) < 120) {
+          const [gx, gz] = govWorld(L, L.spawn.u, L.spawn.v);
+          p.x = gx;
+          p.z = gz;
+          p.dashT = 0;
+          _lastGov = L;
+        }
+      }
+    } else if (g.civic?.trans) _lastGov = null;
     const ry = exploreRideY(p.x, p.z);
     if (airborne && g.firman.shadow) g.exploreY = g.firman.shadow.alt;
     else if (ry < 1e3) g.exploreY = Math.max(0, Math.min(60, ry));
@@ -14930,7 +15053,8 @@ export function setPracticeExplore(g: Game, on: boolean) {
     sfx(g, "switch");
   } else {
     if (g.civic) saveCivic(g.civic);
-    if (preExploreHero >= 0 && g.heroes[preExploreHero] && !g.heroLocked[preExploreHero]) g.active = preExploreHero;
+    if (preExploreHero >= 0 && g.heroes[preExploreHero] && !g.heroLocked[preExploreHero])
+      g.active = preExploreHero;
     preExploreHero = -1;
     g.civic = null;
     g.civicLock = false;
