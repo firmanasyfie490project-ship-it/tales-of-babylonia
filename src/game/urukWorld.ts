@@ -722,10 +722,37 @@ export const inFrontSand = (f: number, s: number) => Math.abs(Math.atan2(s, f)) 
 /** Kerangka fasilitas di luar tembok: pusat sudut lokal `a`, rentang radial r0..r1, setengah lebar tangensial `hw`.
  *  Koordinat dalam fasilitas: u = radial dari pusat (+ ke arah sungai), t = tangensial (+ berlawanan jarum jam).
  *  SATU sumber tata letak: yang digambar (scene/urukFacilities.ts) = yang ditabrak (kotak di urukLayout). */
-export interface FacSolid { u: number; t: number; hu: number; ht: number; h: number; kind: string }
-export interface Facility { id: "hospital" | "barracks"; name: string; a: number; r0: number; r1: number; hw: number; solids: FacSolid[] }
-const _box = (u0: number, u1: number, t0: number, t1: number, h: number, kind: string): FacSolid => ({
-  u: (u0 + u1) / 2, t: (t0 + t1) / 2, hu: (u1 - u0) / 2, ht: (t1 - t0) / 2, h, kind,
+export interface FacSolid {
+  u: number;
+  t: number;
+  hu: number;
+  ht: number;
+  h: number;
+  kind: string;
+}
+export interface Facility {
+  id: "hospital" | "barracks";
+  name: string;
+  a: number;
+  r0: number;
+  r1: number;
+  hw: number;
+  solids: FacSolid[];
+}
+const _box = (
+  u0: number,
+  u1: number,
+  t0: number,
+  t1: number,
+  h: number,
+  kind: string,
+): FacSolid => ({
+  u: (u0 + u1) / 2,
+  t: (t0 + t1) / 2,
+  hu: (u1 - u0) / 2,
+  ht: (t1 - t0) / 2,
+  h,
+  kind,
 });
 let _fac: Facility[] | null = null;
 /** RUMAH SAKIT (tabib Rukkhadevata) di sisi kiri antara tembok & sungai, BARAK MILITER (Arthur & Heracles) di sisi kanan */
@@ -753,25 +780,48 @@ export function facilities(): Facility[] {
   for (const t of [-25, -18, -11]) bs.push(_box(-12.6, -7.4, t - 2.2, t + 2.2, 2.6, "tent"));
   bs.push(_box(6, 14, -28.5, -20, 4.2, "hut"));
   for (const t of [-24, -16]) bs.push(_box(1.8, 2.6, t - 2, t + 2, 2.1, "rack"));
-  for (let k = 0; k < 5; k++) bs.push(_box(-4.4, -3.6, 2 + k * 5 - 0.4, 2 + k * 5 + 0.4, 1.9, "dummy"));
-  for (let k = 0; k < 4; k++) bs.push(_box(12.8, 13.3, 3 + k * 6 - 0.8, 3 + k * 6 + 0.8, 2.2, "target"));
+  for (let k = 0; k < 5; k++)
+    bs.push(_box(-4.4, -3.6, 2 + k * 5 - 0.4, 2 + k * 5 + 0.4, 1.9, "dummy"));
+  for (let k = 0; k < 4; k++)
+    bs.push(_box(12.8, 13.3, 3 + k * 6 - 0.8, 3 + k * 6 + 0.8, 2.2, "target"));
   for (const t of [-6, 27]) bs.push(_box(-14.3, -13.7, t - 0.3, t + 0.3, 7, "banner"));
   _fac = [
-    { id: "hospital", name: "Rumah Sakit Uruk", a: PI / 2 + 0.34, r0: 246, r1: 268, hw: 15, solids: hs },
-    { id: "barracks", name: "Barak Militer Uruk", a: -(PI / 2 + 0.36), r0: 246, r1: 278, hw: 30, solids: bs },
+    {
+      id: "hospital",
+      name: "Rumah Sakit Uruk",
+      a: PI / 2 + 0.34,
+      r0: 246,
+      r1: 268,
+      hw: 15,
+      solids: hs,
+    },
+    {
+      id: "barracks",
+      name: "Barak Militer Uruk",
+      a: -(PI / 2 + 0.36),
+      r0: 246,
+      r1: 278,
+      hw: 30,
+      solids: bs,
+    },
   ];
   return _fac;
 }
 /** titik lokal kota (f, s) dari koordinat fasilitas (u, t) */
 export function facPoint(F: Facility, u: number, t: number): [number, number] {
-  const c = Math.cos(F.a), sn = Math.sin(F.a), rc = (F.r0 + F.r1) / 2;
+  const c = Math.cos(F.a),
+    sn = Math.sin(F.a),
+    rc = (F.r0 + F.r1) / 2;
   return [c * (rc + u) - sn * t, sn * (rc + u) + c * t];
 }
 /** fasilitas yang memuat titik lokal (f, s) (pad = tepi tambahan) */
 export function facilityAt(f: number, s: number, pad = 0): Facility | null {
   for (const F of facilities()) {
-    const c = Math.cos(F.a), sn = Math.sin(F.a), rc = (F.r0 + F.r1) / 2;
-    const u = f * c + s * sn - rc, t = -f * sn + s * c;
+    const c = Math.cos(F.a),
+      sn = Math.sin(F.a),
+      rc = (F.r0 + F.r1) / 2;
+    const u = f * c + s * sn - rc,
+      t = -f * sn + s * c;
     if (Math.abs(u) <= (F.r1 - F.r0) / 2 + pad && Math.abs(t) <= F.hw + pad) return F;
   }
   return null;
@@ -779,17 +829,31 @@ export function facilityAt(f: number, s: number, pad = 0): Facility | null {
 /** RUANG ADMINISTRASI ISTANA — aula panjang beratap di teras 1 sisi kiri (s < 0) istana, di antara dinding teras 2
  *  (|s| = 40) & pagar tepi teras 1. Ujung timur/barat terbuka (masuk dari teras depan lewat celah paviliun sudut). */
 export const ADMIN = {
-  f0: -15, f1: 15, s0: -48.8, s1: -40.3, h: 6,
+  f0: -15,
+  f1: 15,
+  s0: -48.8,
+  s1: -40.3,
+  h: 6,
   /** meja juru tulis panjang, meja Anastasya (bendahara) & meja Pierro (juru tulis agung) */
   table: { f0: -7.5, f1: 7.5, s0: -45.3, s1: -44.1 },
   deskA: { f0: -12, f1: -9.6, s0: -46.4, s1: -44.6 },
   deskP: { f0: 9.6, f1: 12, s0: -46.4, s1: -44.6 },
   /** rak tablet tanah liat menempel dinding luar */
-  shelves: [ { f0: -13.5, f1: -3, s0: -48.4, s1: -47.6 }, { f0: 3, f1: 13.5, s0: -48.4, s1: -47.6 } ],
+  shelves: [
+    { f0: -13.5, f1: -3, s0: -48.4, s1: -47.6 },
+    { f0: 3, f1: 13.5, s0: -48.4, s1: -47.6 },
+  ],
 };
-export const inAdminHall = (f: number, s: number) => f > ADMIN.f0 && f < ADMIN.f1 && s > ADMIN.s0 && s < ADMIN.s1;
+export const inAdminHall = (f: number, s: number) =>
+  f > ADMIN.f0 && f < ADMIN.f1 && s > ADMIN.s0 && s < ADMIN.s1;
 /** JALAN PERBATASAN: dari ujung luar dua jembatan samping (±3π/4) lurus ke GERBANG BATAS wilayah yang masih terkunci. */
-export interface BorderRoad { id: string; region: string; a: number; r0: number; r1: number }
+export interface BorderRoad {
+  id: string;
+  region: string;
+  a: number;
+  r0: number;
+  r1: number;
+}
 export const BORDER_ROADS: BorderRoad[] = [
   { id: "north", region: "Wilayah Kish (Utara)", a: (3 * PI) / 4, r0: 0, r1: 424 },
   { id: "south", region: "Wilayah Eridu (Selatan)", a: (-3 * PI) / 4, r0: 0, r1: 424 },
@@ -801,9 +865,12 @@ export const BORDER_GATE = { open: 5.2, wing: 26, h: 7.5 };
 /** posisi relatif ke jalan perbatasan (along = radial, lat = menyamping) */
 function _border(f: number, s: number) {
   for (const b of BORDER_ROADS) {
-    const c = Math.cos(b.a), sn = Math.sin(b.a);
-    const al = f * c + s * sn, lat = -f * sn + s * c;
-    if (al > b.r0 - 4 && al < b.r1 + 6 && Math.abs(lat) < BORDER_GATE.wing + 4) return { b, al, lat };
+    const c = Math.cos(b.a),
+      sn = Math.sin(b.a);
+    const al = f * c + s * sn,
+      lat = -f * sn + s * c;
+    if (al > b.r0 - 4 && al < b.r1 + 6 && Math.abs(lat) < BORDER_GATE.wing + 4)
+      return { b, al, lat };
   }
   return null;
 }
@@ -820,7 +887,10 @@ const _bProf = new Map<string, Float32Array>();
 function borderProfile(b: BorderRoad): Float32Array {
   let p = _bProf.get(b.id);
   if (p) return p;
-  const n = Math.ceil(b.r1 - b.r0) + 24, raw = new Float32Array(n), c = Math.cos(b.a), sn = Math.sin(b.a);
+  const n = Math.ceil(b.r1 - b.r0) + 24,
+    raw = new Float32Array(n),
+    c = Math.cos(b.a),
+    sn = Math.sin(b.a);
   for (let i = 0; i < n; i++) {
     const al = b.r0 - 4 + i;
     let m = -Infinity;
@@ -832,7 +902,8 @@ function borderProfile(b: BorderRoad): Float32Array {
   }
   p = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    let sum = 0, k = 0;
+    let sum = 0,
+      k = 0;
     for (let j = Math.max(0, i - 14); j <= Math.min(n - 1, i + 14); j++) {
       sum += raw[j]!;
       k++;
@@ -847,7 +918,10 @@ function borderProfile(b: BorderRoad): Float32Array {
 export function borderRoadY(f: number, s: number): number {
   const q = _border(f, s);
   if (!q) return NaN;
-  const p = borderProfile(q.b), i = Math.max(0, Math.min(p.length - 1, q.al - (q.b.r0 - 4))), i0 = Math.floor(i), k = i - i0;
+  const p = borderProfile(q.b),
+    i = Math.max(0, Math.min(p.length - 1, q.al - (q.b.r0 - 4))),
+    i0 = Math.floor(i),
+    k = i - i0;
   return p[i0]! * (1 - k) + p[Math.min(p.length - 1, i0 + 1)]! * k;
 }
 /** gerbang batas (lokal kota) + pagar sayapnya → padat; celah tengah ditutup palang (wilayah belum dibuka) */
@@ -858,7 +932,12 @@ export function borderGateAt(f: number, s: number): BorderRoad | null {
   return null;
 }
 /** REVISI v70: penanda peta mini (dunia x, z) — fasilitas, ruang administrasi, kuil & gerbang batas + garis jalan perbatasan */
-export interface MapPoi { x: number; z: number; k: "hospital" | "barracks" | "admin" | "temple" | "gate"; label: string }
+export interface MapPoi {
+  x: number;
+  z: number;
+  k: "hospital" | "barracks" | "admin" | "temple" | "gate";
+  label: string;
+}
 let _pois: MapPoi[] | null = null;
 let _blines: [number, number, number, number][] | null = null;
 export function mapPois(): MapPoi[] {
@@ -885,7 +964,10 @@ export function mapPois(): MapPoi[] {
 export function mapBorderLines(): [number, number, number, number][] {
   if (_blines) return _blines;
   return (_blines = BORDER_ROADS.map((b) => {
-    const [x0, z0] = toWorld(Math.cos(b.a) * (ringR(b.a) - RIVER_HALF_W), Math.sin(b.a) * (ringR(b.a) - RIVER_HALF_W));
+    const [x0, z0] = toWorld(
+      Math.cos(b.a) * (ringR(b.a) - RIVER_HALF_W),
+      Math.sin(b.a) * (ringR(b.a) - RIVER_HALF_W),
+    );
     const [x1, z1] = toWorld(Math.cos(b.a) * b.r1, Math.sin(b.a) * b.r1);
     return [x0, z0, x1, z1] as [number, number, number, number];
   }));
@@ -926,14 +1008,28 @@ function fieldBlocked(f: number, s: number) {
  *  menjorok ke air, 4 lapak ikan, 2 gudang, rak jemur, rumah juragan perahu. Bingkai lokal: u = radial (menuju sungai),
  *  t = tangensial. Dermaga (pier) menjorok ke air & BISA DIINJAK. */
 export const HARBOR_A = (3 * PI) / 4 - 0.2;
-export interface HarborRect { u0: number; u1: number; t0: number; t1: number; top: number }
+export interface HarborRect {
+  u0: number;
+  u1: number;
+  t0: number;
+  t1: number;
+  top: number;
+}
 let _harbor: {
-  a: number; c: number; sn: number; rb: number;
-  quay: HarborRect; piers: HarborRect[]; solids: HarborRect[]; deckY: number;
+  a: number;
+  c: number;
+  sn: number;
+  rb: number;
+  quay: HarborRect;
+  piers: HarborRect[];
+  solids: HarborRect[];
+  deckY: number;
 } | null = null;
 export function harborFrame() {
   if (_harbor) return _harbor;
-  const a = HARBOR_A, c = Math.cos(a), sn = Math.sin(a);
+  const a = HARBOR_A,
+    c = Math.cos(a),
+    sn = Math.sin(a);
   // tepi atas tebing (tanah masih rata) di sepanjang radial
   let rb = ringR(a) - RIVER_HALF_W - 14;
   for (let k = 0; k < 80; k++) {
@@ -943,7 +1039,11 @@ export function harborFrame() {
   }
   const deckY = CY + 0.12;
   _harbor = {
-    a, c, sn, rb, deckY,
+    a,
+    c,
+    sn,
+    rb,
+    deckY,
     quay: { u0: rb - 18, u1: rb + 3.5, t0: -24, t1: 24, top: CY + 0.06 },
     // [0] dermaga utama (perahu juragan / kerja malam), [1..4] dermaga tambat
     piers: [
@@ -978,13 +1078,17 @@ const _inR = (R0: HarborRect, u: number, t: number, pad = 0) =>
   u >= R0.u0 - pad && u <= R0.u1 + pad && t >= R0.t0 - pad && t <= R0.t1 + pad;
 /** titik lokal kota (f,s) di area pelabuhan (dengan bantalan pad)? */
 export function harborAt(f: number, s: number, pad = 0) {
-  const H = harborFrame(), u = f * H.c + s * H.sn, t = -f * H.sn + s * H.c;
+  const H = harborFrame(),
+    u = f * H.c + s * H.sn,
+    t = -f * H.sn + s * H.c;
   return _inR(H.quay, u, t, pad) || H.piers.some((p) => _inR(p, u, t, pad));
 }
 /** tinggi lantai pelabuhan pada titik dunia; NaN bila di luar pelabuhan */
 export function harborFloor(x: number, z: number): number {
   const [f, s] = toLocal(x, z);
-  const H = harborFrame(), u = f * H.c + s * H.sn, t = -f * H.sn + s * H.c;
+  const H = harborFrame(),
+    u = f * H.c + s * H.sn,
+    t = -f * H.sn + s * H.c;
   if (Math.abs(t) > 30 || u < H.quay.u0 - 1 || u > H.rb + 18) return NaN;
   for (const q of H.solids) if (_inR(q, u, t, 0.15)) return BLOCK;
   for (const p of H.piers) if (_inR(p, u, t)) return p.top;
@@ -1094,7 +1198,8 @@ function boatStep(ox: number, oz: number, nx: number, nz: number): [number, numb
 }
 /** titik air di samping ujung dermaga utama (naik/turun perahu) */
 export function boatDock(): [number, number] {
-  const H = harborFrame(), p = H.piers[0]!;
+  const H = harborFrame(),
+    p = H.piers[0]!;
   return harborPoint(p.u1 - 3, p.t1 + 3.2);
 }
 
@@ -1334,9 +1439,31 @@ function buildLayout() {
       T1 = CY + ZIG.tiers[0]!.top;
     bx(A.f0, A.f1, A.s0, A.s0 + 0.6, T1 + A.h);
     for (const ef of [A.f0, A.f1])
-      for (const cs of [A.s0 + 2.6, A.s1 - 1.6]) bx(ef - 0.35, ef + 0.35, cs - 0.35, cs + 0.35, T1 + A.h);
+      for (const cs of [A.s0 + 2.6, A.s1 - 1.6])
+        bx(ef - 0.35, ef + 0.35, cs - 0.35, cs + 0.35, T1 + A.h);
     for (const d of [A.table, A.deskA, A.deskP]) bx(d.f0, d.f1, d.s0, d.s1, T1 + STEP_UP + 0.1); // meja padat (tak bisa dinaiki)
     for (const d of A.shelves) bx(d.f0, d.f1, d.s0, d.s1, T1 + 2.6);
+  }
+  // REVISI v71: SERAMBI BERUNDAK pintu Balai Pemerintahan (lantai 1) di kaki istana sisi kiri — landasan + 6 anak tangga
+  {
+    const Q = GOV_PORCH,
+      run = (Q.land - Q.s1) / Q.n;
+    // anak tangga dimasukkan dari yang terendah (terluar) & tiap kotak menjulur sampai kaki dinding → tinggi lantai
+    //  naik bertahap (tiap kotak hanya dibandingkan dengan lantai di bawahnya, batas STEP_UP)
+    for (let k = Q.n - 1; k >= 0; k--)
+      bx(-Q.half, Q.half, Q.land - (k + 1) * run, Q.s0, CY + (Q.top * (Q.n - k)) / (Q.n + 1));
+    bx(-Q.half, Q.half, Q.land, Q.s0, CY + Q.top);
+    // pipi tangga bata (kiri-kanan) & 2 tiang lazuardi di landasan (padat, sama dengan yang digambar)
+    for (const e of [-1, 1]) {
+      bx(
+        e > 0 ? Q.half : -Q.half - 0.9,
+        e > 0 ? Q.half + 0.9 : -Q.half,
+        Q.s1,
+        Q.s0,
+        CY + Q.top + 1.05,
+      );
+      bx(e * 4.3 - 0.55, e * 4.3 + 0.55, Q.land + 0.2, Q.land + 1.3, CY + Q.top + 8);
+    }
   }
   // grid ruang (sel 8 m) agar pencarian kotak cepat
   const CELL = 8,
@@ -1798,11 +1925,234 @@ function homeFloor(H: HomeRoom, x: number, z: number) {
   return HOME_Y;
 }
 
+// ---------------------------------------------------------------- REVISI v71: BALAI PEMERINTAHAN ISTANA (2 lantai)
+/** Ruang dalam istana untuk pemerintahan = "kantong" luas terpisah (x ≈ 1500, z < 0, y = GOV_Y) seperti rumah pribadi:
+ *  dari luar tampak pintu istana, di dalam aula lega 48 × 38 m. Sumbu ruang SEJAJAR sumbu kota (u = arah s, v = arah f)
+ *  → tekstur PBR HD terpasang lurus. Lantai 1 = Balai Pengadilan & Perpustakaan Negara (masuk dari pintu tanah sisi
+ *  kiri istana), Lantai 2 = Administrasi Negara & Perbendaharaan (tangga dalam / pintu teras 1). */
+export const GOV_Y = HOME_Y;
+export interface GovSpot {
+  u: number;
+  v: number;
+  /** arah hadap ruang (u, v) */
+  du: number;
+  dv: number;
+}
+/** cincin padat (meja bundar bersusun) & panggung bertingkat (lantai naik) di koordinat ruang */
+export interface GovRing {
+  cu: number;
+  cv: number;
+  r0: number;
+  r1: number;
+  /** tinggi lantai di atas GOV_Y (panggung) — NaN = meja padat */
+  y: number;
+  /** celah lorong (radian, setengah sudut) menghadap +v */
+  gap: number;
+}
+export interface GovRoom {
+  floor: 1 | 2;
+  name: string;
+  x: number;
+  z: number;
+  hu: number;
+  hv: number;
+  h: number;
+  /** muncul dari pintu luar · titik pintu keluar */
+  spawn: GovSpot;
+  exitAt: [number, number];
+  /** kaki tangga dalam (naik/turun lantai) & titik muncul dari tangga */
+  stairAt: [number, number];
+  stairSpawn: GovSpot;
+  solid: HomeBox[];
+  rings: GovRing[];
+  /** panggung persegi (tinggi lantai di atas GOV_Y) */
+  decks: (HomeBox & { y: number })[];
+}
+const gb = (u0: number, u1: number, v0: number, v1: number): HomeBox => ({ u0, u1, v0, v1 });
+/** pusat MEJA BUNDAR BERSUSUN dewan & pengadilan (lantai 1) */
+export const GOV_COUNCIL = {
+  cu: 0,
+  cv: -1.5,
+  pit: 4.2,
+  steps: [4.2, 6.6, 9.0, 11.2],
+  rise: 0.38,
+  gap: 0.34,
+};
+/** tiang lazuardi kedua lantai (u, v) */
+export const GOV_COLS: [number, number][] = [-13.5, 13.5].flatMap((u) =>
+  [-13, -6.5, 0, 6.5, 13].map((v) => [u, v] as [number, number]),
+);
+const _councilRings = (): GovRing[] => {
+  const C = GOV_COUNCIL,
+    o: GovRing[] = [];
+  for (let k = 0; k < 3; k++) {
+    const r0 = C.steps[k]!,
+      r1 = C.steps[k + 1]!;
+    // panggung tingkat k (lantai naik ke luar) + meja melengkung di tepi dalam panggung
+    o.push({ cu: C.cu, cv: C.cv, r0, r1, y: C.rise * (k + 1), gap: 0 });
+    o.push({ cu: C.cu, cv: C.cv, r0: r0 + 0.15, r1: r0 + 0.95, y: NaN, gap: C.gap });
+  }
+  return o;
+};
+export const GOV_ROOMS: readonly GovRoom[] = [
+  {
+    floor: 1,
+    name: "Balai Pengadilan & Perpustakaan Negara",
+    x: 1500,
+    z: -160,
+    hu: 24,
+    hv: 19,
+    h: 10.5,
+    spawn: { u: 0, v: 16.6, du: 0, dv: -1 },
+    exitAt: [0, 18],
+    stairAt: [20, -9.6],
+    stairSpawn: { u: 20, v: -9.4, du: 0, dv: 1 },
+    solid: [
+      ...GOV_COLS.map(([u, v]) => gb(u - 0.8, u + 0.8, v - 0.8, v + 0.8)),
+      // panggung hakim: meja penghakiman panjang + 3 kursi tinggi + STELE HUKUM di dinding belakang
+      gb(-6, 6, -16.6, -15.6),
+      gb(-6.5, 6.5, -19, -17.6),
+      gb(-1.6, 1.6, -19, -18.2),
+      // perpustakaan (kiri): rak tinggi di dinding kiri & 2 deret rak berdiri + 3 meja baca
+      gb(-24, -22.6, -18, 18),
+      gb(-21, -20.2, -16, -9),
+      gb(-21, -20.2, 9, 16),
+      gb(-18.6, -15.4, -7.2, -5.8),
+      gb(-18.6, -15.4, -1.4, 0),
+      gb(-18.6, -15.4, 4.4, 5.8),
+      // ruang juru tulis pengadilan (kanan): rak dinding kanan, 4 meja tulis, peti arsip
+      gb(22.6, 24, -4, 18),
+      gb(16, 18.4, 0.8, 1.9),
+      gb(16, 18.4, 6.4, 7.5),
+      gb(19.8, 22.2, 0.8, 1.9),
+      gb(19.8, 22.2, 6.4, 7.5),
+      gb(16.6, 21.6, 12.6, 14),
+      // TANGGA DALAM ke lantai 2 (sudut kanan belakang) + pagar
+      gb(16.6, 24, -19, -11),
+      // anglo dupa & guci di samping pintu, patung singa di kaki tangga
+      gb(-5.4, -4.2, 16.6, 17.8),
+      gb(4.2, 5.4, 16.6, 17.8),
+      gb(-24, -19, -19, -17.6),
+    ],
+    rings: _councilRings(),
+    decks: [
+      // panggung hakim 3 anak tangga
+      { u0: -8, u1: 8, v0: -19, v1: -15.4, y: 0.9 },
+      { u0: -8.6, u1: 8.6, v0: -19, v1: -14.8, y: 0.6 },
+      { u0: -9.2, u1: 9.2, v0: -19, v1: -14.2, y: 0.3 },
+    ],
+  },
+  {
+    floor: 2,
+    name: "Administrasi Negara & Perbendaharaan",
+    x: 1500,
+    z: -265,
+    hu: 24,
+    hv: 17,
+    h: 9,
+    spawn: { u: 0, v: 14.6, du: 0, dv: -1 },
+    exitAt: [0, 16],
+    stairAt: [20, -7.6],
+    stairSpawn: { u: 20, v: -7.4, du: 0, dv: 1 },
+    solid: [
+      ...GOV_COLS.filter(([, v]) => Math.abs(v) < 14).map(([u, v]) =>
+        gb(u - 0.8, u + 0.8, v - 0.8, v + 0.8),
+      ),
+      // ADMINISTRASI NEGARA (kiri): rak arsip dinding kiri & belakang, 6 meja juru tulis, meja kepala administrasi,
+      //  meja peta wilayah, papan catatan sensus
+      gb(-24, -22.6, -17, 17),
+      gb(-22.6, -4, -17, -15.6),
+      gb(-19.4, -16.4, 7.4, 8.6),
+      gb(-11.4, -8.4, 7.4, 8.6),
+      gb(-19.4, -16.4, 1.8, 3),
+      gb(-11.4, -8.4, 1.8, 3),
+      gb(-19.4, -16.4, -3.8, -2.6),
+      gb(-11.4, -8.4, -3.8, -2.6),
+      gb(-20.4, -15.6, -12.2, -10.6),
+      gb(-10.4, -6.4, -12.4, -8.4),
+      // PERBENDAHARAAN (kanan): rak buku besar dinding kanan, 4 meja hitung bertimbangan, meja bendahara agung,
+      //  BRANKAS berjeruji (isi emas & perak), peti pajak
+      gb(22.6, 24, -5, 17),
+      gb(7.4, 10.6, 7.4, 8.8),
+      gb(14.4, 17.6, 7.4, 8.8),
+      gb(7.4, 10.6, 1.6, 3),
+      gb(14.4, 17.6, 1.6, 3),
+      gb(9.6, 15.4, -5.6, -4),
+      gb(3.6, 15.6, -17, -10.6),
+      gb(18.6, 21.8, 12.4, 14.2),
+      // tangga dalam (turun ke lantai 1)
+      gb(16.6, 24, -17, -9),
+      // pagar pembatas rendah di sisi lorong tengah (celah di v −1.2..1.2)
+      gb(-3, -2.4, -9, -1.2),
+      gb(-3, -2.4, 1.2, 12),
+      gb(2.4, 3, -9, -1.2),
+      gb(2.4, 3, 1.2, 12),
+    ],
+    rings: [],
+    decks: [{ u0: -21.6, u1: -14.4, v0: -15.6, v1: -9.4, y: 0.3 }],
+  },
+];
+/** koordinat ruang (u, v) → dunia (x, z) */
+export function govWorld(G: GovRoom, u: number, v: number): [number, number] {
+  return [G.x + u * SX + v * FX, G.z + u * SZ + v * FZ];
+}
+/** dunia → koordinat ruang (u, v) */
+export function govLocal(G: GovRoom, x: number, z: number): [number, number] {
+  const dx = x - G.x,
+    dz = z - G.z;
+  return [dx * SX + dz * SZ, dx * FX + dz * FZ];
+}
+/** arah hadap dunia (yaw three.js) dari arah ruang (du, dv) */
+export const govYaw = (du: number, dv: number) => Math.atan2(du * SX + dv * FX, du * SZ + dv * FZ);
+/** ruang balai pemerintahan yang memuat titik dunia (x, z) — termasuk tebal dinding — atau null */
+export function govAt(x: number, z: number): GovRoom | null {
+  if (x < 1400) return null;
+  for (const G of GOV_ROOMS) {
+    const [u, v] = govLocal(G, x, z);
+    if (Math.abs(u) < G.hu + 1.5 && Math.abs(v) < G.hv + 1.5) return G;
+  }
+  return null;
+}
+/** tinggi lantai di dalam balai (panggung bertingkat & undakan hakim ikut dihitung) */
+export function govFloorAt(G: GovRoom, u: number, v: number): number {
+  const m = 0.35;
+  if (Math.abs(u) > G.hu - m || Math.abs(v) > G.hv - m) return BLOCK;
+  for (const b of G.solid)
+    if (u > b.u0 - m && u < b.u1 + m && v > b.v0 - m && v < b.v1 + m) return BLOCK;
+  let y = GOV_Y;
+  for (const d of G.decks)
+    if (u > d.u0 && u < d.u1 && v > d.v0 && v < d.v1) y = Math.max(y, GOV_Y + d.y);
+  for (const R of G.rings) {
+    const du = u - R.cu,
+      dv = v - R.cv,
+      r = Math.hypot(du, dv);
+    if (Number.isNaN(R.y)) {
+      if (r > R.r0 - m && r < R.r1 + m && Math.abs(Math.atan2(du, dv)) > R.gap) return BLOCK;
+    } else if (r >= R.r0 && r < R.r1) y = Math.max(y, GOV_Y + R.y);
+  }
+  return y;
+}
+function govFloor(G: GovRoom, x: number, z: number) {
+  const [u, v] = govLocal(G, x, z);
+  return govFloorAt(G, u, v);
+}
+/** PINTU BALAI (koordinat kota f, s): lantai 1 = serambi berundak di kaki istana sisi kiri, lantai 2 = pintu di dinding
+ *  teras 2 (di belakang Ruang Administrasi teras 1). `at` = titik berdiri di depan pintu, `out` = titik keluar. */
+export const GOV_DOORS = {
+  f1: { at: [0, -51.8] as [number, number], out: [0, -51.9] as [number, number], r: 3.4 },
+  f2: { at: [0, -41.6] as [number, number], out: [0, -42.2] as [number, number], r: 3.2 },
+};
+/** serambi pintu lantai 1: landasan setinggi fondasi + 6 anak tangga turun ke halaman parit */
+export const GOV_PORCH = { half: 5.2, s0: -49.98, land: -52.6, s1: -55.4, top: 2.75, n: 6 };
+
 export function exploreFloor(x: number, z: number): number {
   const d = Math.hypot(x, z);
   if (x > 1400) {
     const H = homeAt(x, z);
     if (H) return homeFloor(H, x, z);
+    // REVISI v71: balai pemerintahan istana (kantong 2 lantai)
+    const G = govAt(x, z);
+    if (G) return govFloor(G, x, z);
   }
   if (d > EXPLORE_R) return BLOCK;
   if (d < R + 1.4) return 0; // lantai arena
@@ -1933,7 +2283,8 @@ export function perchY(x: number, z: number): number {
         const b = L.boxes[i]!;
         if (b.top < BLOCK && inBox(b, f, s)) y = Math.max(y, b.top);
       }
-    for (const t of ZIG.tiers) if (Math.abs(f) <= t.half && Math.abs(s) <= t.half) y = Math.max(y, CY + t.top);
+    for (const t of ZIG.tiers)
+      if (Math.abs(f) <= t.half && Math.abs(s) <= t.half) y = Math.max(y, CY + t.top);
   }
   return y;
 }
@@ -1972,7 +2323,7 @@ export function exploreRideY(x: number, z: number): number {
 /** pembatas kasar (dipakai skill/dash yang memanggil constrainTerrain) */
 export function exploreClamp(x: number, z: number) {
   // REVISI v28: di dalam rumah pribadi tidak dijepit ke batas padang pasir (dinding ruang menahan langkah)
-  if (homeAt(x, z)) return { x, z };
+  if (homeAt(x, z) || govAt(x, z)) return { x, z };
   const l = Math.hypot(x, z),
     k = l > EXPLORE_R ? EXPLORE_R / l : 1;
   return { x: x * k, z: z * k };
@@ -1999,6 +2350,8 @@ export function exploreZone(x: number, z: number): string {
   const d = Math.hypot(x, z);
   const hm = homeAt(x, z);
   if (hm) return hm.name;
+  const gv = govAt(x, z);
+  if (gv) return gv.name;
   if (d < R + 3) return "Arena Oasis Enkidu";
   const [f, s] = toLocal(x, z),
     r = Math.hypot(f, s);
@@ -2193,7 +2546,8 @@ export function urukRoutes() {
   // REVISI v35: PEMBELI IKAN pulang dari pelabuhan (dekat gerbang samping kanan) lewat gerbang ke rumah-rumah
   const fish: Route[] = [];
   {
-    const H = harborFrame(), GA = (3 * PI) / 4;
+    const H = harborFrame(),
+      GA = (3 * PI) / 4;
     const L2W = (r: number, a: number) => toWorld(Math.cos(a) * r, Math.sin(a) * r);
     const ends = [
       [WALL_R - 13, GA + 0.0],
@@ -2205,8 +2559,15 @@ export function urukRoutes() {
     ends.forEach(([er, ea], i) => {
       const H0 = harborPoint(H.rb - 4.4, starts[i]!);
       // lorong depan lapak → lorong tengah (t≈0.9, bebas gudang & rak) → keluar dari belakang dermaga batu
-      const pts: [number, number][] = [H0, harborPoint(H.rb - 4.4, 0.9), harborPoint(H.quay.u0 + 1.2, 0.9), harborPoint(H.quay.u0 - 3, 0.9)];
-      const a0 = HARBOR_A, a1 = GA, rr = WALL_R + 9;
+      const pts: [number, number][] = [
+        H0,
+        harborPoint(H.rb - 4.4, 0.9),
+        harborPoint(H.quay.u0 + 1.2, 0.9),
+        harborPoint(H.quay.u0 - 3, 0.9),
+      ];
+      const a0 = HARBOR_A,
+        a1 = GA,
+        rr = WALL_R + 9;
       pts.push(L2W(rr, a0));
       for (let k = 1; k <= 6; k++) pts.push(L2W(rr, a0 + ((a1 - a0) * k) / 6));
       pts.push(L2W(WALL_R + 2, GA), L2W(WALL_R - 6, GA), L2W(WALL_R - 13, GA));
@@ -2215,10 +2576,12 @@ export function urukRoutes() {
       // potong rute di titik pertama yang tidak bisa dipijak (aman: warga tak pernah menembus benda/air)
       const ok: [number, number][] = [pts[0]!];
       outer: for (let j = 1; j < pts.length; j++) {
-        const [ax, az] = ok[ok.length - 1]!, [bx, bz] = pts[j]!;
+        const [ax, az] = ok[ok.length - 1]!,
+          [bx, bz] = pts[j]!;
         const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.2));
         for (let k = 1; k <= n; k++)
-          if (exploreFloor(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n) >= BLOCK) break outer;
+          if (exploreFloor(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n) >= BLOCK)
+            break outer;
         ok.push(pts[j]!);
       }
       if (ok.length >= 8) fish.push({ pts: ok, loop: false });
@@ -2318,32 +2681,51 @@ export function irrigationBlocked(f: number, s2: number): boolean {
   if (Math.abs(th) < FRONT_SAND + 0.04) return true;
   if (f > 0 && Math.abs(s2) < 16) return true;
   for (const gt of GATES)
-    if (!gt.main && Math.cos(th - gt.a) > 0 && Math.abs(rr * Math.sin(th - gt.a)) < gt.w + 5) return true;
+    if (!gt.main && Math.cos(th - gt.a) > 0 && Math.abs(rr * Math.sin(th - gt.a)) < gt.w + 5)
+      return true;
   if (harborAt(f, s2, 3)) return true;
   // REVISI v70: parit irigasi berhenti di pagar rumah sakit & barak (tidak menembus bangunan)
   if (facilityAt(f, s2, 2.5)) return true;
   const [x, z] = toWorld(f, s2);
   return bridgeCorridor(x, z) > 0.05;
 }
-export interface IrrPiece { r0: number; r1: number; riverStart: boolean; riverEnd: boolean }
-export interface IrrRadial { a: number; pieces: IrrPiece[]; culverts: [number, number][]; sluices: number[] }
+export interface IrrPiece {
+  r0: number;
+  r1: number;
+  riverStart: boolean;
+  riverEnd: boolean;
+}
+export interface IrrRadial {
+  a: number;
+  pieces: IrrPiece[];
+  culverts: [number, number][];
+  sluices: number[];
+}
 function scanRadial(a: number) {
-  const c = Math.cos(a), sn = Math.sin(a);
+  const c = Math.cos(a),
+    sn = Math.sin(a);
   const pieces: IrrPiece[] = [];
-  let r0: number | null = null, prevRiver = false, startRiver = false;
+  let r0: number | null = null,
+    prevRiver = false,
+    startRiver = false;
   for (let rr = IRR.RD; rr <= IRR.RE; rr += 1) {
-    const f = c * rr, s2 = sn * rr;
+    const f = c * rr,
+      s2 = sn * rr;
     const [x, z] = toWorld(f, s2);
     const inRiver = riverDist(x, z) < RIVER_HALF_W + 7.5;
     const ok = !inRiver && !irrigationBlocked(f, s2);
-    if (ok && r0 === null) { r0 = rr; startRiver = prevRiver; }
+    if (ok && r0 === null) {
+      r0 = rr;
+      startRiver = prevRiver;
+    }
     if (!ok && r0 !== null) {
       if (rr - r0 > 1) pieces.push({ r0, r1: rr, riverStart: startRiver, riverEnd: inRiver });
       r0 = null;
     }
     prevRiver = inRiver;
   }
-  if (r0 !== null && IRR.RE - r0 > 1) pieces.push({ r0, r1: IRR.RE, riverStart: startRiver, riverEnd: false });
+  if (r0 !== null && IRR.RE - r0 > 1)
+    pieces.push({ r0, r1: IRR.RE, riverStart: startRiver, riverEnd: false });
   return pieces;
 }
 /** komponen potongan yang tersambung (lewat gorong-gorong ≤ IRR.culvert m) */
@@ -2351,7 +2733,8 @@ function radialComponents(pieces: IrrPiece[]) {
   const comp: number[][] = [];
   pieces.forEach((p, i) => {
     const prev = pieces[i - 1];
-    if (prev && !prev.riverEnd && !p.riverStart && p.r0 - prev.r1 <= IRR.culvert) comp[comp.length - 1]!.push(i);
+    if (prev && !prev.riverEnd && !p.riverStart && p.r0 - prev.r1 <= IRR.culvert)
+      comp[comp.length - 1]!.push(i);
     else comp.push([i]);
   });
   return comp;
@@ -2378,7 +2761,7 @@ export function irrigationPlan() {
       }
     }
   const segOf = (a: number) => {
-    const ci = Math.floor((((a / TAU) % 1) + 1) % 1 * NR);
+    const ci = Math.floor(((((a / TAU) % 1) + 1) % 1) * NR);
     return segs.findIndex(([s0, s1]) => (ci >= s0 && ci < s1) || (ci + NR >= s0 && ci + NR < s1));
   };
   // saluran radial dasar (16, di garis pematang) + pengumpan bagi ruas tanpa saluran ke sungai
@@ -2391,11 +2774,14 @@ export function irrigationPlan() {
     return { a, pieces, comps, ringComp, wet, seg: segOf(a) };
   };
   const rad = cand.map(info);
-  const segWet = segs.map((_, si) => rad.some((r) => r.seg === si && r.ringComp && r.wet(r.ringComp)));
+  const segWet = segs.map((_, si) =>
+    rad.some((r) => r.seg === si && r.ringComp && r.wet(r.ringComp)),
+  );
   segs.forEach(([s0, s1], si) => {
     if (segWet[si]) return;
     // cari sudut pengumpan di dalam ruas (dari tengah ke tepi) yang mengalir langsung ke sungai
-    const n = s1 - s0, mid = (s0 + s1) / 2;
+    const n = s1 - s0,
+      mid = (s0 + s1) / 2;
     for (let d = 0; d < n / 2 - 1; d += 1)
       for (const sd of [1, -1]) {
         const a = ((mid + sd * d) / NR) * TAU;
@@ -2417,13 +2803,16 @@ export function irrigationPlan() {
     const pieces = keep.map((i) => r.pieces[i]!);
     const culverts: [number, number][] = [];
     for (let i = 1; i < pieces.length; i++) {
-      const p = pieces[i - 1]!, q = pieces[i]!;
+      const p = pieces[i - 1]!,
+        q = pieces[i]!;
       if (!p.riverEnd && !q.riverStart && q.r0 - p.r1 <= IRR.culvert) culverts.push([p.r1, q.r0]);
     }
     const sluices = pieces.filter((p) => p.riverEnd).map((p) => p.r1);
     if (pieces.length) radials.push({ a: r.a, pieces, culverts, sluices });
   }
-  const ring = segs.filter((_, si) => segWet[si]).map(([s0, s1]) => [(s0 / NR) * TAU, (s1 / NR) * TAU] as [number, number]);
+  const ring = segs
+    .filter((_, si) => segWet[si])
+    .map(([s0, s1]) => [(s0 / NR) * TAU, (s1 / NR) * TAU] as [number, number]);
   _irr = { ring, radials };
   return _irr;
 }
