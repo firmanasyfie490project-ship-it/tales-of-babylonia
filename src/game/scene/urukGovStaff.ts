@@ -17,6 +17,7 @@ import {
   type HeadShape,
 } from "./npcFace";
 import { partGeos } from "./urukLife";
+import { addSpearArm, addWarriorBody, addWarriorHead, warriorHeadShape } from "./npcFace";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -283,39 +284,29 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
   const skin = U.skin[Math.floor(r(1) * U.skin.length)]!;
   const dy = sp.sit ? -0.3 : 0;
   const up: L = [];
-  // ---- BADAN BAWAH
+  // REVISI v72: PENGAWAL BALAI = prajurit Uruk sungguhan (sama gagahnya dengan prajurit patroli kota): zirah sisik,
+  //  pauldron perunggu, jubah lazuardi, perisai bundar beroset, helm kerucut berjambul, tombak tegak di tangan kanan.
   if (sp.kind === "guard") {
-    // tunik selutut + kaki telanjang bersandal (berdiri tegak)
-    put(
-      Lg,
-      lathe([
-        [0.27, 0.5],
-        [0.255, 0.62],
-        [0.225, 0.86],
-        [0.2, 1.0],
-      ]),
-      U.robe,
-      Z,
-      Z,
-      [1, 1, 0.8],
-    );
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * TAU;
-      put(
-        Lg,
-        cone(0.02, 0.06, 4),
-        U.trim,
-        [Math.sin(a) * 0.268, 0.48, Math.cos(a) * 0.214],
-        [PI, 0, 0],
-      );
-    }
+    const SK = skin,
+      BR = 0xc0903a,
+      GL = 0xe0b048,
+      RD = 0xa01818;
     for (const sd of [-1, 1]) {
-      put(Lg, cyl(0.07, 0.058, 0.3, 12), skin, [sd * 0.1, 0.4, 0]);
-      put(Lg, cyl(0.058, 0.045, 0.32, 12), skin, [sd * 0.1, 0.17, 0]);
-      put(Lg, cyl(0.064, 0.06, 0.2, 10), 0x6a4426, [sd * 0.1, 0.16, 0.005]);
+      put(Lg, cyl(0.078, 0.062, 0.55, 12), SK, [sd * 0.1, 0.3, 0]);
+      put(Lg, cyl(0.088, 0.078, 0.24, 12), BR, [sd * 0.1, 0.2, 0.01]);
+      put(Lg, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [sd * 0.1, 0.04, 0.04]);
     }
-    feet(Lg, skin, false);
-  } else if (sp.sit) {
+    addWarriorBody(Lg, { tunic: 0x8a1c1c, cape: 0x2a3e8a, skin: SK, bronze: BR, gold: GL });
+    addWarriorHead(Lg, { cy: 1.66, skin: SK, bronze: BR, gold: GL, crest: RD, beard: 0x1e140c, v: 1 });
+    addSpearArm(Lg, { skin: SK, gold: GL, crest: RD });
+    // pedang pendek bersarung di pinggang kiri
+    put(Lg, new THREE.BoxGeometry(0.05, 0.42, 0.09), 0x4a2e1a, [0.24, 0.78, 0.06], [0, 0, 0.15]);
+    put(Lg, cyl(0.03, 0.03, 0.12, 8), GL, [0.27, 1.02, 0.06], [0, 0, 0.15]);
+    Lf.push(faceDecalGeometry(warriorHeadShape(1.66), FACE_CELL.warrior, 10));
+    return { dy: 0, skin };
+  }
+  // ---- BADAN BAWAH
+  if (sp.sit) {
     seatedSkirt(Lg, U.robe, U.fem ? U.trim : U.robe2);
     feet(Lg, skin, true);
   } else if (
@@ -442,28 +433,6 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         [0, 1.22, 0.215],
       );
       put(up, cyl(0.215, 0.215, 0.07, 14), U.trim, [0, 1.0, 0], Z, [1, 1, 0.82]);
-      break;
-    case "guard":
-      // rompi sisik perunggu + sabuk kulit + selempang
-      for (let row = 0; row < 5; row++)
-        put(
-          up,
-          new THREE.CylinderGeometry(0.212 + row * 0.004, 0.226 + row * 0.004, 0.085, 14, 1, true),
-          row % 2 ? 0xb8863a : 0xa07028,
-          [0, 1.36 - row * 0.075, 0],
-          Z,
-          [1, 1, 0.82],
-        );
-      put(up, cyl(0.225, 0.228, 0.1, 14), 0x5a3a20, [0, 0.98, 0], Z, [1, 1, 0.82]);
-      put(
-        up,
-        new THREE.SphereGeometry(0.32, 12, 6, PI * 0.7, PI * 0.6, 0, PI * 0.5),
-        0x2a56c8,
-        [0, 1.15, -0.05],
-        [0.25, 0, 0],
-        [1, 1.1, 0.4],
-      );
-      put(up, cyl(0.07, 0.07, 0.04, 12), 0xe0b048, [0, 1.2, -0.21], [PI / 2 + 0.25, 0, 0]);
       break;
     case "librarian":
       put(up, cyl(0.19, 0.19, 0.07, 14), U.trim, [0, 1.0, 0], Z, [1, 1, 0.84]);
@@ -606,11 +575,9 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
       ? r(5) > 0.5
         ? FACE_CELL.elder
         : FACE_CELL.noble
-      : sp.kind === "guard"
-        ? FACE_CELL.warrior
-        : sp.kind === "chief" || sp.kind === "treasurer"
-          ? FACE_CELL.noble
-          : FACE_CELL.male + Math.floor(r(5) * 4);
+      : sp.kind === "chief" || sp.kind === "treasurer"
+        ? FACE_CELL.noble
+        : FACE_CELL.male + Math.floor(r(5) * 4);
   const fg = faceDecalGeometry(H, cell, 10);
   fg.translate(0, dy, 0);
   Lf.push(fg);
@@ -755,7 +722,7 @@ export function buildStaff(specs: StaffSpec[], bodyMat: THREE.Material): StaffGr
     const { dy, skin } = buildBody(Lg, Lface, sp);
     const M = figMatrix(sp, new THREE.Matrix4());
     // benda tangan statis (tombak pengawal) di posisi telapak kanan
-    if (sp.act === "spear") {
+    if (sp.act === "spear" && sp.kind !== "guard") {
       const up = new THREE.Matrix4(),
         fore = new THREE.Matrix4();
       armMats(sp, new THREE.Matrix4(), dy, 0, 0, 0, up, fore);
@@ -802,7 +769,11 @@ export function buildStaff(specs: StaffSpec[], bodyMat: THREE.Material): StaffGr
         m = meta[i]!;
       _col.setHex(m.skin);
       for (let k = 0; k < 2; k++) {
-        armMats(sp, m.M, m.dy, k, t, m.ph, U, F);
+        if (sp.kind === "guard") {
+          // lengan pengawal sudah bagian badan prajurit (perisai & tombak) → lengan instans disembunyikan
+          U.makeScale(0, 0, 0);
+          F.makeScale(0, 0, 0);
+        } else armMats(sp, m.M, m.dy, k, t, m.ph, U, F);
         upI.setMatrixAt(i * 2 + k, U);
         foreI.setMatrixAt(i * 2 + k, F);
         upI.setColorAt(i * 2 + k, _col);
