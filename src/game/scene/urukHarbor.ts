@@ -10,6 +10,10 @@
 //  6 perahu tertambat (5 perahu nelayan + 1 perahu layar berawak). BUG PERAHU TEMBUS PANDANG diperbaiki: lambung dulu
 //  hanya SATU lapis bola (sisi dalam = sisi belakang → dibuang GPU pada material FrontSide → dari atas tampak air di
 //  bawah perahu). Kini lambung 2 lapis (luar + dalam terbalik) + lantai papan + lis tebal → padat dari segala arah.
+//  REVISI v60 — POLES HD & BEBAS GLITCH: (1) kepala tiang pancang dermaga kayu dulu SEBIDANG dengan muka papan →
+//   z-fighting berkedip; kini tiang menonjol 0.28 m di atas geladak + tutup bulat. (2) papan geladak seragam (dulu 10%
+//   papan acak lebih pendek → tepi dermaga bergerigi / "tidak rata"), celah nat rapi 4 cm. (3) lis coping dermaga batu
+//   tidak lagi menutupi tangga air; bantalan fender tidak menembus tangga; tangga diberi pipi batu & cincin tambat.
 import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, put, rng, triGeo } from "./oasisKit";
@@ -315,7 +319,18 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
   // dinding penahan tebing (menghadap sungai) + tutup batu (coping) + dinding samping
   box(q.u1 - 0.4, 0, top - 1.7, wt + 0.4, 3.4, 0.8, 0xa88a60);
   for (let k = 0; k < 24; k++) box(q.u1 - 0.02, q.t0 + (k + 0.5) * (wt / 24), top - 0.6 - (k % 2) * 0.7, wt / 24 - 0.1, 0.5, 0.06, 0x9a7c54);
-  box(q.u1 - 0.3, 0, top + 0.08, wt + 0.8, 0.2, 1.0, 0xe0caa0);
+  // coping dipotong di dua tangga air (t = −14 & 13.6, lebar 2.4) → tangga tidak tertutup lis
+  {
+    const STAIR_T = [-14, 13.6],
+      cuts: [number, number][] = [[q.t0 - 0.4, STAIR_T[0]! - 1.3], [STAIR_T[0]! + 1.3, STAIR_T[1]! - 1.3], [STAIR_T[1]! + 1.3, q.t1 + 0.4]];
+    for (const [a, b] of cuts) box(q.u1 - 0.3, (a + b) / 2, top + 0.08, b - a, 0.2, 1.0, 0xe0caa0);
+    for (const tc of STAIR_T)
+      for (const sd of [-1, 1]) {
+        // pipi tangga (dinding samping miring mengikuti anak tangga)
+        for (let k = 0; k < 6; k++) box(q.u1 + 0.4 + k * 0.5, tc + sd * 1.32, top - 0.1 - k * 0.42, 0.24, 0.5 + 0.1, 0.55, 0xa88a60);
+        put(L, new THREE.TorusGeometry(0.16, 0.03, 4, 12), 0xc8b088, Q(q.u1 + 0.15, tc + sd * 1.45, top - 0.45), [0, YAW + PI / 2, 0]);
+      }
+  }
   for (const t of [q.t0 - 0.2, q.t1 + 0.2]) {
     box((q.u0 + q.u1) / 2, t, top - 1.0, 0.8, 2.2, du, 0xa88a60);
     box((q.u0 + q.u1) / 2, t, top + 0.1, 1.0, 0.2, du + 0.2, 0xe0caa0);
@@ -348,11 +363,15 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
       w = p.t1 - p.t0;
     for (let u = p.u0 + 0.25; u < p.u1; u += 0.5) {
       const v = 0.85 + r() * 0.25;
-      box(u, tc, p.top - 0.05, w - (r() < 0.1 ? 0.25 : 0), 0.1, 0.44, new THREE.Color(Math.round(u * 2) % 2 ? WOOD : 0x8a6440).multiplyScalar(v).getHex());
+      box(u, tc, p.top - 0.05, w - 0.04, 0.1, 0.46, new THREE.Color(Math.round(u * 2) % 2 ? WOOD : 0x8a6440).multiplyScalar(v).getHex());
     }
     for (const sd of [-1, 1]) {
       box((p.u0 + p.u1) / 2, tc + sd * (w / 2 - 0.08), p.top - 0.18, 0.14, 0.16, p.u1 - p.u0, WOOD2);
-      for (let u = p.u0 + 0.6; u <= p.u1; u += 2) put(L, cyl(0.12, 0.14, p.top + 2.6, 6), WOOD2, Q(u, tc + sd * (w / 2 - 0.05), (p.top - 2.6) / 2));
+      // REVISI v60: tiang pancang di LUAR tepi papan & menonjol 0.28 m (dulu kepala tiang sebidang papan → z-fighting)
+      for (let u = p.u0 + 0.6; u <= p.u1; u += 2) {
+        put(L, cyl(0.12, 0.14, p.top + 2.88, 8), WOOD2, Q(u, tc + sd * (w / 2 + 0.1), (p.top + 0.28 - 2.6) / 2));
+        put(L, sph(0.125, 8, 5), 0x4a3018, Q(u, tc + sd * (w / 2 + 0.1), p.top + 0.28), [0, 0, 0], [1, 0.5, 1]);
+      }
       // tiang pagar & tali di sisi dermaga
       for (let u = p.u0 + 1.5; u <= p.u1 - 0.2; u += 3) put(L, cyl(0.06, 0.07, 1.0, 6), WOOD2, Q(u, tc + sd * (w / 2 - 0.08), p.top + 0.5));
       box((p.u0 + p.u1 + 1.3) / 2, tc + sd * (w / 2 - 0.08), p.top + 0.92, 0.04, 0.04, p.u1 - p.u0 - 1.4, 0xc8b088);
@@ -471,6 +490,7 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
   //  & papan nama juragan ikan berhias ikan tembaga.
   for (let t = q.t0 + 1.6; t <= q.t1 - 1.6; t += 3.2) {
     if (H.piers.some((p) => t > p.t0 - 0.6 && t < p.t1 + 0.6)) continue;
+    if (Math.abs(t + 14) < 1.7 || Math.abs(t - 13.6) < 1.7) continue; // REVISI v60: jangan menembus tangga air
     put(L, cyl(0.16, 0.16, 0.9, 8), 0xb8984e, Q(q.u1 + 0.05, t, top - 0.75), [0, 0, 0], [1, 1, 0.7]);
     for (const dy of [-0.3, 0.3]) put(L, cyl(0.17, 0.17, 0.05, 8), 0x5a4020, Q(q.u1 + 0.05, t, top - 0.75 + dy), [0, 0, 0], [1, 1, 0.7]);
   }
