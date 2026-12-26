@@ -20,6 +20,10 @@ import {
   WALL_R,
   ZIG,
   CY,
+  ADMIN,
+  TEMPLE,
+  facilities,
+  facPoint,
   exploreFloor,
   ringR,
   toLocal,
@@ -340,7 +344,21 @@ export interface Resident {
   role?: string;
   /** REVISI v32: jadwal harian — rumah, tempat kerja (= at), tempat santai (bisa di luar tembok) */
   plan?: ResidentPlan;
+  /** REVISI v70: kalimat saat didekati — sedang bekerja / di jalan / bersantai */
+  say?: { work: string[]; walk: string[]; rest: string[] };
 }
+/** REVISI v70: rencana barisan Il Capitano — markas di Barak, berbaris ke halaman istana siang hari.
+ *  Satu objek yang sama dipakai Capitano & 24 prajuritnya (scene/urukFacilities.ts) → selalu sepakat. */
+let _squad: ResidentPlan | null = null;
+export function squadPlan(): ResidentPlan {
+  if (_squad) return _squad;
+  const B = facilities().find((F) => F.id === "barracks")!;
+  _squad = { id: "capitano-squad", home: null, work: settle(...facPoint(B, 8, -8)), out: settle(MOAT.o + 9, 6), shift: 0.25 };
+  return _squad;
+}
+/** titik kerja fasilitas (lokal kota) */
+const facAt = (id: "hospital" | "barracks", u: number, t: number): [number, number] =>
+  settle(...facPoint(facilities().find((F) => F.id === id)!, u, t));
 /** REVISI v28: titik tepi sungai untuk memancing — 2.2 m dari bibir air (dulu 4.5 m → pelampung jatuh di tanah) */
 export const FISH_BANK = RIVER_HALF_W + 2.2;
 /** REVISI v35: titik ikan kerja perahu malam (sudut cincin Sungai Eufrat) — tersebar jauh di sepanjang sungai */
@@ -626,19 +644,24 @@ export function civicPlaces() {
   // REVISI v30: PENGHUNI — lokasi santai yang cocok (pasar, taman kanal, halaman istana, area latihan, meja batu)
   const qAt = (id: QuestId) => quests.find((q) => q.id === id)!.at;
   const off = (p: [number, number], df: number, ds: number) => settle(p[0] + df, p[1] + ds);
-  const ringPt = (a: number, r: number): [number, number] => settle(Math.cos(a) * r, Math.sin(a) * r);
-  const train = ringPt(PI / 8 + 0.06, 168);
-  const court: [number, number] = [MOAT.o + 7, 0];
+  // REVISI v70: tempat kerja baru — Ruang Administrasi Istana (teras 1), Kuil Agung Anu, Rumah Sakit & Barak
+  const adminA: [number, number] = [(ADMIN.deskA.f0 + ADMIN.deskA.f1) / 2, ADMIN.deskA.s1 + 1.1],
+    adminP: [number, number] = [(ADMIN.deskP.f0 + ADMIN.deskP.f1) / 2, ADMIN.deskP.s1 + 1.1];
+  const temple: [number, number] = settle(TEMPLE.stair.f0 + 5, TEMPLE.s + 6);
+  const hosp = facAt("hospital", -0.6, 1.3),
+    yardA = facAt("barracks", 3.2, 9),
+    yardH = facAt("barracks", 3.2, 13.4);
+  const squad = squadPlan();
   const residents: Resident[] = [
-    { id: "anastasya", name: "Anastasya", hero: 0, at: off(front(10), 0, 1.8), face: front(10), act: "idle", rom: true },
-    { id: "rinnedottir", name: "Rinnedottir", hero: 1, at: off(dock, 3.5, 2.5), face: dock, act: "watch", rom: true },
-    { id: "rukkha", name: "Rukkhadevata", hero: 8, at: off(dock, -3.5, -3), face: dock, act: "idle", rom: true },
-    { id: "arthur", name: "Arthur", hero: 5, at: off(train, 0, 2.2), face: off(train, 0, -2.2), act: "train", rom: false },
-    { id: "heracles", name: "Heracles", hero: 11, at: off(train, 0, -2.2), face: off(train, 0, 2.2), act: "train", rom: false },
+    { id: "anastasya", name: "Anastasya", hero: 0, at: adminA, face: [adminA[0], ADMIN.deskA.s0], act: "read", rom: true },
+    { id: "rinnedottir", name: "Rinnedottir", hero: 1, at: temple, face: [TEMPLE.f, TEMPLE.s], act: "watch", rom: true },
+    { id: "rukkha", name: "Rukkhadevata", hero: 8, at: hosp, face: facAt("hospital", -0.6, 3.5), act: "read", rom: true },
+    { id: "arthur", name: "Arthur", hero: 5, at: yardA, face: yardH, act: "train", rom: false },
+    { id: "heracles", name: "Heracles", hero: 11, at: yardH, face: yardA, act: "train", rom: false },
     { id: "ali", name: "Ali", hero: 7, at: off(front(18), 1.5, -1.5), face: front(18), act: "idle", rom: false },
     { id: "ghost", name: "Ghost", hero: 6, at: off(torches[1]!, -3, 0), face: torches[1]!, act: "watch", rom: false },
-    { id: "capitano", name: "Il Capitano", hero: 2, at: settle(court[0], court[1] + 16), face: [0, 16], act: "watch", rom: false },
-    { id: "pierro", name: "Pierro", hero: 3, at: settle(court[0], court[1] - 16), face: [court[0] + 6, -16], act: "read", rom: false },
+    { id: "capitano", name: "Il Capitano", hero: 2, at: squad.work, face: facAt("barracks", 0, -8), act: "watch", rom: false },
+    { id: "pierro", name: "Pierro", hero: 3, at: adminP, face: [adminP[0], ADMIN.deskP.s0], act: "read", rom: false },
     { id: "xbalaque", name: "Xbalaque", hero: 10, at: off(band(0, 1.4, 0.15), 0, 0), face: band(0, 1.46, 0.5), act: "watch", rom: false },
     { id: "ninsun", name: "Ninsun", hero: null, at: off(qAt("vendor"), 1.2, 1.6), face: qAt("vendor"), act: "idle", rom: true },
     { id: "ninlil", name: "Ninlil", hero: null, at: off(qAt("water"), -1.2, 1.6), face: qAt("water"), act: "idle", rom: true },
@@ -648,15 +671,15 @@ export function civicPlaces() {
   //  tak ada dua penghuni serumah) & tempat santai siang — sebagian keluar gerbang ke padang pasir / tepi Efrat.
   const outFront = (df: number, ds: number) => settle(WALL_R + df, ds);
   const JOBS: Record<string, { role: string; out: [number, number] | null }> = {
-    anastasya: { role: "Pedagang Permata di Pasar", out: off(dock, 2, -5) },
-    rinnedottir: { role: "Syahbandar Dermaga Kanal", out: bank(0.42) },
-    rukkha: { role: "Tabib & Perawat Taman Kota", out: bank(-0.62) },
-    arthur: { role: "Komandan Prajurit Uruk", out: outFront(24, 9) },
-    heracles: { role: "Pelatih Prajurit", out: front(14) },
+    anastasya: { role: "Bendahara Ruang Administrasi Istana", out: null },
+    rinnedottir: { role: "Pendeta Agung Kuil Anu", out: bank(0.42) },
+    rukkha: { role: "Tabib Kepala Rumah Sakit Uruk", out: bank(-0.62) },
+    arthur: { role: "Komandan Barak Militer Uruk", out: null },
+    heracles: { role: "Pelatih Prajurit di Barak", out: front(14) },
     ali: { role: "Saudagar Kafilah Rempah", out: outFront(40, -12) },
     ghost: { role: "Penjaga Menara Tembok", out: null },
-    capitano: { role: "Komandan Pengawal Istana", out: off(train, 4, 0) },
-    pierro: { role: "Pejabat Juru Tulis Istana", out: front(4) },
+    capitano: { role: "Kapten Pasukan Uruk", out: null },
+    pierro: { role: "Kepala Juru Tulis Administrasi Istana", out: null },
     xbalaque: { role: "Petani Ladang Luar Tembok", out: bank(1.25) },
     ninsun: { role: "Penjual Buah di Pasar", out: null },
     ninlil: { role: "Pengangkut Air Kanal", out: null },
@@ -672,10 +695,24 @@ export function civicPlaces() {
       r.plan = { id: r.id, home: null, work: r.at, out: null, shift: ((i * 0.37) % 1) * 1.2 };
       return;
     }
+    // REVISI v70: ruang administrasi di teras istana (tak terjangkau peta rute jalan) → langsung di meja 06.00–18.30;
+    //  Il Capitano memimpin barisan prajurit (rencana bersama squadPlan)
+    if (r.id === "anastasya" || r.id === "pierro") {
+      r.plan = { id: r.id, home: null, work: r.at, out: null, shift: r.id === "pierro" ? 0.5 : 0.8 };
+      return;
+    }
+    if (r.id === "capitano") {
+      r.plan = squad;
+      return;
+    }
     const h = housesNear(r.at, 6, 0, 10).find((d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36)) ?? null;
     if (h) taken.push(h);
     r.plan = { id: r.id, home: h, work: r.at, out: j.out, shift: ((i * 0.37) % 1) * 1.2 };
   });
+  for (const r of residents) {
+    const v = SAY[r.id];
+    if (v) r.say = v;
+  }
   _places = {
     residents,
     quests,
@@ -784,6 +821,8 @@ export const civicView: {
   fog: number;
   /** REVISI v37: hari kota ke- (untuk cuaca) */
   day: number;
+  /** REVISI v70: indeks hero yang sedang dimainkan — penghuni dengan hero yang sama tidak ditampilkan (tak ada kembaran) */
+  playerHero: number;
 } = {
   guards: [],
   enk: null,
@@ -808,6 +847,7 @@ export const civicView: {
   rain: 0,
   fog: 0,
   day: 0,
+  playerHero: 9,
 };
 const _wx = { rain: 0, fog: 0 };
 
@@ -1836,8 +1876,46 @@ export interface CivicHud {
   /** REVISI v30: daftar hubungan ringkas (hanya yang sudah dikenal) */
   rels: RelRow[];
   /** REVISI v32: penghuni terdekat — nama, pekerjaan & kegiatan sekarang */
-  near: { name: string; role: string; doing: string } | null;
+  near: { name: string; role: string; doing: string; say: string | null } | null;
 }
+/** REVISI v70: kalimat hero penghuni sesuai kegiatan (dipilih bergiliran tiap setengah jam kota) */
+const SAY: Record<string, Resident["say"]> = {
+  anastasya: {
+    work: ["Pajak gandum musim ini sudah kucatat. Jangan ganggu hitunganku, ya.", "Lumbung istana cukup sampai musim banjir berikutnya.", "Ada urusan dengan perbendaharaan Raja? Bicaralah singkat."],
+    walk: ["Aku harus segera ke ruang administrasi.", "Hari ini banyak tablet yang harus kuperiksa."],
+    rest: ["Sesekali aku juga butuh angin sungai."],
+  },
+  rinnedottir: {
+    work: ["Semoga Anu melindungi langkahmu, Firman.", "Persembahan pagi sudah kunaikkan ke puncak kuil.", "Bintang malam ini akan cerah. Para dewa sedang tenang."],
+    walk: ["Aku pergi menyiapkan doa senja.", "Kuil tak boleh sepi terlalu lama."],
+    rest: ["Air Efrat juga anugerah para dewa."],
+  },
+  rukkha: {
+    work: ["Ada yang terluka? Bawa ke ranjang dekat jendela.", "Ramuan daun kurma ini meredakan demam.", "Kebun herbal butuh disiram sebelum siang."],
+    walk: ["Aku harus kembali ke rumah sakit.", "Persediaan obat menipis, aku mencari tanaman di tepi sungai."],
+    rest: ["Tanah tepi sungai ini kaya akan tanaman obat."],
+  },
+  arthur: {
+    work: ["Kuda-kuda rendah! Pertahanan dimulai dari kaki.", "Prajurit Uruk tidak boleh lengah sedetik pun.", "Mau ikut berlatih? Pedangku tidak akan menahan diri."],
+    walk: ["Barak menungguku."],
+    rest: ["Istirahat juga bagian dari latihan."],
+  },
+  heracles: {
+    work: ["Angkat lagi! Otot tak tumbuh dari mengeluh!", "Seratus putaran lagi sebelum makan siang!", "Kau kuat, Firman? Buktikan di lapangan latihan."],
+    walk: ["Aku lapar. Pasar pasti punya daging bakar."],
+    rest: ["Sedikit kurma dan anggur, lalu kembali latihan."],
+  },
+  capitano: {
+    work: ["Barisan rapat! Mata ke depan!", "Prajurit, periksa tombak dan perisai kalian.", "Pasukan Uruk siap menjaga kota siang dan malam."],
+    walk: ["Barisan, maju! Jaga langkah!", "Patroli menuju istana. Jangan menghalangi jalan."],
+    rest: ["Prajuritku, tetap waspada."],
+  },
+  pierro: {
+    work: ["Setiap dekret Raja harus tertulis rapi di tanah liat.", "Laporan ladang dari seluruh wilayah sudah tiba.", "Arsip ini lebih tua dari tembok kota."],
+    walk: ["Ruang administrasi tidak berjalan sendiri."],
+    rest: ["Bahkan juru tulis perlu menghirup udara."],
+  },
+};
 const DOING = ["Di rumah", "Berangkat kerja", "Sedang bekerja", "Jalan-jalan", "Bersantai", "Pulang ke rumah"];
 function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
   if (c.home) return null;
@@ -1853,7 +1931,13 @@ function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
     if (d < bd) {
       bd = d;
       const out = Math.hypot(ps.f, ps.s) > WALL_R + 4;
-      best = { name: r.name, role: r.role, doing: out && ps.phase === 4 ? "Bersantai di luar Uruk" : DOING[ps.phase]! };
+      const L = r.say ? (ps.phase === 2 ? r.say.work : ps.phase === 4 ? r.say.rest : r.say.walk) : null;
+      best = {
+        name: r.name,
+        role: r.role,
+        doing: r.id === "capitano" && ps.moving ? "Memimpin patroli prajurit" : out && ps.phase === 4 ? "Bersantai di luar Uruk" : DOING[ps.phase]!,
+        say: L && L.length ? L[Math.floor(hr * 2) % L.length]! : null,
+      };
     }
   }
   return best;
