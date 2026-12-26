@@ -36,6 +36,8 @@ import {
   CDX,
   CDZ,
   GATE_D,
+  mapPois,
+  mapBorderLines,
 } from "./urukWorld";
 import { DUEL_FOES, ENKIDU, ENKIDU_BOSS, HEROES, bossDef } from "./rules";
 import { useHud, type PracticeHud } from "./store";
@@ -890,6 +892,24 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
               />
               <circle cx={cx} cy={cz} r={78 * k} fill="none" stroke="#3a8ab0" strokeWidth={1.5} />
               <rect x={cx - 3} y={cz - 3} width={6} height={6} fill="#e8bc58" />
+              {/* REVISI v70: jalan perbatasan, gerbang batas terkunci & fasilitas umum */}
+              {mapBorderLines().map(([x0, z0, x1, z1], i) => {
+                const [a0, b0] = sc(x0, z0),
+                  [a1, b1] = sc(x1, z1);
+                return <line key={`bl${i}`} x1={a0} y1={b0} x2={a1} y2={b1} stroke="#d8c49c" strokeWidth={1.6} strokeDasharray="3 2" />;
+              })}
+              {mapPois().map((p, i) => {
+                const [mx, mz] = sc(p.x, p.z);
+                if (p.k === "gate")
+                  return (
+                    <g key={`poi${i}`}>
+                      <rect x={mx - 3} y={mz - 3} width={6} height={6} fill="#5a1a14" stroke="#ff8a70" strokeWidth={1} />
+                      <path d={`M${mx - 2},${mz - 2} L${mx + 2},${mz + 2} M${mx + 2},${mz - 2} L${mx - 2},${mz + 2}`} stroke="#ffb0a0" strokeWidth={1} />
+                    </g>
+                  );
+                const col = p.k === "hospital" ? "#6ee7a0" : p.k === "barracks" ? "#ff7060" : p.k === "admin" ? "#7fc0ff" : "#f0d8ff";
+                return <circle key={`poi${i}`} cx={mx} cy={mz} r={2.6} fill={col} stroke="#000" strokeWidth={0.6} />;
+              })}
               <circle cx={kx} cy={kz} r={2.5} fill="#ff6060" />
               {cv?.marks.map((m, i) => {
                 const [mx, mz] = sc(m.x, m.z);
@@ -1059,6 +1079,8 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
           <p className="text-primary-foreground/80">
             {L(cv.near.role)} · {L(cv.near.doing)}
           </p>
+          {/* REVISI v70: kalimat hero sesuai kegiatannya (kerja / di jalan / santai) */}
+          {cv.near.say && <p className="mt-0.5 italic text-[#ffe9b8]">“{L(cv.near.say)}”</p>}
         </div>
       )}
       {/* REVISI v30: status hubungan target terdekat — kartu kecil di atas tombol aksi (landscape HP) */}
@@ -1071,6 +1093,9 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
               {L(cv.rel.stage)}
             </span>
           </p>
+          {cv.near?.say && cv.near.name === cv.rel.name && (
+            <p className="mt-0.5 italic text-[#ffe0ec]">“{L(cv.near.say)}”</p>
+          )}
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/70">
             <div
               className="h-full bg-gradient-to-r from-[#ff7aa8] to-[#ffd0e0]"
