@@ -18,6 +18,7 @@ import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, palm, put, rng } from "./oasisKit";
 import * as W from "../urukWorld";
 import { buildHarbor } from "./urukHarbor";
+import { buildFacilities } from "./urukFacilities";
 import { softTexture } from "./urukTextures";
 
 const PI = Math.PI,
@@ -863,6 +864,8 @@ export function buildCityDetail(
       }
     // REVISI v34: pelabuhan ikan kecil (lapak penjual ikan, gudang, rak jemur, perahu nelayan tertambat)
     buildHarbor(group, anim);
+    // REVISI v70: rumah sakit, barak militer, jalan perbatasan & barisan prajurit Il Capitano
+    buildFacilities(group, anim);
     anim.push((t) => {
       for (const b of boats) {
         b.m.position.y = b.y + Math.sin(t * 1.3 + b.ph) * 0.06;
