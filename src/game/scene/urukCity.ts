@@ -25,6 +25,7 @@
 //    Detail baru ada di urukDetail.ts & urukTextures.ts.
 import * as THREE from "three";
 import { buildHomeInteriors } from "./urukHome";
+import { buildGovDoorGuards, buildGovInteriors } from "./urukGov";
 import { buildCityWaterworks } from "./urukWater";
 import { cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, put, rng, triGeo } from "./oasisKit";
@@ -221,7 +222,8 @@ export function buildUrukCity(
         //  antara petak). Tanpa soilHit → seluruh dataran ladang memakai material gurun yang sama dengan arena.
         if (kd !== undefined && kd < W.FIELD_KINDS)
           return tmp.copy(cSand).multiplyScalar(1.0 + n * 0.03);
-        if (Math.abs(rr - (W.FIELD.r0 - 2.6)) < 2.2 && !W.inFrontSand(f, s)) return tmp.copy(cSand).multiplyScalar(0.97);
+        if (Math.abs(rr - (W.FIELD.r0 - 2.6)) < 2.2 && !W.inFrontSand(f, s))
+          return tmp.copy(cSand).multiplyScalar(0.97);
       }
       // REVISI v32: di luar tembok tanah = PASIR GURUN (dulu cincin tanah cokelat gelap mengelilingi kaki tembok)
       return tmp.copy(cSand).multiplyScalar(0.99 + n * 0.03);
@@ -1080,30 +1082,78 @@ export function buildUrukCity(
               );
           // pertemuan dengan parit keliling: kolam bagi air kecil berbingkai batu
           if (r0 === RD)
-            put(L, new THREE.BoxGeometry(HW * 2 + 1.2, 0.3, HW * 2 + 1.2), 0x9c8058, P(c * RD, sn * RD, CY - 0.02), [0, yawL(a), 0]);
+            put(
+              L,
+              new THREE.BoxGeometry(HW * 2 + 1.2, 0.3, HW * 2 + 1.2),
+              0x9c8058,
+              P(c * RD, sn * RD, CY - 0.02),
+              [0, yawL(a), 0],
+            );
         }
         // pintu air batu di bibir tebing (ujung saluran masuk ke sungai) + talang batu miring turun ke air
         for (const rr of rd.sluices) {
-          put(L, new THREE.BoxGeometry(HW * 2 + 1.6, 1.1, 1.2), 0x9c8058, P(c * rr, sn * rr, CY - 0.4), [0, yawL(a), 0]);
-          put(L, new THREE.BoxGeometry(HW * 2 + 1.8, 0.25, 1.4), 0xc4a87e, P(c * rr, sn * rr, CY + 0.7), [0, yawL(a), 0]);
+          put(
+            L,
+            new THREE.BoxGeometry(HW * 2 + 1.6, 1.1, 1.2),
+            0x9c8058,
+            P(c * rr, sn * rr, CY - 0.4),
+            [0, yawL(a), 0],
+          );
+          put(
+            L,
+            new THREE.BoxGeometry(HW * 2 + 1.8, 0.25, 1.4),
+            0xc4a87e,
+            P(c * rr, sn * rr, CY + 0.7),
+            [0, yawL(a), 0],
+          );
           // talang (spillway) menurun dari pintu air ke permukaan sungai: air terlihat mengalir masuk Eufrat
           for (let k = 0; k < 7; k++) {
             const rq = rr + 0.8 + k * 0.9;
             const [wx, wz] = toWorld(c * rq, sn * rq);
             const gy = Math.max(-0.5, W.urukSurfaceY(wx, wz));
             if (gy <= -0.45 && k > 1) break;
-            put(L, new THREE.BoxGeometry(HW * 2 + 0.5, 0.18, 1.0), 0x8a7050, P(c * rq, sn * rq, gy + 0.02), [0, yawL(a), 0]);
-            put(L, new THREE.BoxGeometry(HW * 2 - 0.2, 0.04, 1.0), 0x4a7aa0, P(c * rq, sn * rq, gy + 0.13), [0, yawL(a), 0]);
+            put(
+              L,
+              new THREE.BoxGeometry(HW * 2 + 0.5, 0.18, 1.0),
+              0x8a7050,
+              P(c * rq, sn * rq, gy + 0.02),
+              [0, yawL(a), 0],
+            );
+            put(
+              L,
+              new THREE.BoxGeometry(HW * 2 - 0.2, 0.04, 1.0),
+              0x4a7aa0,
+              P(c * rq, sn * rq, gy + 0.13),
+              [0, yawL(a), 0],
+            );
           }
         }
         // gorong-gorong batu di bawah jalan / koridor jembatan (air tetap mengalir)
         for (const [g0, g1] of rd.culverts) {
           const len = g1 - g0,
             rm = (g0 + g1) / 2;
-          put(L, new THREE.BoxGeometry(HW * 2 + 0.2, 0.12, len), 0x3a5a78, P(c * rm, sn * rm, CY - 0.05), [0, yawL(a), 0]);
+          put(
+            L,
+            new THREE.BoxGeometry(HW * 2 + 0.2, 0.12, len),
+            0x3a5a78,
+            P(c * rm, sn * rm, CY - 0.05),
+            [0, yawL(a), 0],
+          );
           for (const ge of [g0, g1]) {
-            put(L, new THREE.BoxGeometry(HW * 2 + 1.4, 0.9, 0.6), 0x9c8058, P(c * ge, sn * ge, CY - 0.1), [0, yawL(a), 0]);
-            put(L, new THREE.BoxGeometry(HW * 2 - 0.3, 0.5, 0.62), 0x1e160e, P(c * ge, sn * ge, CY - 0.05), [0, yawL(a), 0]);
+            put(
+              L,
+              new THREE.BoxGeometry(HW * 2 + 1.4, 0.9, 0.6),
+              0x9c8058,
+              P(c * ge, sn * ge, CY - 0.1),
+              [0, yawL(a), 0],
+            );
+            put(
+              L,
+              new THREE.BoxGeometry(HW * 2 - 0.3, 0.5, 0.62),
+              0x1e160e,
+              P(c * ge, sn * ge, CY - 0.05),
+              [0, yawL(a), 0],
+            );
           }
         }
       }
@@ -1367,6 +1417,9 @@ export function buildUrukCity(
         splitForCulling(explore, { cell: 200, icell: 110, minTris: 20000 }, lodCells);
         // REVISI v28: interior rumah pribadi (2 tier) di kantong terpisah — tidak ikut dipotong petak LOD kota
         explore.add(buildHomeInteriors(anim));
+        // REVISI v71: Balai Pemerintahan istana 2 lantai (pengadilan & perpustakaan · administrasi & perbendaharaan)
+        explore.add(buildGovInteriors(anim, detail));
+        explore.add(buildGovDoorGuards(anim));
         group.add(explore);
       }
       if (explore) explore.visible = near;
