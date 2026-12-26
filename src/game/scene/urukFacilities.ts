@@ -14,6 +14,8 @@ import { addFire, merge, put } from "./oasisKit";
 import * as W from "../urukWorld";
 import { civicView, squadPlan } from "../urukCivic";
 import { residentPose, blankPose, RES_WALK } from "../urukRoutes";
+import { GUARD_HIP, guardGeo, guardLegGeo, WAR_FACE } from "./urukLife";
+import { faceMaterial } from "./npcFace";
 
 const { CY, CITY_ROT } = W;
 const lam = () => new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -258,42 +260,57 @@ function buildBorderRoads(L: THREE.BufferGeometry[], fires: V3[]) {
 }
 const PI = Math.PI;
 
-/** model prajurit Uruk (menghadap +z): tunik merah, rompi perunggu, helm kerucut, perisai bundar, tombak */
-function soldierGeo() {
-  const L: THREE.BufferGeometry[] = [];
-  const SKIN = 0xb07a50;
-  for (const sx of [-0.13, 0.13]) put(L, new THREE.BoxGeometry(0.16, 0.8, 0.18), SKIN, [sx, 0.4, 0]);
-  for (const sx of [-0.13, 0.13]) put(L, new THREE.BoxGeometry(0.18, 0.08, 0.26), 0x4a2e1a, [sx, 0.04, 0.03]);
-  put(L, cyl(0.26, 0.34, 0.55, 10), 0x9a2a22, [0, 0.98, 0]);
-  put(L, cyl(0.24, 0.27, 0.55, 10), 0xb07a3a, [0, 1.45, 0]);
-  put(L, new THREE.BoxGeometry(0.68, 0.12, 0.3), 0xb07a3a, [0, 1.68, 0]);
-  put(L, sph(0.15, 10, 8), SKIN, [0, 1.92, 0.01]);
-  put(L, cone(0.17, 0.3, 10), 0xc89a4a, [0, 2.1, 0]);
-  put(L, new THREE.BoxGeometry(0.11, 0.55, 0.12), SKIN, [-0.36, 1.35, 0.05]);
-  put(L, new THREE.BoxGeometry(0.11, 0.55, 0.12), SKIN, [0.36, 1.35, 0.08]);
-  put(L, cyl(0.36, 0.36, 0.06, 14), 0xb07a3a, [-0.44, 1.25, 0.1], [0, 0, PI / 2]);
-  put(L, cyl(0.22, 0.22, 0.07, 12), 0x9a2a22, [-0.475, 1.25, 0.1], [0, 0, PI / 2]);
-  put(L, cyl(0.025, 0.025, 2.6, 5), 0x6a4428, [0.42, 1.4, 0.12]);
-  put(L, cone(0.05, 0.22, 5), 0xd0a050, [0.42, 2.8, 0.12]);
-  return merge(L);
-}
 /** jumlah prajurit dalam barisan Capitano (4 lajur × 6 baris) */
 export const SQUAD_N = 24;
+/** REVISI v72: prajurit yang BERLATIH di lapangan barak (menusuk boneka jerami & berduel berpasangan) */
+export const TRAIN_N = 11;
 
 function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
   const plan = squadPlan();
-  const mesh = new THREE.InstancedMesh(soldierGeo(), lam(), SQUAD_N);
-  mesh.name = "uruk-capitano-squad";
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.frustumCulled = false;
-  mesh.visible = false;
-  group.add(mesh);
+  // REVISI v72: prajurit barisan = MODEL PRAJURIT URUK yang sama dengan patroli kota (zirah sisik, pauldron, jubah,
+  //  perisai beroset, helm berjambul, wajah anime) + 2 KAKI BERSENDI yang melangkah (dulu satu patung kaku yang digeser).
+  const NT = SQUAD_N + TRAIN_N;
+  const mk = (geo: THREE.BufferGeometry, n: number, mat: THREE.Material, name: string) => {
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    m.name = name;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    m.visible = false;
+    group.add(m);
+    return m;
+  };
+  const mesh = mk(guardGeo(0x8a1c1c, false), NT, lam(), "uruk-capitano-squad");
+  const legM = mk(guardLegGeo(), NT * 2, lam(), "uruk-squad-legs");
+  const faceM = mk(WAR_FACE, NT, faceMaterial(), "uruk-squad-face");
+  faceM.renderOrder = 2;
+  const parts = [mesh, legM, faceM];
+  const hip = new THREE.Matrix4(),
+    rot = new THREE.Matrix4(),
+    lm = new THREE.Matrix4();
+  /** tulis badan + wajah + 2 kaki prajurit k (kaki diayun swing radian, kiri/kanan berlawanan) */
+  const writeSoldier = (k: number, M: THREE.Matrix4, swL: number, swR: number) => {
+    mesh.setMatrixAt(k, M);
+    faceM.setMatrixAt(k, M);
+    for (let j = 0; j < 2; j++) {
+      lm.copy(M)
+        .multiply(hip.makeTranslation(j ? 0.1 : -0.1, GUARD_HIP, 0))
+        .multiply(rot.makeRotationX(j ? swR : swL));
+      legM.setMatrixAt(k * 2 + j, lm);
+    }
+  };
+  // posisi latihan di lapangan barak (kerangka fasilitas u, t, arah hadap)
+  const TR: { u: number; t: number; fu: number; ft: number; duel: boolean; ph: number }[] = [];
+  for (let k = 0; k < 5; k++) TR.push({ u: -2.2, t: 2 + k * 5, fu: -1, ft: 0, duel: false, ph: k * 0.9 });
+  for (const u of [0.5, 5])
+    for (const t of [-6.5, -1.5])
+      for (const sd of [-1, 1])
+        if (TR.length < TRAIN_N) TR.push({ u, t: t + sd * 1.15, fu: 0, ft: -sd, duel: true, ph: (u + t) * 0.7 + (sd > 0 ? PI : 0) });
   const Bk = W.facilities().find((F) => F.id === "barracks")!;
   // arah hadap formasi jaga di barak: dari titik kumpul ke tengah lapangan
   const [hf0, hs0] = W.facPoint(Bk, 8, -8),
     [hf1, hs1] = W.facPoint(Bk, 0, -8);
   const homeDir: [number, number] = [(hf1 - hf0) / 8, (hs1 - hs0) / 8];
-  const S = Array.from({ length: SQUAD_N }, () => ({ f: NaN, s: NaN, y: CY, yaw: 0, ff: NaN, fs: NaN, mv: 0 }));
+  const S = Array.from({ length: SQUAD_N }, () => ({ f: NaN, s: NaN, y: CY, yaw: 0, ff: NaN, fs: NaN, mv: 0, st: 0, pf: 0, ps: 0 }));
   const lead = blankPose(),
     lag = blankPose();
   let lastDir: [number, number] = homeDir;
@@ -318,17 +335,41 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
     tPrev = t;
     const hr = civicView.hour;
     if (hr < 0 || civicView.home !== 0) {
-      mesh.visible = false;
+      for (const m of parts) m.visible = false;
       return;
     }
     residentPose(plan, hr, lead);
     const [lx, lz] = W.toWorld(lead.f, lead.s);
     const me = civicView.me;
-    if ((lx - me[0]) ** 2 + (lz - me[1]) ** 2 > 190 * 190) {
-      mesh.visible = false;
+    const [bx, bz] = W.toWorld(...W.facPoint(Bk, 0, 0));
+    const nearLead = (lx - me[0]) ** 2 + (lz - me[1]) ** 2 < 190 * 190,
+      nearYard = (bx - me[0]) ** 2 + (bz - me[1]) ** 2 < 170 * 170;
+    if (!nearLead && !nearYard) {
+      for (const m of parts) m.visible = false;
       return;
     }
-    mesh.visible = true;
+    for (const m of parts) m.visible = true;
+    // --- PRAJURIT LATIHAN (06.00–19.00): tusukan tombak ke boneka jerami & duel berpasangan, kaki kuda-kuda
+    const drill = hr >= 6 && hr < 19;
+    for (let i = 0; i < TRAIN_N; i++) {
+      const T = TR[i]!,
+        k = SQUAD_N + i;
+      if (!drill || !nearYard) {
+        m4.makeScale(0, 0, 0);
+        writeSoldier(k, m4, 0, 0);
+        continue;
+      }
+      const cyc = t * (T.duel ? 2.6 : 2.1) + T.ph,
+        thrust = Math.max(0, Math.sin(cyc)) ** 2,
+        step = T.duel ? Math.sin(cyc * 0.5) * 0.35 : 0;
+      const [f0, s0] = W.facPoint(Bk, T.u + T.fu * (thrust * 0.35 + step), T.t + T.ft * (thrust * 0.35 + step));
+      const [x, z] = W.toWorld(f0, s0);
+      const [ax, az] = W.toWorld(...W.facPoint(Bk, T.u + T.fu * 5, T.t + T.ft * 5));
+      const yawT = Math.atan2(ax - x, az - z);
+      e.set(0.05 + thrust * 0.22, yawT, 0);
+      m4.compose(v.set(x, CY + 0.1 + Math.abs(Math.sin(cyc * 0.5)) * 0.02, z), q.setFromEuler(e), one);
+      writeSoldier(k, m4, -0.45 - thrust * 0.25, 0.4 + thrust * 0.15);
+    }
     if (lead.moving) lastDir = [lead.dirF, lead.dirS];
     const atHome = lead.inside || Math.hypot(lead.f - plan.work[0], lead.s - plan.work[1]) < 0.5;
     for (let k = 0; k < SQUAD_N; k++) {
@@ -382,12 +423,17 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
       dy = ((dy + PI * 3) % (PI * 2)) - PI;
       P.yaw += dy * Math.min(1, dt * 5);
       want = P.yaw;
-      const bob = Math.abs(Math.sin(t * 7.5 + k * 0.7)) * 0.07 * P.mv;
-      e.set(Math.sin(t * 7.5 + k * 0.7) * 0.04 * P.mv, want, 0);
+      // langkah kaki disamakan dengan jarak tempuh (kaki menapak, tidak meluncur)
+      P.st += Math.hypot(P.f - P.pf, P.s - P.ps) * 3.6;
+      P.pf = P.f;
+      P.ps = P.s;
+      const sw = Math.sin(P.st) * 0.55 * P.mv;
+      const bob = Math.abs(Math.cos(P.st)) * 0.05 * P.mv;
+      e.set(0.03 * P.mv, want, 0);
       m4.compose(v.set(x, P.y + bob, z), q.setFromEuler(e), one);
-      mesh.setMatrixAt(k, m4);
+      writeSoldier(k, m4, sw, -sw);
     }
-    mesh.instanceMatrix.needsUpdate = true;
+    for (const m of parts) m.instanceMatrix.needsUpdate = true;
   });
 }
 
