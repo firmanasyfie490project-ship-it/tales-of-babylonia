@@ -9,7 +9,7 @@
 //  · Enuma Elish: tubuh larut menjadi rantai lalu berubah jadi ujung rantai emas raksasa (digambar enkiduFx)
 import * as THREE from "three";
 import type { Enemy } from "../engine";
-import { PB, box, cone, glowSprite, outline, sph, tor, type V3 } from "./builders";
+import { PB, cone, glowSprite, outline, sph, tor, type V3 } from "./builders";
 import { animeBody, animeFace, animeSkull, cloth, lathe, taper } from "./heroKit";
 import type { BossRig } from "./bosses";
 import { ENKIDU } from "../rules";

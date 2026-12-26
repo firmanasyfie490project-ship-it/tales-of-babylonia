@@ -122,5 +122,3 @@ export function useT() {
   const lang = useSettings((s) => s.lang);
   return { t: (k: TKey) => tr(lang, k), lang, rtl: lang === "ar" };
 }
-/** Terjemahan di luar komponen React (mis. teks loading). */
-export function tNow(k: TKey) { return tr(useSettings.getState().lang, k); }

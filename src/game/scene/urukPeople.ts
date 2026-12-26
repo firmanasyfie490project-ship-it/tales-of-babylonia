@@ -9,7 +9,7 @@
 //  - ENKIDU berlalu-lalang di kota: berjalan santai di jalan-jalan Uruk, berhenti melihat-lihat, lalu lenyap dalam
 //    cahaya hijau & muncul lagi di tempat ACAK lain di dalam kota. Posisinya dilaporkan ke urukWorld (dialog HUD).
 import * as THREE from "three";
-import { cone, cyl, sph, type V3 } from "./builders";
+import { cyl, sph, type V3 } from "./builders";
 import { merge, put, rng } from "./oasisKit";
 import { enkiduHD } from "./enkiduModel";
 import { enkiduView } from "./enkiduView";

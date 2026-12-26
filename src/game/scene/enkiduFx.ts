@@ -36,7 +36,6 @@ const sm2 = (x: number) => {
   return u * u * (3 - 2 * u);
 };
 const GOLD = 0xffd257,
-  PALE = 0xfff4c8,
   JADE = 0x46f08e;
 
 /** REVISI: portal ENKIDU = portal Gate of Babylon (cairan emas beriak, DOMINAN EMAS) dengan sedikit sentuhan hijau:
@@ -479,42 +478,6 @@ export function createEnkiduFx() {
   };
   const P0 = new THREE.Vector3(),
     P1 = new THREE.Vector3();
-  /** rantai hidup melengkung (liukan ular) dari (x1..) ke (x2..), ext = 0..1 panjang yang sudah menjulur */
-  const curveChain = (
-    x1: number,
-    y1: number,
-    z1: number,
-    x2: number,
-    y2: number,
-    z2: number,
-    ext: number,
-    wob: number,
-    ph: number,
-    sc: number,
-    lift = 0.6,
-  ) => {
-    const N = 14,
-      sx = -(z2 - z1),
-      sz = x2 - x1,
-      sl = Math.hypot(sx, sz) || 1;
-    let px = x1,
-      py = y1,
-      pz = z1;
-    for (let i = 1; i <= N; i++) {
-      const u = (i / N) * ext,
-        w = Math.sin(u * PI * 2.2 + ph) * wob * Math.sin(u * PI);
-      const x = x1 + (x2 - x1) * u + (sx / sl) * w,
-        y = y1 + (y2 - y1) * u + Math.sin(u * PI) * wob * lift,
-        z = z1 + (z2 - z1) * u + (sz / sl) * w;
-      chainLine(px, py, pz, x, y, z, sc);
-      P0.set(px, py, pz);
-      P1.set(x, y, z);
-      px = x;
-      py = y;
-      pz = z;
-    }
-    tipAt(px, py, pz, P1.x - P0.x, P1.y - P0.y, P1.z - P0.z, sc);
-  };
 
   // ---------- tebasan bilah tulang (PUTIH TULANG, bukan hijau) ----------
   const slashGeo = (() => {

@@ -405,8 +405,6 @@ export const ZIG_COLS = [
 ];
 /** pintu samping aula singgasana (dinding kiri & kanan) → koridor & balkon teras puncak */
 export const SIDE_DOOR = { f0: -3, f1: 3, h: 8 };
-/** panjang bordes (landing) rata di ujung atas tiap tangga samping */
-export const SIDE_LANDING = 2;
 /** paviliun kerajaan di sudut teras 1 (pusat f, s) */
 // REVISI v23: paviliun bujur sangkar 8 × 8 m & digeser ke sudut → kaki tangga samping teras 1→2 tidak terhimpit
 export const PAVILIONS: [number, number][] = [
@@ -812,12 +810,6 @@ export function harborFloor(x: number, z: number): number {
   for (const p of H.piers) if (_inR(p, u, t)) return p.top;
   if (_inR(H.quay, u, t)) return H.quay.top;
   return NaN;
-}
-/** koordinat pelabuhan (u, t) dari titik dunia */
-export function harborUT(x: number, z: number): [number, number] {
-  const [f, s] = toLocal(x, z);
-  const H = harborFrame();
-  return [f * H.c + s * H.sn, -f * H.sn + s * H.c];
 }
 
 // ---------------------------------------------------------------- REVISI v36: PERKEMAHAN KAFILAH (dekat arena & jembatan utama)
@@ -1269,18 +1261,6 @@ export function onWaterRail(f: number, s: number) {
   )
     return false;
   return !waterRailGap(f, s);
-}
-/** REVISI v23: dermaga berpaving di tepi darat saluran (jarak ≤ QUAY dari tepi air) */
-export function cityQuay(f: number, s: number) {
-  if (cityChannel(f, s)) return false;
-  const r = Math.hypot(f, s),
-    th = Math.atan2(s, f);
-  if (r > CANAL.r0 - QUAY && r < CANAL.r1 + QUAY) return true;
-  if (r > CANAL.r1 && r < CANAL.spokeTo + QUAY)
-    for (const a of CANAL.spokes)
-      if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW + QUAY) return true;
-  const ch = Math.max(Math.abs(f), Math.abs(s));
-  return ch > MOAT.i - QUAY && ch < MOAT.o + QUAY;
 }
 /** REVISI URUK HD v3: JEMBATAN LENGKUNG — tinggi puncak lengkung (m) di atas geladak ujung (CY + 0.8) */
 export const ARCH = { ring: 1.15, spoke: 0.8, moat: 1.0 };

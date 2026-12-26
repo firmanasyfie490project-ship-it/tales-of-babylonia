@@ -183,7 +183,7 @@ export function createKingFx() {
   const sigil = sigilTexture();
 
   // ---------- Gate of Babylon: geometri sama persis dengan skill Gilgamesh yang bisa dimainkan ----------
-  const GOLD = 0xffd257, PALE = 0xfff4c8, DEEP = 0xd99a2a;
+  const GOLD = 0xffd257;
   const Z0: [number, number, number] = [0, 0, 0];
   const geoOf = (b: PB, kind: "lit" | "glow" = "lit") => { const geo = b.geometry(kind); if (!geo) throw new Error("Missing Gilgamesh geometry"); return geo; };
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; root.add(m); return m; };

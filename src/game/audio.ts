@@ -4,7 +4,7 @@
 // Procedural Web Audio synthesizer: every sound is generated, no audio files.
 import { useSettings } from "./settings";
 import { FIRMAN_SHADOW, mobZone } from "./rules";
-import { LOBBY_TRACK_COUNT, LOBBY_TRACK_INFO, LOBBY_TRACK_SECONDS, sceneOfTrack, useLobby } from "./lobby";
+import { LOBBY_TRACK_COUNT, LOBBY_TRACK_SECONDS, sceneOfTrack, useLobby } from "./lobby";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 /** 0..1 dari slider Volume (Pengaturan). 0.8 ≈ volume lama (0.5). */
@@ -23,7 +23,6 @@ export function setMusicEnabled(on: boolean) {
   musicEnabled = on;
   if (!on) { stopMusic(0.4); stopLobbyMusic(0.4); }
 }
-export function isMusicEnabled() { return musicEnabled; }
 /** REVISI v8 (anti kresek): batasi jumlah efek suara yang dimulai per frame & suara yang aktif bersamaan. */
 let sfxFrame = 0;
 let sfxFrameT = -1;   // indeks frame layar (performance.now / 16 ms)
@@ -385,7 +384,6 @@ const SOUNDS: Record<string, () => void> = {
   persia_horn: () => {
     if (!ctx || !master) return;
     // Nada tanduk perang ganda bergetar (D3 146.8Hz & A3 220Hz sedikit vibrato)
-    const t0 = ctx.currentTime;
     [146.8, 220, 293.7].forEach((f, i) => {
       tone(f, 1.8, "sawtooth", 0.13 / (i + 1), f * 1.02, 0);
     });
@@ -1506,13 +1504,7 @@ const Lc = {
   Fm: [41, 60, 65, 68], Ab: [44, 60, 63, 68], Cmaj: [48, 60, 64, 67],
 };
 // REVISI v5: akor tambahan untuk maqam hijaz pada G & nahawand pada D
-const Lg = { G: [43, 59, 62, 67], Ab: [44, 60, 63, 68], A7: [45, 61, 64, 69], Bbm: [46, 61, 65, 70], F2: [41, 60, 65, 69], E: [52, 64, 68, 71] };
-/** REVISI v5: 6 lagu lobby bernuansa Timur Tengah & Babilonia — 16 birama per putaran × 3 putaran (± 2–3 menit),
- *  instrumen jernih & merdu (qanun, ney lembut, oud, lira, santur, gesek & paduan suara), tanpa desis "pasir". */
-/** REVISI v20: akor "bordun" kwint (tanpa terts) untuk maqam ber-¼ nada (bayati, saba, rast) → tidak bentrok dengan Eq/Bq. */
-const Ld = { Dd: [50, 57, 62, 69], Gd: [43, 55, 62, 67], Cd: [48, 55, 60, 67], Bbd: [46, 53, 58, 65], Ad: [45, 57, 60, 69], Fd: [41, 53, 60, 65],
-  Eh: [52, 64, 68, 71], Fh: [53, 65, 69, 72] };
-/** REVISI v22: 8 lagu lobby darbuka ceria. SEMUA berdurasi sama persis (LOBBY_TRACK_SECONDS = 3:00):
+/** REVISI v22: 7 lagu lobby darbuka ceria. SEMUA berdurasi sama persis (LOBBY_TRACK_SECONDS = 3:00):
  *  jumlah birama tiap lagu disesuaikan dengan tempo-nya (tempo dibulatkan sedikit agar pas 180 dtk). */
 const LOBBY_THEMES: Theme[] = [
   // 0 · DESERT · DARBUKA (request) — Caravan of the Darbuka (D hijaz, irama maqsum): darbuka & riq berderap,
@@ -1576,16 +1568,6 @@ const LOBBY_THEMES: Theme[] = [
              "E5 F5 G5 . C6 . G5 .", "F5 G5 A5 . D6 . A5 .", "B5 A5 G5 F5 E5 . F5 .", "G5 . . . - . . ."],
     lead: "flute", leadVol: 0.055, arp: "02120212", arpInst: "santur", arpVol: 0.017, pad: "strings", padVol: 0.01,
     drums: { db: "D.TkT.k.D.TkT.k.", rq: "x.x.X.x.x.x.X.xx", k: "x.......x......." }, fill: { db: "D.TkTkTkD.TkTkTT", rq: "x.x.X.x.XxXxX.X." } },
-  // 7 · PENGGANTI ORISINAL untuk "Whirling of Leaves and Petals" (dipakai HANYA bila file rekaman berlisensi
-  //      belum ada di public/music/). Komposisi baru: D mayor-lidia ceria, seruling melompat-lompat seperti daun
-  //      tertiup angin, santur berkilau, darbuka & riq ringan — BUKAN salinan melodi lagu mana pun.
-  { bpm: 116, chords: [Lc.D, Lc.D, Lc.G, Lc.A, Lc.Bm, Lc.G, Lc.A, Lc.D, Lc.G, Lc.A, Lc.Bm, Lc.D, Lc.Em, Lc.G, Lc.A, Lc.D], bass: "0..0..0.", bassType: "triangle", bassVol: 0.05,
-    melody: ["F#5 A5 . D6 . A5 F#5 .", "E5 F#5 A5 . B5 . A5 .", "G5 B5 . D6 . C#6 B5 .", "A5 . E5 . C#5 . E5 .",
-             "F#5 . B5 . D6 . C#6 B5", "B5 A5 G5 . D5 . G5 .", "A5 B5 C#6 . E6 . C#6 .", "D6 . . . - . A5 .",
-             "B5 . D6 . G6 . D6 B5", "C#6 . E6 . A5 . C#6 .", "D6 C#6 B5 . F#5 . B5 .", "A5 . F#5 . D5 . . .",
-             "G5 . B5 . E6 . B5 G5", "D6 . B5 . G5 . B5 .", "C#6 B5 A5 G5 F#5 . E5 .", "D5 . . . - . . ."],
-    lead: "flute", leadVol: 0.058, arp: "0-1-2-1-", arpInst: "santur", arpVol: 0.02, pad: "strings", padVol: 0.012,
-    drums: { db: "D...T.k.D.k.T...", rq: "x.x.X.x.x.x.X.x." }, fill: { db: "D.TkT.k.D.TkTkTT" } },
 ];
 // ================================================================ REVISI v20: PEMUTAR LOBBY "STREAMING" (ganti lagu INSTAN)
 // Dulu satu lagu (2–3 menit) di-render UTUH dulu sebelum mulai berbunyi → di HP butuh beberapa detik tiap pindah lagu.
@@ -1655,24 +1637,11 @@ function getFirstChunk(i: number): Promise<AudioBuffer | null> {
   return p;
 }
 interface LobbyPlay { i: number; gen: number; t0: number; next: number; nBars: number; barDur: number; g: GainNode; srcs: AudioBufferSourceNode[]; busy: boolean; done: boolean; dur: number }
-/** REVISI: rekaman audio milik pemain (public/music/…) — diunduh & di-decode sekali, null = file tidak ada */
-const fileBuf = new Map<string, Promise<AudioBuffer | null>>();
-function loadTrackFile(url: string): Promise<AudioBuffer | null> {
-  let p = fileBuf.get(url);
-  if (!p) {
-    const c = ctx;
-    p = !c ? Promise.resolve(null) : fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null))
-      .then((ab) => (ab && ab.byteLength > 1024 ? c.decodeAudioData(ab) : null)).catch(() => null);
-    fileBuf.set(url, p);
-  }
-  return p;
-}
 let lobbyBus: GainNode | null = null;
 let lobbyCur: LobbyPlay | null = null;
 let lobbyPump: ReturnType<typeof setInterval> | null = null;
 let lobbyOn = false;
 let lobbyGen = 0;
-let lobbyName = "";
 function fixedTrack() { const f = useSettings.getState().lobbyTrack; return f >= 0 && f < LOBBY_TRACK_COUNT ? f : -1; }
 function pickNextLobby(cur: number) {
   const f = fixedTrack(); if (f >= 0) return f;
@@ -1727,27 +1696,6 @@ function playLobbyIndex(i: number, gen: number) {
   if (!lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
   announce(i);
   stopPlay(lobbyCur, 0.35); lobbyCur = null;
-  const file = LOBBY_TRACK_INFO[i]!.file;
-  if (file) {
-    useLobby.setState({ playing: false });
-    void loadTrackFile(file).then((buf) => {
-      if (!lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
-      if (!buf) { useLobby.setState({ fileMissing: true }); playSynth(); return; }
-      useLobby.setState({ fileMissing: false });
-      const t0 = ctx.currentTime + 0.05, g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(1, t0 + 1.2);
-      g.gain.setValueAtTime(1, Math.max(t0 + 1.3, t0 + buf.duration - 3)); g.gain.linearRampToValueAtTime(0.0001, t0 + buf.duration);
-      g.connect(lobbyBus);
-      const pl: LobbyPlay = { i, gen, t0, next: 1, nBars: 1, barDur: buf.duration, g, srcs: [], busy: false, done: false, dur: buf.duration - 1.2 };
-      lobbyCur = pl; lobbyName = LOBBY_TRACK_INFO[i]!.name;
-      scheduleChunk(pl, buf, 0);
-      useLobby.setState({ playing: true });
-    });
-    return;
-  }
-  playSynth();
-  function playSynth() {
-  if (!ctx) return;
   const nBars = lobbyBars(i), barDur = 240 / lobbyBpm(i);
   const start = (buf: AudioBuffer | null) => {
     if (!buf || !lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
@@ -1758,7 +1706,7 @@ function playLobbyIndex(i: number, gen: number) {
     g.gain.setValueAtTime(1, t0 + (nBars - 2) * barDur); g.gain.linearRampToValueAtTime(0.0001, t0 + LOBBY_TRACK_SECONDS + 1.2);
     g.connect(lobbyBus);
     const pl: LobbyPlay = { i, gen, t0, next: chunkEnd(0, nBars), nBars, barDur, g, srcs: [], busy: false, done: false, dur: LOBBY_TRACK_SECONDS };
-    lobbyCur = pl; lobbyName = LOBBY_TRACK_INFO[i]!.name;
+    lobbyCur = pl;
     scheduleChunk(pl, buf, 0);
     useLobby.setState({ playing: true });
     pumpLobby();
@@ -1766,7 +1714,6 @@ function playLobbyIndex(i: number, gen: number) {
   const hit = firstChunk.get(i);
   if (hit) start(hit);
   else { useLobby.setState({ playing: false }); void getFirstChunk(i).then(start); }
-  }
 }
 export function startLobbyMusic() {
   initAudio();
@@ -1815,8 +1762,6 @@ export function stopLobbyMusic(fade = 0.8) {
 export function isLobbyMusicPlaying() {
   return lobbyOn && !!ctx && ctx.state === "running";
 }
-/** Judul lagu lobby yang sedang diputar ("" bila tidak ada). */
-export function lobbyTrackName() { return lobbyOn ? lobbyName : ""; }
 // ================================================================ REVISI v31: SUASANA KOTA URUK (AMBIENCE)
 // Lapisan suara latar saat Jelajah Uruk: angin gurun, aliran Sungai Eufrat, gumam & langkah warga, keramaian pasar
 // (dentang tembaga, ketuk peti, seruan pedagang jauh) dan jangkrik malam. Semua PROSEDURAL — tiap lapisan di-render

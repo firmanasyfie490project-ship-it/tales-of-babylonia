@@ -18,7 +18,7 @@
 // Semua permukaan bangunan memakai material PBR (urukPBR.ts): map + normal map + roughness map.
 import * as THREE from "three";
 import { cone, cyl, sph, type V3 } from "./builders";
-import { addFire, merge, palm, put, rng } from "./oasisKit";
+import { addFire, merge, put, rng } from "./oasisKit";
 import * as W from "../urukWorld";
 import { PBRKit, type PK } from "./urukPBR";
 import { mosaicTexture, softTexture, tapestryTexture } from "./urukTextures";

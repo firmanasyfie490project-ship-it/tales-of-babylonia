@@ -333,7 +333,6 @@ function FrameDriver({ idle }: { idle: boolean }) {
     setFrameloop("never");
     let raf = 0,
       prev = 0,
-      lastDraw = 0,
       rafMs = 16.7,
       n = 0;
     const tick = (now: number) => {
@@ -347,7 +346,6 @@ function FrameDriver({ idle }: { idle: boolean }) {
         const k = Math.max(1, Math.floor(16.67 / rafMs + 0.1)); // 60 Hz→1, 90 Hz→1, 120 Hz→2, 144 Hz→2
         if (++n % k !== 0) return;
       }
-      lastDraw = now;
       advance(now / 1000, true);
     };
     raf = requestAnimationFrame(tick);

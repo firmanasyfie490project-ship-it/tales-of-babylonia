@@ -177,7 +177,7 @@ export function buildNusantaraMobParts(): Kinds {
 
 // ═════════════════════════════════════ JEPANG ═════════════════════════════════════
 const J_SKIN = 0xe0b896, J_HAIR = 0x0e0a08, J_RED = 0xa01c1c, J_RED2 = 0x6e1010, J_BLACK = 0x1c1a1e, J_LACQ = 0x2a2026, J_GOLD = 0xd8a840,
-  J_STEEL = 0xd8dde4, J_WOOD = 0x4a3020, J_TAN = 0x9a8058, J_WHITE = 0xece8e0, J_PURP = 0x5a2a7a;
+  J_STEEL = 0xd8dde4, J_TAN = 0x9a8058, J_WHITE = 0xece8e0, J_PURP = 0x5a2a7a;
 const J_LOOK: Look = { skin: J_SKIN, top: J_RED, sleeve: J_BLACK, pants: J_BLACK, boot: 0x2a2a2a };
 /** Zirah lamelar (dō) bersisik merah berlis hitam + kusazuri (rok pelat). */
 function doArmor(pb: PB, col: number, lace: number, heavy = false) {

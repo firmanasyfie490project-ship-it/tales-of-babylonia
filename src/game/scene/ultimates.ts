@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { Game } from "../engine";
 import { PB, crystal, glowSprite, mats } from "./builders";
-import { plate, ring as hring, lathe } from "./heroKit";
+import { ring as hring, lathe } from "./heroKit";
 import { createFlamePool, tickFlames } from "./fireFx";
 
 const PI = Math.PI;

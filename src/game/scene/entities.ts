@@ -10,7 +10,7 @@ import { clashPlayableEa } from "./clashPlayable";
 const LEGACY_EA_ARCS = false as boolean;
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FX, loversPose, type Fx, type Game } from "../engine";
-import { CAP_Q, PEGASUS, GIL_E, GIL_F, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
+import { CAP_Q, PEGASUS, GIL_E, GIL_F, GIL_R, GIL_Q, shieldActive } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, HERC, HERC_HERO, RUKKHA_HERO } from "../rules";
@@ -637,7 +637,7 @@ export function createEntities() {
     return me;
   };
   // Gilgamesh's treasure and dome share bounded GPU instance pools.
-  const GOLD=0xffd257,PALE=0xfff4c8,DEEP=0xd99a2a;
+  const GOLD=0xffd257;
   const geoOf=(b:PB,kind:"lit"|"glow"="lit")=>{const geo=b.geometry(kind);if(!geo)throw new Error("Missing Gilgamesh geometry");return geo;};
   // Harta GOB yang sama dengan boss Gilgamesh (pedang, tombak, flamberge, kapak ganda) — lihat treasury.ts
   // 10 jenis harta (pedang, tombak, flamberge, kapak + 6 senjata pusaka) — 4 pertama dipakai E, semua dipakai Tembok Raja (F)

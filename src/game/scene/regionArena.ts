@@ -961,7 +961,7 @@ const faceC = (a: number) => Math.atan2(-Math.cos(a), -Math.sin(a));
 const NORTH = -PI / 2, SOUTH = PI / 2, EAST = 0, WEST = PI;
 
 export function createRegionArena(radius: number, kind: Kind): RegionScene {
-  const R = radius, nusa = kind === "temple" || kind === "palace", boss = kind === "palace" || kind === "castle";
+  const R = radius, nusa = kind === "temple" || kind === "palace";
   const group = new THREE.Group(); group.name = `region-hd-${kind}`;
   const r = rng(kind === "temple" ? 2101 : kind === "palace" ? 3001 : kind === "coast" ? 3101 : 4001);
   const detail = Math.max(0.45, Math.min(1, sceneDetail()));

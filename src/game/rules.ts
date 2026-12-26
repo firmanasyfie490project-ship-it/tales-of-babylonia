@@ -613,10 +613,6 @@ export function isJapanStage(stage: number) {
 /** Jari-jari arena World Boss Gajah Mada (Pendopo Majapahit) & Oda Nobunaga (Kastil Bulan Darah). */
 export const GAJAH_ARENA_R = 24;
 export const ODA_ARENA_R = 24;
-/** Lantai 61: Arena Uruk Malam — Gilgamesh King of Heroes. */
-export function isUrukStage(stage: number) {
-  return stage >= 61;
-}
 /** Jari-jari lantai Istana Persepolis (Lantai 60, sebelum dikali WORLD_ARENA_SCALE). */
 export const CYRUS_ARENA_R = 24;
 /** Mob biasa memakai arena lebar di semua region (bukan arena World Boss). */
@@ -1480,12 +1476,6 @@ export const FIRMAN_SHADOW_NAMES = {
   c: "Abyssal Bloodthorn",
   f: "I Am... Obsidian Blue Atomic",
 };
-/** REVISI v41: sudut benang Q ke-i (bidang XZ) — dipakai engine (hit) & shadowFx (gambar) supaya selalu sama */
-export function shadowThreadAngle(a0: number, i: number) {
-  const n = FIRMAN_SHADOW.thread.n,
-    j = Math.sin(i * 91.7 + 7.3) * 43758.5453;
-  return a0 + (i / n) * Math.PI * 2 + (j - Math.floor(j) - 0.5) * ((Math.PI * 2) / n) * 0.7;
-}
 /** jam game boleh berubah wujud? (17.00–05.00) */
 export function shadowHourOk(hour: number) {
   const h = ((hour % 24) + 24) % 24;
@@ -1565,8 +1555,6 @@ export const XBAL = {
 };
 /** HERO BARU: Berserker Heracles — demigod Mad Enhancement (Physical, angka damage HITAM). */
 export const HERC_HERO = 11;
-/** Elemen Physical: tidak menempelkan aura & tidak memicu reaksi elemen apa pun. */
-export const PHYSICAL_EL = 11;
 /**
  * Berserker Heracles (Physical). Damage dikali HERO_DAMAGE[11]. Tubuh 1,45× tinggi & ±2× lebar hero manusia.
  *  - Serang biasa: 4 tebasan Nameless Axe-Sword yang berat (diagonal, balik, sapuan, hantaman tanah).

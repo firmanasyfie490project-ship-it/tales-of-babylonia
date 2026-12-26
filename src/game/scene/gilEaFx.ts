@@ -177,8 +177,7 @@ export function createGilEaFx() {
   );
   const boltPts = new Float32Array(BOLTS * (SEG + 1) * 3),
     boltW = new Float32Array(BOLTS);
-  let boltT = 0,
-    boltN = 0,
+  let boltN = 0,
     boltSeed = 0;
   const skyFlash = glowSprite(0xff5a4a, 80, 0);
   root.add(skyFlash);
@@ -733,10 +732,6 @@ export function createGilEaFx() {
   const goldRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 64), add(0xffe08a, 0));
   root.add(goldRing);
   // titik asal tiap petir di langit (kiri & kanan, tinggi) — relatif terhadap ujung Ea
-  const BOLT_SRC = [
-    [-11, 16, 4],
-    [12, 17, -5],
-  ] as const;
   const circuit = createCircuitColumn();
   root.add(circuit.root);
   // REVISI: PUNCAK kolom sirkuit Raungan Ea — gumpalan AWAN BADAI hitam-merah berputar + petir merah/hitam, supaya kolom
@@ -1105,8 +1100,6 @@ export function createGilEaFx() {
   const cine = new THREE.Group();
   root.add(cine);
   cine.visible = false;
-  const gold = (c: number, op = 1) =>
-    new THREE.MeshBasicMaterial({ color: c, transparent: op < 1, opacity: op, fog: false });
   const cinePortal = new THREE.Group();
   cine.add(cinePortal);
   // REVISI: kunci Ea keluar dari portal GOB BIASA (tampilan sama dengan semua portal Gilgamesh) — tanpa jari-jari/pendar ekstra
@@ -1249,273 +1242,11 @@ export function createGilEaFx() {
   const formFlash = glowSprite(0xfff0d8, 9, 0);
   cine.add(formFlash);
   const _q = new THREE.Vector3();
-  function updateCine(
-    b: { t: number; dx: number; dz: number },
-    p: { x: number; y: number; z: number },
-    t: number,
-  ) {
-    const k1 = GIL_T.portal,
-      k2 = k1 + GIL_T.key,
-      k3 = k2 + GIL_T.red,
-      R = GIL_T.raise;
-    const on = b.t < R + 0.25;
-    cine.visible = on;
-    if (!on) return null;
-    const yaw = Math.atan2(b.dx, b.dz),
-      fx = b.dx,
-      fz = b.dz;
-    // portal di depan dada Gilgamesh
-    const pOpen = Math.min(1, b.t / k1),
-      pClose = b.t < k2 ? 1 : Math.max(0, 1 - (b.t - k2) / (GIL_T.red * 0.6));
-    const ps = pOpen * pClose;
-    cinePortal.visible = ps > 0.01;
-    cinePortal.position.set(p.x + fx * 1.5, p.y + 1.9, p.z + fz * 1.5);
-    cinePortal.rotation.set(0, yaw, 0);
-    cinePortal.scale.setScalar(0.01 + ps * 0.95);
-    stdPortal.set(ps, t);
-    // kunci: keluar dari portal → diputar → naik ke atas kepala & menarik garis merah → lebur menjadi Ea
-    const kOn = b.t >= k1 * 0.6 && b.t < R + 0.05;
-    key.visible = kOn;
-    let tip: { x: number; y: number; z: number } | null = null;
-    if (kOn) {
-      const emerge = Math.min(1, (b.t - k1 * 0.6) / (GIL_T.key * 0.55)),
-        turn = Math.max(0, Math.min(1, (b.t - k1 - GIL_T.key * 0.45) / (GIL_T.key * 0.55)));
-      const lift = b.t < k2 ? 0 : Math.min(1, (b.t - k2) / (GIL_T.red * 0.5)),
-        sl = lift * lift * (3 - 2 * lift);
-      const bx = p.x + fx * (1.5 - emerge * 0.55),
-        by = p.y + 1.9,
-        bz = p.z + fz * (1.5 - emerge * 0.55);
-      const ux = p.x + fx * 0.25,
-        uy = p.y + 4.2,
-        uz = p.z + fz * 0.25;
-      key.position.set(bx + (ux - bx) * sl, by + (uy - by) * sl, bz + (uz - bz) * sl);
-      // menunjuk ke portal, lalu tegak ke langit saat diangkat
-      _q.set(
-        key.position.x + fx * (1 - sl),
-        key.position.y + sl * 1.5,
-        key.position.z + fz * (1 - sl),
-      );
-      key.lookAt(_q);
-      keyBody.rotation.z = turn * PI * 0.5 + (b.t > k2 ? (b.t - k2) * (6 + (b.t - k2) * 14) : 0);
-      const fade = b.t < k3 ? 1 : Math.max(0, 1 - (b.t - k3) / (GIL_T.form * 0.7));
-      key.scale.setScalar((0.35 + emerge * 0.75) * (0.4 + fade * 0.6));
-      keyGlow.material.opacity = (0.4 + lift * 0.6) * fade * (0.8 + Math.sin(t * 30) * 0.2);
-      keyGlow.scale.setScalar(1.5 + lift * 3);
-      keyGold.material.opacity = 0.3 * fade * (1 - lift * 0.5);
-      key.visible = fade > 0.02;
-      tip = { x: key.position.x, y: key.position.y + 0.6 * sl, z: key.position.z };
-    }
-    // langit merah + tirai sirkuit merah turun dari langit
-    const red = b.t < k2 ? 0 : Math.min(1, (b.t - k2) / (GIL_T.red * 0.7)),
-      redFade = b.t < R ? 1 : Math.max(0, 1 - (b.t - R) / 0.25);
-    curtainMat.opacity = 0.85 * red * redFade;
-    curtainTex.offset.y = -t * 0.8;
-    curtains.forEach((m, i) => {
-      const a = (i / CURT) * TAU + t * 0.25,
-        rr = 8.5 + (i % 3) * 1.4,
-        drop = red * (26 + (i % 4) * 3);
-      m.position.set(p.x + Math.cos(a) * rr, p.y + 30, p.z + Math.sin(a) * rr);
-      m.lookAt(p.x, p.y + 30, p.z);
-      m.scale.set(2.4 + (i % 2), Math.max(0.01, drop), 1);
-    });
-    redSun.position.set(p.x, p.y + 34, p.z);
-    redSun.material.opacity = 0.55 * red * redFade;
-    redSun.scale.setScalar(30 + red * 30);
-    formFlash.position.set(p.x + fx * 0.25, p.y + 4.2, p.z + fz * 0.25);
-    const fu = b.t < k3 ? 0 : Math.min(1, (b.t - k3) / GIL_T.form);
-    formFlash.material.opacity = Math.sin(fu * PI) * 0.95;
-    formFlash.scale.setScalar(4 + fu * 9);
-    return { tip, red };
-  }
   let gR = 1,
     gX = 0,
     gY = 0,
     gZ = 0;
 
-  /** Petir SIMETRIS: sudut tiap baut dibagi rata mengelilingi ujung Ea (bukan acak berat sebelah). */
-  function rebuildBolts(tx: number, ty: number, tz: number, ch: number, strike: boolean) {
-    boltN = 0;
-    boltSeed += 0.37;
-    // REVISI v15: petir lebih sedikit & berupa HANTAMAN dari langit ke tanah (bukan aura laser yang memancar dari Ea)
-    const want = Math.min(BOLTS, 5 + Math.round(ch * 7) + (strike ? 8 : 0));
-    const rot = boltSeed;
-    for (let b = 0; b < want; b++) {
-      const kind: number = strike && b < 8 ? 5 : b % 3 === 2 ? 2 : 5;
-      const a1 = rot + (b / want) * TAU + (Math.random() - 0.5) * 0.15;
-      let ax = tx,
-        ay = ty,
-        az = tz,
-        bx: number,
-        by: number,
-        bz: number;
-      if (kind === 0) {
-        const r = 8 + Math.random() * 12,
-          el = 0.15 + Math.random() * 0.9;
-        bx = tx + Math.cos(a1) * Math.cos(el) * r;
-        by = ty + Math.sin(el) * r;
-        bz = tz + Math.sin(a1) * Math.cos(el) * r;
-      } else if (kind === 1) {
-        const r = 5 + Math.random() * 10;
-        bx = tx + Math.cos(a1) * r;
-        by = ty + 9 + Math.random() * 5;
-        bz = tz + Math.sin(a1) * r;
-      } else if (kind === 2) {
-        const r = 1 + Math.random() * 2;
-        ax = tx + Math.cos(a1) * r * 0.4;
-        ay = ty + (Math.random() - 0.5) * 1.2;
-        az = tz + Math.sin(a1) * r * 0.4;
-        bx = tx + Math.cos(a1 + 1.2) * r;
-        by = ty + (Math.random() - 0.3) * 2;
-        bz = tz + Math.sin(a1 + 1.2) * r;
-      } else if (kind === 4) {
-        const r1 = gR * 0.2,
-          r2 = gR * (0.7 + Math.random() * 0.3),
-          a2 = a1 + 0.9;
-        ax = gX + Math.cos(a1) * r1;
-        ay = gY + 0.1;
-        az = gZ + Math.sin(a1) * r1;
-        bx = gX + Math.cos(a2) * r2;
-        by = gY + 0.1;
-        bz = gZ + Math.sin(a2) * r2;
-      } else if (kind === 5) {
-        const r = 7 + Math.random() * 20;
-        bx = gX + Math.cos(a1) * r;
-        by = 0;
-        bz = gZ + Math.sin(a1) * r;
-        ax = bx + (Math.random() - 0.5) * 4;
-        ay = ty + 12 + Math.random() * 8;
-        az = bz + (Math.random() - 0.5) * 4;
-      } else {
-        const r = 10 + Math.random() * 16;
-        bx = tx + Math.cos(a1) * r;
-        by = 0;
-        bz = tz + Math.sin(a1) * r;
-      }
-      const len = Math.hypot(bx - ax, by - ay, bz - az),
-        jag = Math.min(3, len * 0.13);
-      for (let i = 0; i <= SEG; i++) {
-        const u = i / SEG,
-          j = i === 0 || i === SEG ? 0 : jag,
-          o3 = (b * (SEG + 1) + i) * 3;
-        boltPts[o3] = ax + (bx - ax) * u + (Math.random() - 0.5) * j;
-        boltPts[o3 + 1] = ay + (by - ay) * u + (Math.random() - 0.5) * j;
-        boltPts[o3 + 2] = az + (bz - az) * u + (Math.random() - 0.5) * j;
-      }
-      boltW[b] =
-        kind === 5 ? 0.13 : kind === 3 ? 0.2 : kind === 2 ? 0.05 : kind === 4 ? 0.08 : 0.12;
-      boltN++;
-    }
-  }
-  /** REVISI v16: listrik merah menyambar DI DALAM topan (sepanjang sumbu dari ujung Ea), seperti Break Fase 3 boss. */
-  function rebuildBreakBolts(
-    ox: number,
-    oy: number,
-    oz: number,
-    ax: number,
-    ay: number,
-    az: number,
-    len: number,
-    W: number,
-  ) {
-    boltN = 0;
-    boltSeed += 0.37;
-    const want = 14,
-      sx = -az,
-      sz = ax;
-    for (let b = 0; b < want; b++) {
-      const f = Math.random(),
-        a = Math.random() * TAU,
-        rr = (0.3 + W * 0.5 * f) * Math.random();
-      const cx = ox + ax * len * f,
-        cy = oy + ay * len * f,
-        cz = oz + az * len * f;
-      const x0 = cx + sx * Math.cos(a) * rr,
-        y0 = Math.max(0.3, cy + Math.sin(a) * rr * 0.6),
-        z0 = cz + sz * Math.cos(a) * rr;
-      const l = 3 + Math.random() * 4;
-      const x1 = x0 + ax * l + (Math.random() - 0.5) * 3,
-        y1 = Math.max(0.2, y0 + ay * l + (Math.random() - 0.5) * 3),
-        z1 = z0 + az * l + (Math.random() - 0.5) * 3;
-      for (let i = 0; i <= SEG; i++) {
-        const u = i / SEG,
-          j = i === 0 || i === SEG ? 0 : 0.9,
-          o3 = (b * (SEG + 1) + i) * 3;
-        boltPts[o3] = x0 + (x1 - x0) * u + (Math.random() - 0.5) * j;
-        boltPts[o3 + 1] = y0 + (y1 - y0) * u + (Math.random() - 0.5) * j;
-        boltPts[o3 + 2] = z0 + (z1 - z0) * u + (Math.random() - 0.5) * j;
-      }
-      boltW[b] = b < 4 ? 0.11 : 0.07;
-      boltN++;
-    }
-  }
-  /** Listrik kecil melingkari pusaran di ujung Ea saat diangkat. */
-  function rebuildTipBolts(tx: number, ty: number, tz: number, ch: number) {
-    boltN = 0;
-    const want = 4 + Math.round(ch * 5);
-    for (let b = 0; b < want; b++) {
-      const a = Math.random() * TAU,
-        r = 1 + Math.random() * 2.2 * ch;
-      const x1 = tx + Math.cos(a) * r,
-        y1 = ty + (Math.random() - 0.3) * 2.5,
-        z1 = tz + Math.sin(a) * r;
-      for (let i = 0; i <= SEG; i++) {
-        const u = i / SEG,
-          j = i === 0 || i === SEG ? 0 : 0.5,
-          o3 = (b * (SEG + 1) + i) * 3;
-        boltPts[o3] = tx + (x1 - tx) * u + (Math.random() - 0.5) * j;
-        boltPts[o3 + 1] = ty + (y1 - ty) * u + (Math.random() - 0.5) * j;
-        boltPts[o3 + 2] = tz + (z1 - tz) * u + (Math.random() - 0.5) * j;
-      }
-      boltW[b] = 0.05;
-      boltN++;
-    }
-  }
-  const drawBolts = (flick: number, aCore: number, aGlow: number) => {
-    let nb = 0;
-    for (let b = 0; b < boltN; b++)
-      for (let i = 0; i < SEG; i++) {
-        const o3 = (b * (SEG + 1) + i) * 3;
-        o.position.set(boltPts[o3]!, boltPts[o3 + 1]!, boltPts[o3 + 2]!);
-        v.set(boltPts[o3 + 3]!, boltPts[o3 + 4]!, boltPts[o3 + 5]!);
-        const len = o.position.distanceTo(v);
-        o.lookAt(v);
-        o.scale.set(boltW[b]!, boltW[b]!, len);
-        o.updateMatrix();
-        boltCore.setMatrixAt(nb, o.matrix);
-        o.scale.set(boltW[b]! * 3, boltW[b]! * 3, len);
-        o.updateMatrix();
-        boltGlow.setMatrixAt(nb, o.matrix);
-        nb++;
-      }
-    boltCore.count = boltGlow.count = nb;
-    boltCore.instanceMatrix.needsUpdate = boltGlow.instanceMatrix.needsUpdate = true;
-    (boltCore.material as THREE.MeshBasicMaterial).opacity = aCore * flick;
-    (boltGlow.material as THREE.MeshBasicMaterial).opacity = aGlow * flick;
-  };
-  /** Garis merah mengalir dari langit menuju ujung Ea (simetris). */
-  const drawRedLines = (tipX: number, tipY: number, tipZ: number, t: number, k: number) => {
-    for (let i = 0; i < LINES; i++) {
-      const a = (i / LINES) * TAU + t * 0.6,
-        r = 14 + (i % 3) * 5,
-        ph = (t * 1.6 + i * 0.37) % 1;
-      const sx = tipX + Math.cos(a) * r,
-        sy = tipY + 18 + (i % 4) * 3,
-        sz = tipZ + Math.sin(a) * r;
-      // segmen pendek bergerak dari langit ke Ea
-      const u0 = ph,
-        u1 = Math.min(1, ph + 0.35);
-      o.position.set(sx + (tipX - sx) * u0, sy + (tipY - sy) * u0, sz + (tipZ - sz) * u0);
-      v.set(sx + (tipX - sx) * u1, sy + (tipY - sy) * u1, sz + (tipZ - sz) * u1);
-      const len = o.position.distanceTo(v);
-      o.lookAt(v);
-      o.scale.set(0.09, 0.09, len);
-      o.updateMatrix();
-      redLines.setMatrixAt(i, o.matrix);
-    }
-    redLines.count = LINES;
-    redLines.instanceMatrix.needsUpdate = true;
-    (redLines.material as THREE.MeshBasicMaterial).opacity = 0.9 * k;
-  };
   function updateBreak(g: Game, t: number, dt: number) {
     // REVISI v17 "RAUNGAN EA" ala Fate/Zero: Ea diangkat → angin terhisap MASUK ke ujung Ea (corong spiral) →
     // Ea meraung melepaskan TOPAN SPIRAL horizontal raksasa merah-hitam dari ujung Ea (shader HD, pita melilit tebal +

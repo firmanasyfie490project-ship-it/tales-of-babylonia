@@ -257,9 +257,6 @@ function starField(radius: number, count: number, r: () => number, band: THREE.V
 
 
 // ================================================================ REVISI v20: SIKLUS WAKTU 24 JAM (= 24 MENIT NYATA) & CUACA
-/** REVISI v21 CUACA: -1 Otomatis (24 jam game = 24 menit nyata), 0 Subuh gelap, 1 Siang, 2 Sore, 3 Malam, 4 Tengah malam.
- *  Hujan & kabut kini TERPISAH (tombol sendiri) dan bisa dipadukan dengan waktu apa pun. */
-export const OASIS_TIME_COUNT = 5;
 const sm = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Jam (0..24), hujan (0..1), kabut (0..1) & "deep" (0..1 = kegelapan tengah malam). Mode otomatis: 1 menit nyata = 1 jam game. */
 export function oasisClock(mode: number, nowMs: number, rainOn = false, fogOn = false, out?: { hour: number; rain: number; fog: number; deep: number }, cityHour = -1) {

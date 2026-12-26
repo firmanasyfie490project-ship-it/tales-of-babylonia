@@ -626,7 +626,6 @@ export function createClashFx() {
   let boltT = 0,
     boomLatch = false,
     headInit = false,
-    dirInit = false,
     pierceLatch = false,
     eaBoltT = 0;
   const headS = new THREE.Vector3(),
@@ -1209,7 +1208,6 @@ export function createClashFx() {
         giant.visible = giantGlow.visible = false;
         giantHalo.material.opacity = 0;
         mergeGlow.material.opacity = 0;
-        dirInit = false;
       }
       links.count = linksGlow.count = nL;
       links.instanceMatrix.needsUpdate = linksGlow.instanceMatrix.needsUpdate = true;

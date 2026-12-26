@@ -12,7 +12,6 @@ import { PB, box, cone, cyl, glowSprite, outline, sph, tor, type V3 } from "./bu
 import { animeBody, animeFace, animeSkull, cloth, lathe, plate, taper } from "./heroKit";
 import type { BossRig } from "./bosses";
 import { GAJAH, ODA } from "../rules";
-import { enkiduView } from "./enkiduView";
 
 const PI = Math.PI, TAU = PI * 2;
 const Z: V3 = [0, 0, 0];

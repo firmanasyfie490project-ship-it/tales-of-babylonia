@@ -10,7 +10,6 @@ import {
   FIELD,
   HOMES,
   HOME_Y,
-  homeAt,
   homeWorld,
   type HomeRoom,
   GATES,
@@ -375,7 +374,6 @@ export function civicPlaces() {
     const r = ringR(a) - FISH_BANK;
     return settle(Math.cos(a) * r, Math.sin(a) * r);
   };
-  const P = PALACE;
   // pintu rumah (titik di depan pintu yang bisa dipijak)
   const doorOf = (h: (typeof LY.houses)[number]): [number, number] => [
     h.f + Math.cos(h.yaw) * (h.d / 2 + 1.6),

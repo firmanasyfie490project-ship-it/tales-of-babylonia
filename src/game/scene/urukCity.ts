@@ -26,8 +26,8 @@
 import * as THREE from "three";
 import { buildHomeInteriors } from "./urukHome";
 import { buildCityWaterworks } from "./urukWater";
-import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
-import { addFire, merge, palm, put, rng, triGeo } from "./oasisKit";
+import { cyl, glowSprite, sph, type V3 } from "./builders";
+import { addFire, merge, put, rng, triGeo } from "./oasisKit";
 import * as W from "../urukWorld";
 import { createUrukLife, type UrukLife } from "./urukLife";
 import { buildCityDetail, houseDetail, stallDetail, SWAY, SwayPalms } from "./urukDetail";

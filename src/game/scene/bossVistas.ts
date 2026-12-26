@@ -3,7 +3,7 @@
 //  - 50: kawah gunung berapi (REVISI v3: gunung berapi bergerigi raksasa, taring batu, gunung tengkorak, petir vulkanik; dinding kawah, danau lava, fumarol uap, kristal obsidian ungu, belerang kuning,
 //        gunung erupsi di kejauhan) — warnanya bervariasi supaya tidak monoton merah.
 import * as THREE from "three";
-import { PB, box, cone, crystal, cyl, glowSprite, sph, type V3 } from "./builders";
+import { PB, box, cone, crystal, glowSprite, sph, type V3 } from "./builders";
 import { taper } from "./heroKit";
 import { snowGroundTexture } from "./natureTex";
 import { organicArenaRadius, WORLD_BOSS_STAGES } from "../rules";

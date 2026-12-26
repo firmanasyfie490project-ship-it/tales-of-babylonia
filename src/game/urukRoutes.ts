@@ -312,9 +312,3 @@ export function residentPose(p: ResidentPlan, hour: number, o: ResidentPose = bl
   return o;
 }
 export const blankPose = (): ResidentPose => ({ f: 0, s: 0, dirF: 0, dirS: 0, moving: false, inside: false, phase: 2 });
-/** uji/diagnostik: kosongkan cache rute */
-export function resetRoutes() {
-  cache.clear();
-  grid = null;
-  gy = null;
-}

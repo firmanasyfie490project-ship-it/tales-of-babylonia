@@ -6,7 +6,7 @@
 //  100 Hakim Surgawi Bertudung  — dewa hakim bertudung tanpa wajah: jubah berlapis, timbangan keadilan emas & pedang vonis.
 import * as THREE from "three";
 import type { Enemy, Game } from "../engine";
-import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, sph, type V3 } from "./builders";
+import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sph, type V3 } from "./builders";
 import { taper, lathe, plate, cloth, ring as hring } from "./heroKit";
 import { qinShiHuangHD } from "./chinaBosses";
 import { cyrusHD } from "./persiaBosses";
@@ -18,7 +18,6 @@ const Z: V3 = [0, 0, 0];
 const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
 const grp = (parent: THREE.Object3D, x: number, y: number, z: number) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
 const ease = (v: number, target: number, k: number, dt: number) => v + (target - v) * (1 - Math.exp(-k * dt));
-const ico = (r: number, d = 1) => new THREE.IcosahedronGeometry(r, d);
 const sop = (s: THREE.Sprite, v: number) => { (s.material as THREE.SpriteMaterial).opacity = v; };
 type Gait = { x: number; z: number; m: number; init: boolean };
 const walkAmt = (e: Enemy, dt: number, g: Gait) => {

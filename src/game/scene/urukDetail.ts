@@ -18,7 +18,7 @@ import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, palm, put, rng } from "./oasisKit";
 import * as W from "../urukWorld";
 import { buildHarbor } from "./urukHarbor";
-import { mosaicTexture, reliefTexture, softTexture, tapestryTexture } from "./urukTextures";
+import { softTexture } from "./urukTextures";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -163,138 +163,6 @@ export function bridgeSpans(): Span[] {
     });
   }
   return out;
-}
-export function buildBridges(group: THREE.Group, anim: ((t: number) => void)[]) {
-  const L: THREE.BufferGeometry[] = [];
-  const STONE = 0xd6c098,
-    STONE2 = 0xb89c74,
-    BRICK = 0xa88458,
-    LAP = 0x2456b8,
-    GLD = 0xe0b048;
-  /** kotak miring 3D dari titik lokal A ke B (lebar w, tebal t), condong mengikuti kemiringan */
-  const seg = (
-    f0: number,
-    s0: number,
-    y0: number,
-    f1: number,
-    s1: number,
-    y1: number,
-    w: number,
-    t: number,
-    col: number,
-  ) => {
-    const len = Math.hypot(f1 - f0, s1 - s0);
-    const g = new THREE.BoxGeometry(w, t, Math.hypot(len, y1 - y0) + 0.02);
-    g.rotateX(-Math.atan2(y1 - y0, len));
-    g.rotateY(yawL(Math.atan2(s1 - s0, f1 - f0)));
-    const [x, , z] = P((f0 + f1) / 2, (s0 + s1) / 2, 0);
-    g.translate(x, (y0 + y1) / 2, z);
-    put(L, g, col);
-  };
-  const spans = bridgeSpans();
-  for (const b of spans) {
-    const cf_ = -b.as,
-      cs_ = b.af; // arah melintang
-    const at = (u: number, lat: number): [number, number] => [
-      b.cf + b.af * u * b.half + cf_ * lat,
-      b.cs + b.as * u * b.half + cs_ * lat,
-    ];
-    // REVISI v22: profil geladak = SAMA PERSIS dengan tabrakan (W.cityDeckY) termasuk ramp ujung sampai tanah
-    const yAt = (u: number) => W.cityDeckY(u, b.hump, b.half);
-    const UE = 1 + W.CITY_BRIDGE_END / b.half;
-    const NS = 16,
-      U0 = -UE,
-      U1 = UE;
-    for (let i = 0; i < NS; i++) {
-      const ua = U0 + ((U1 - U0) * i) / NS,
-        ub = U0 + ((U1 - U0) * (i + 1)) / NS;
-      const [fa, sa] = at(ua, 0),
-        [fb, sb] = at(ub, 0);
-      const ya = yAt(ua),
-        yb = yAt(ub);
-      seg(fa, sa, ya - 0.06, fb, sb, yb - 0.06, b.hw * 2, 0.12, STONE); // permukaan geladak (batu kapur)
-      seg(fa, sa, ya - 0.55, fb, sb, yb - 0.55, b.hw * 2 + 0.3, 0.8, STONE2); // badan geladak
-      for (const sd of [-1, 1]) {
-        const lat = sd * (b.hw - 0.3);
-        const [pa, qa] = at(ua, lat),
-          [pb, qb] = at(ub, lat);
-        seg(pa, qa, ya + 0.45, pb, qb, yb + 0.45, 0.5, 0.9, LAP); // pagar lazuardi
-        seg(pa, qa, ya + 0.95, pb, qb, yb + 0.95, 0.66, 0.14, GLD); // tutup pagar emas
-        // dinding spandrel bata di bawah geladak
-        const lat2 = sd * (b.hw + 0.1);
-        const [ra, ta] = at(ua, lat2),
-          [rb, tb] = at(ub, lat2);
-        seg(
-          ra,
-          ta,
-          (ya + CY - 1.2) / 2 - 0.4,
-          rb,
-          tb,
-          (yb + CY - 1.2) / 2 - 0.4,
-          0.3,
-          Math.max(0.4, (ya + yb) / 2 - CY + 0.4),
-          BRICK,
-        );
-      }
-    }
-    // tiang pagar berbola emas
-    for (let k = -3; k <= 3; k++) {
-      const u = k / 3;
-      for (const sd of [-1, 1]) {
-        const [f, s] = at(u, sd * (b.hw - 0.3)),
-          y = yAt(u);
-        const [x, , z] = P(f, s, 0);
-        put(L, new THREE.BoxGeometry(0.7, 1.3, 0.7), LAP, [x, y + 0.6, z], ROT);
-        put(L, sph(0.22, 10, 8), GLD, [x, y + 1.42, z]);
-      }
-    }
-    // LENGKUNG BATU di kedua sisi: cincin vousoir (batu baji) + kunci emas di puncak
-    for (const sd of [-1, 1]) {
-      const lat = sd * (b.hw + 0.28);
-      const NV = 13,
-        R = b.half * 0.82,
-        rise = 1.55 + b.hump * 0.6,
-        base = CY - 1.0;
-      for (let k = 0; k < NV; k++) {
-        const a0 = PI - (k / NV) * PI,
-          a1 = PI - ((k + 1) / NV) * PI;
-        const [fa, sa] = at((Math.cos(a0) * R) / b.half, lat),
-          [fb, sb] = at((Math.cos(a1) * R) / b.half, lat);
-        seg(
-          fa,
-          sa,
-          base + Math.sin(a0) * rise,
-          fb,
-          sb,
-          base + Math.sin(a1) * rise,
-          0.5,
-          0.55,
-          k === NV >> 1 ? GLD : k % 2 ? STONE : STONE2,
-        );
-      }
-      // pangkal (abutmen) di kedua tepi
-      for (const u of [-1.08, 1.08]) {
-        const [f, s] = at(u, sd * (b.hw + 0.75)); // REVISI v22: di LUAR geladak (dulu menonjol di jalur jalan)
-        const [x, , z] = P(f, s, 0);
-        put(
-          L,
-          new THREE.BoxGeometry(1.4, 2.4, 1.4),
-          STONE2,
-          [x, CY - 0.5, z],
-          [0, yawL(Math.atan2(b.as, b.af)), 0],
-        );
-      }
-    }
-    // obor di ujung jembatan (diagonal)
-    for (const sd of [-1, 1]) {
-      const [f, s] = at(sd * 1.12, sd * (b.hw + 0.6));
-      const [x, , z] = P(f, s, 0);
-      put(L, cyl(0.12, 0.16, 2.4, 8), 0x3a2a1a, [x, CY + 1.2, z]);
-      put(L, cyl(0.36, 0.2, 0.4, 10), GLD, [x, CY + 2.55, z]);
-      addFire(group, anim, x, CY + 2.7, z, 1.0, true);
-    }
-  }
-  group.add(new THREE.Mesh(merge(L), lam()));
 }
 
 // ================================================================================================ BUIH TEPI AIR
@@ -532,9 +400,7 @@ export function buildCityDetail(
   // ------------------------------------------------------------ KOLAM SUCI ISTANA (parit): dasar ubin, undakan terendam, bingkai lazuardi
   {
     const LAP = 0x2456b8,
-      LAPD = 0x173a7a,
-      GLD = 0xe0b048,
-      STONE = 0xcbb48a;
+      GLD = 0xe0b048;
     const sides: [number, number][] = [
       [1, 0],
       [-1, 0],

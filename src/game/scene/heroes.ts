@@ -4,13 +4,13 @@
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
 import { ARTHUR_E, ENKIDU, FIRMAN, FIRMAN_SHADOW, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, HERC, XBAL, gilQPhase, gilTPhase } from "../rules";
-import { goldAuraMaterial, merodachHD, treasureBuilders, treasureGeometries } from "./treasury";
+import { goldAuraMaterial, merodachHD, treasureBuilders } from "./treasury";
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
 const FIRMAN_SHADOW_BLINK = FIRMAN_SHADOW.blink.delay;
 import type { Game } from "../engine";
 import { clashPlayableEa } from "./clashPlayable";
-import { addRukkhaSkull, FIRMAN_SHADOW_STYLE, FIRMAN_STYLE } from "./rukkhaFace";
+import { addRukkhaSkull } from "./rukkhaFace";
 import { buildSkinned, boneChain, chainWeights, grad, gradTube, Spring, type SkinPart } from "./skinRig";
 import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
 import { buildShadowCoat, buildShadowHood } from "./shadowCoat";
@@ -73,16 +73,6 @@ function makeRig(scale: number): Rig {
   rig.legL.name = "hero-legL"; rig.legR.name = "hero-legR";
   RIG_OF.set(root, rig);
   return rig;
-}
-interface Look {
-  skin: number;
-  leg: number;
-  boot: number;
-  arm: number;
-  hand: number;
-  torso: number;
-  eye: number;
-  w?: number;
 }
 /** Build face details (eyes, brows, mouth) without the ink outline so the face stays clean. */
 let faceMat: THREE.Material | null = null;
@@ -1491,7 +1481,7 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
   // besar 3 lapis, gauntlet & greave emas), dalaman navy, KAIN MERAH panjang di pinggang yang berkibar lentur (SkinnedMesh + pegas).
   // Tubuh memakai animeBody bersendi (siku & lutut) + bahu menyatu; gerakan dihaluskan (tidak kaku).
   const r=makeRig(1.18);
-  const G=0xeab845,G2=0xc8922a,G3=0x9a6a18,GL=0xfff0b0,NV=0x161b38,NV2=0x252c5c,LINE=0x1c2766,SK=0xf6dfca;
+  const G=0xeab845,G2=0xc8922a,GL=0xfff0b0,NV=0x161b38,NV2=0x252c5c,LINE=0x1c2766,SK=0xf6dfca;
   const HAIR=0xf7d55a,HAIR_SH=0xd59b26,HAIR_HI=0xfff2a6,RED=0xb8141f,RED2=0x6e0a12;
   const J=animeBody(r,{skin:SK,top:NV,arm:NV,hand:G,leg:NV,boot:G2,w:1.1,jointed:true});
   const fores=J.fore,shins=J.shin;
@@ -2031,7 +2021,7 @@ function arthur(): HeroView {
   const r = makeRig(1.08);
   const HAIR = 0xf6d462, HAIR_SHADOW = 0xd9ae3a, SKIN = 0xffe2cf, EYE = 0x2a74e0, EYE_LIGHT = 0x6fb6ff, EYE_DARK = 0x12306f, LASH = 0x4a3418;
   const SIL = 0xf0f3f8, SIL_DARK = 0xcad0dc, BLU = 0x172b68, BLU_BRIGHT = 0x2249a8;
-  const LEATHER = 0x5e3722, BUCKLE = 0xd8dde8, GOLD = 0xf5c842;
+  const BUCKLE = 0xd8dde8, GOLD = 0xf5c842;
 
   // Kepala & Rambut (mengikuti artwork: rambut pirang pendek acak, poni jatuh, ahoge, mata besar gaya anime)
   const h = new PB()
@@ -2382,9 +2372,9 @@ function ghost(): HeroView {
   const r = makeRig(1.13); // disamakan dengan patokan pria (Gilgamesh 1.18 / Arthur 1.08)
   r.head.position.y = 0.662; // REVISI 4: leher tetap terlihat, kepala tidak melayang
   r.head.scale.setScalar(0.85); // REVISI 4: kepala dikecilkan — proporsi petualang dewasa, tidak kebesaran
-  const SKIN = 0xf6d3b5, HAIR = 0x111219, HAIR2 = 0x262a3a, EYE = 0x2f6fe0, COAT = 0xf4f5fa, COAT2 = 0xd6d9e6;
+  const SKIN = 0xf6d3b5, HAIR = 0x111219, HAIR2 = 0x262a3a, EYE = 0x2f6fe0, COAT = 0xf4f5fa;
   const NAVY = 0x2c3192, NAVY2 = 0x1c1f62, BLACK = 0x17181f, BLACK2 = 0x2a2c36, GOLD = 0xe6b54c, GOLD2 = 0xa9782a;
-  const BELT = 0x5b3a22, GEM = 0x5aa8ff, STEEL = 0xeaf0fa, STEEL2 = 0xb7c2d6;
+  const BELT = 0x5b3a22, GEM = 0x5aa8ff, STEEL = 0xeaf0fa;
   // ===== Ghost HD (REVISI 3): "The Adventurer" sesuai foto — jaket putih pas badan bertepi biru-emas (TANPA jubah/tudung),
   // baju dalam hitam, leher terlihat, rambut hitam jabrik rapi
   animeBody(r, { skin: SKIN, top: BLACK, arm: COAT, hand: BLACK, leg: BLACK2, boot: BLACK, w: 1.02 });
@@ -5084,7 +5074,7 @@ function heracles(): HeroView {
   // (jari masuk ke lubang). Titik genggam = tengah batang lubang (x −0.062, y −0.27) → dipindah ke titik asal tangan.
   wepG.position.set(0, 0.27, 0.062);
   wep.add(wepG);
-  const BL = 0x37402f, BL2 = 0x4f5a42, BL3 = 0x262d22, BL4 = 0x5d6a4c, EDGE = 0x08090c, EDGE2 = 0x1d2028;
+  const BL3 = 0x262d22, EDGE = 0x08090c, EDGE2 = 0x1d2028;
   const v2 = (x: number, y: number) => new THREE.Vector2(x, y);
   // garis luar bilah (x+ = sisi tajam/rumbai, y+ = menuju ujung). Kurva spline → tepi bulat organik seperti batu terpahat.
   const EDGE_PTS = [v2(0.14, 0.1), v2(0.18, 0.32), v2(0.23, 0.56), v2(0.32, 0.86), v2(0.41, 1.17), v2(0.47, 1.46), v2(0.47, 1.66)];

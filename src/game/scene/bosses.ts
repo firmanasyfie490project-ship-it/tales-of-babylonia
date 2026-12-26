@@ -7,7 +7,6 @@ import { WORLD_HD_FACTORIES } from "./worldBossesHD";
 import { MINI_FACTORIES } from "./miniBosses";
 import { enkiduHD, gajahMadaHD, odaNobunagaHD } from "./regionBosses";
 
-const PI = Math.PI;
 
 export interface BossRig {
   root: THREE.Group;

@@ -3,8 +3,8 @@
 // Indeks pose mengikuti urutan skill di MINI_BOSSES (rules.ts).
 import * as THREE from "three";
 import type { Enemy } from "../engine";
-import { PB, box, cone, crystal, gem, glowSprite, outline, sph, type V3 } from "./builders";
-import { animeBody, animeFace, animeSkull, capsule, cloth, lathe, plate, ring as hring, taper } from "./heroKit";
+import { PB, box, cone, crystal, glowSprite, outline, sph, type V3 } from "./builders";
+import { animeBody, animeFace, animeSkull, cloth, lathe, plate, ring as hring, taper } from "./heroKit";
 import type { BossRig } from "./bosses";
 
 const PI = Math.PI;
@@ -39,7 +39,7 @@ const strip = (w: number, len: number) => plate([[-w, 0], [w, 0], [w * 0.85, -le
  *  ke depan, gunung kristal es di punggung, lengan raksasa lebih panjang dari kaki dengan kepalan bercakar. */
 export function yetiHD(): BossRig {
   const root = new THREE.Group();
-  const FUR = 0xe9f2fb, FUR2 = 0xc8d9ea, FUR3 = 0x9fb4cc, SKIN = 0x34425a, SKIN2 = 0x232d3f, ICE = 0x8fe6ff, GLOW = 0x7ff4ff,
+  const FUR = 0xe9f2fb, FUR2 = 0xc8d9ea, FUR3 = 0x9fb4cc, SKIN = 0x34425a, SKIN2 = 0x232d3f, ICE = 0x8fe6ff,
     HORN = 0xd6f2ff, CLAW = 0x1a1f2a, GUM = 0x6a1a2c, TOOTH = 0xf2efe4, SCAR = 0x7a2a3a, MOUTH_DARK = 0x12060a;
   const hips = grp(root, 0, 1.15, -0.25);
   const torso = grp(hips);

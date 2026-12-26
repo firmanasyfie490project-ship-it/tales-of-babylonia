@@ -14,7 +14,7 @@ const Z: V3 = [0, 0, 0];
 const PI = Math.PI, TAU = PI * 2;
 
 // palet: basalt hangus, kulit iblis merah tua, lava menyala, tulang kekuningan
-const BONE = 0xe8dcc0, BONE2 = 0xb8a888, DARK = 0x080404, LAVA = 0xff4a10, HOT = 0xffc040, EMBER = 0xff7a1c, ASH = 0x2a2422, ASH2 = 0x3e3430, IRON = 0x2c2626, GUM = 0x5a0c10, HORN = 0x1a1414;
+const BONE = 0xe8dcc0, BONE2 = 0xb8a888, DARK = 0x080404, LAVA = 0xff4a10, HOT = 0xffc040, EMBER = 0xff7a1c, IRON = 0x2c2626, GUM = 0x5a0c10, HORN = 0x1a1414;
 
 function part(pivot: V3, fn: (pb: PB) => void): VolcanoPart {
   const pb = new PB();

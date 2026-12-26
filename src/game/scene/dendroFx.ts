@@ -13,7 +13,7 @@ const PI = Math.PI, TAU = PI * 2;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const sstep = (a: number, b: number, v: number) => { const u = clamp01((v - a) / (b - a)); return u * u * (3 - 2 * u); };
 const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return s - Math.floor(s); };
-const EMERALD = 0x52ff9a, LEAF = 0x8ee04a, MINT = 0xa8ffe0, GOLD = 0xffd860, CYAN = 0x7dfff0, WHITE = 0xf4fff8;
+const EMERALD = 0x52ff9a, LEAF = 0x8ee04a, MINT = 0xa8ffe0, GOLD = 0xffd860, CYAN = 0x7dfff0;
 
 function additive(map: THREE.Texture | null = null, opacity = 1) {
   return new THREE.MeshBasicMaterial({ color: 0xffffff, map, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });

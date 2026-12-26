@@ -31,8 +31,6 @@ const AZ = 0x3f8cff,
   AZL = 0x9fd0ff,
   // REVISI v55: palet ledakan HD — biru elektrik, safir, biru laut dalam (bukan sekadar putih kebiruan)
   CYN = 0x38b6ff,
-  SAPH = 0x1a3dff,
-  ABYSS = 0x0b1d7a,
   AZD = 0x1638a8,
   VOID = 0x0a0c1c,
   WHITE = 0xeaf4ff,
@@ -1541,11 +1539,6 @@ export function createShadowFx() {
   hideBig();
   const tint = (m: THREE.Mesh, c: number, k: number) =>
     (m.material as THREE.MeshBasicMaterial).color.set(c).multiplyScalar(Math.max(0, k));
-  const fireK = (m: THREE.Mesh, t: number, k: number) => {
-    const u = (m.material as THREE.ShaderMaterial).uniforms;
-    u["uT"]!.value = t;
-    u["uK"]!.value = k;
-  };
 
   const cam = new THREE.Vector3(),
     camQ = new THREE.Quaternion();
@@ -2297,8 +2290,7 @@ export function createShadowFx() {
       // REVISI v43: benang slime TIDAK lagi lurus ke atas — tiap titik memunculkan 3 benang TIPIS biru pekat yang melesat
       //  dari portal kecil melayang ke ARAH ACAK (miring, menyilang, dari segala sisi) seperti rantai Firman biasa,
       //  melengkung & bergelombang seperti slime, lalu menancap ke tanah/titik sasaran.
-      const SN = 3,
-        NS = 7;
+      const SN = 3;
       const BLUE = 0x2a6bff,
         BLUE2 = 0x4f8dff,
         DEEP = 0x1638c8;

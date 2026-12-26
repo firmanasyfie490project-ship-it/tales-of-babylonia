@@ -80,7 +80,6 @@ export function stageOf(e: RomEntry): Stage {
   for (let i = 0; i < ROM.at.length; i++) if (e.p >= ROM.at[i]!) k = i;
   return k as Stage;
 }
-export const stageName = (e: RomEntry) => STAGES[stageOf(e)];
 /** sisa jeda (detik) aksi */
 export function cdLeft(e: RomEntry, act: RomAct, now: number) {
   const l = e.last[act];

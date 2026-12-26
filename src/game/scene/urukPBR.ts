@@ -812,16 +812,3 @@ function mergeUV(list: THREE.BufferGeometry[]) {
   m.computeBoundingSphere();
   return m;
 }
-/** untuk tes: generator murni (tanpa GPU) — rata-rata warna tekstur */
-export function pbrAverage(k: PK, N = 64): RGB {
-  const B = GEN[k](N);
-  let r = 0,
-    g = 0,
-    b = 0;
-  for (let i = 0; i < N * N; i++) {
-    r += B.col[i * 3]!;
-    g += B.col[i * 3 + 1]!;
-    b += B.col[i * 3 + 2]!;
-  }
-  return [r / (N * N), g / (N * N), b / (N * N)];
-}

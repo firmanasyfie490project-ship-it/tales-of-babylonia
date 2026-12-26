@@ -26,10 +26,7 @@ import {
   BookOpen,
   Flame,
   Footprints,
-  Landmark,
-  Trees,
   Flower2,
-  CheckCircle2,
   Settings2,
   Leaf,
   Droplets,
@@ -52,7 +49,7 @@ import {
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
 import { LANGS, useSettings, type Quality } from "./settings";
-import { LANG_NAME, useT, type TKey } from "./i18n";
+import { LANG_NAME, useT } from "./i18n";
 import { CULTURE_LABEL, LOBBY_TRACK_INFO, useLobby, type Culture } from "./lobby";
 import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, FIRMAN_SHADOW, FIRMAN_SHADOW_NAMES, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
 import { FIRMAN_ONLY_TEXT } from "./urukRomance";
@@ -209,20 +206,7 @@ function getClearedChapters(): number[] {
 function markChapterCleared(id: number) {
   try { const c = new Set(getClearedChapters()); c.add(id); localStorage.setItem(CHAPTER_KEY, JSON.stringify([...c])); } catch {}
 }
-function chapterUnlocked(c: Chapter, cleared: number[], highest: number) {
-  return c.id === 1 || cleared.includes(c.id - 1) || highest >= c.from;
-}
 
-/** Kartu "PILIH CHAPTER / WILAYAH": nama wilayah & ikon budaya/elemen untuk 5 babak peradaban. */
-const CHAPTER_CARDS: Record<number, { key: TKey; title: string; label: string; icon: LucideIcon; tint: string }> = {
-  1: { key: "ch1", title: "Chapter I", label: "Gletser Neraka", icon: Snowflake, tint: "from-sky-400/30 to-cyan-200/5 border-sky-300/50 text-sky-200" },
-  2: { key: "ch2", title: "Chapter II", label: "Kaldera Api Agni", icon: Flame, tint: "from-orange-500/30 to-red-400/5 border-orange-400/50 text-orange-200" },
-  3: { key: "ch3", title: "Chapter III", label: "Candi Nusantara Majapahit", icon: Trees, tint: "from-lime-500/30 to-emerald-300/5 border-lime-400/50 text-lime-200" },
-  4: { key: "ch4", title: "Chapter IV", label: "Sakura & Kastil Sengoku", icon: Flower2, tint: "from-pink-400/30 to-rose-200/5 border-pink-300/50 text-pink-200" },
-  5: { key: "ch5", title: "Chapter V", label: "Dinasti Qin & Karst Karang", icon: Landmark, tint: "from-emerald-500/30 to-teal-300/5 border-emerald-400/50 text-emerald-200" },
-  6: { key: "ch6", title: "Chapter VI", label: "Kemegahan Persia Cyrus", icon: Sun, tint: "from-amber-400/30 to-yellow-200/5 border-amber-300/50 text-amber-200" },
-  7: { key: "ch7", title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
-};
 
 /** layar loading global (lihat loading.ts) — arena dibangun di balik layar ini. */
 export function startChapterAt(c: Chapter, wave: number) {
@@ -827,7 +811,6 @@ const CULTURE_TINT: Record<Culture, string> = {
   babylonian: "text-sky-300 border-sky-400/50", arabian: "text-amber-300 border-amber-400/50",
   desert: "text-orange-300 border-orange-400/50", sufi: "text-emerald-300 border-emerald-400/50",
   egyptian: "text-yellow-300 border-yellow-400/50", levantine: "text-rose-300 border-rose-400/50", nabataean: "text-red-300 border-red-400/50",
-  sufidb: "text-teal-300 border-teal-400/50",
 };
 
 /** Pengaturan: grafis, penerangan, volume, musik + pilihan lagu tema lobby, bahasa, FPS. Tersimpan otomatis. */
@@ -958,7 +941,7 @@ function CreditsButton() {
 function NowPlaying() {
   const { t } = useT();
   const music = useSettings((s) => s.music);
-  const { track, playing, fileMissing } = useLobby();
+  const { track, playing } = useLobby();
   const info = LOBBY_TRACK_INFO[track] ?? LOBBY_TRACK_INFO[0]!;
   const skip = (d: 1 | -1) => { initAudio(); if (useSettings.getState().lobbyTrack >= 0) useSettings.getState().set({ lobbyTrack: -1 }); skipLobbyTrack(d); };
   return (
@@ -969,7 +952,6 @@ function NowPlaying() {
       <span className="min-w-0 max-w-[11rem]">
         <span className="block text-[8px] font-bold tracking-[0.25em] text-holy/80">{!music ? t("musicOff") : playing ? t("nowPlaying") : t("tapForMusic")}</span>
         <span className="block truncate font-display text-[11px] font-black">{info.name}</span>
-        {info.file && fileMissing && <span className="block truncate text-[7px] text-primary-foreground/60">versi orisinal · taruh file di public{info.file}</span>}
         <span className={`block text-[8px] font-bold tracking-widest uppercase ${CULTURE_TINT[info.culture].split(" ")[0]}`}>{CULTURE_LABEL[info.culture]}</span>
       </span>
       <button type="button" aria-label="Previous" disabled={!music} onClick={() => skip(-1)} className="flex size-7 items-center justify-center rounded-full border border-primary-foreground/20 active:scale-90 disabled:opacity-40"><SkipBack className="size-3.5" /></button>

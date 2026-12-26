@@ -6174,10 +6174,6 @@ function newShadow(g: Game): ShadowState {
     gazeT: -1,
   };
 }
-/** wujud bayangan sedang aktif pada hero yang dimainkan? */
-export function shadowActive(g: Game) {
-  return g.active === FIRMAN_HERO && !!g.firman.shadow?.on;
-}
 /** boleh menekan tombol berubah wujud sekarang? (jam malam) */
 export function shadowReady(g: Game) {
   return shadowHourOk(gameHour(g));
@@ -11399,8 +11395,7 @@ function chinaMiniSkill(
   W: WarnFn,
   alive: () => boolean,
 ) {
-  const p = g.p,
-    c = MINI_BOSSES[id]?.c ?? 4;
+  const p = g.p;
   const face = () => {
     e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
     return { ux: Math.sin(e.yaw), uz: Math.cos(e.yaw) };
@@ -20696,8 +20691,7 @@ function hercUpdate(g: Game, dt: number) {
   if (C) {
     const E = HERC.e;
     C.t += dt;
-    const t1 = E.roar,
-      t2 = t1 + E.dash;
+    const t1 = E.roar;
     const impact = (x: number, z: number) => {
       C.imp = C.t;
       C.ix = x;

@@ -17,7 +17,7 @@ const PI = Math.PI, TAU = PI * 2;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const sstep = (a: number, b: number, v: number) => { const u = clamp01((v - a) / (b - a)); return u * u * (3 - 2 * u); };
 const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return s - Math.floor(s); };
-const WHITE = 0xfff4d8, YEL = 0xffd25a, ORA = 0xff7a1f, RED = 0xe0300a, DEEP = 0x8a1404, LAVA = 0xff5a10;
+const WHITE = 0xfff4d8, YEL = 0xffd25a, ORA = 0xff7a1f, RED = 0xe0300a, LAVA = 0xff5a10;
 
 function canvas(S: number) { const c = document.createElement("canvas"); c.width = c.height = S; return { c, x: c.getContext("2d")! }; }
 function glowTexture() {
