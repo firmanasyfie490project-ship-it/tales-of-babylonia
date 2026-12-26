@@ -58,11 +58,11 @@ export function elementalReaction(aura: number, incoming: number) {
   return null;
 }
 /** Elemen Air (Firman). Elemen = indeks hero yang memukul. */
-export const HYDRO_EL = 9;
+const HYDRO_EL = 9;
 /** Elemen Api / Pyro (Xbalaque). */
-export const PYRO_EL = 10;
+const PYRO_EL = 10;
 /** Elemen Api — belum ada hero Api di roster; reaksi BURGEON otomatis aktif begitu hero Api ditambahkan ke daftar ini. */
-export const FIRE_ELEMENTS: readonly number[] = [];
+const FIRE_ELEMENTS: readonly number[] = [];
 /** Nama & warna label tiap reaksi (c = indeks palet). */
 export const REACTION_LABEL: Record<string, { text: string; c: number }> = {
   superconduct: { text: "SUPERCONDUCT", c: 3 },
@@ -97,20 +97,20 @@ export function mobZone(stage: number) {
   return 4;
 }
 /** Urutan region (0..5) menurut lantai — dipakai untuk kurva kesulitan, bukan model. */
-export function regionTier(stage: number) {
+function regionTier(stage: number) {
   return Math.max(0, Math.min(5, Math.floor((Math.max(1, stage) - 1) / 10)));
 }
 /** Posisi lantai di dalam region (1..10). */
-export function regionPos(stage: number) {
+function regionPos(stage: number) {
   return ((Math.max(1, stage) - 1) % 10) + 1;
 }
 /** Jumlah lantai per zona setelah pemadatan. */
-export const FLOORS_PER_ZONE = 10;
+const FLOORS_PER_ZONE = 10;
 /**
  * Lantai padat (1-61) → lantai "setara" pada kurva lama (1-101). Dipakai HANYA untuk kurva kesulitan.
  * kurva kini disebar rata ke 60 lantai (Lantai 10≈16, 30≈50, 60=100, 61=101) supaya tidak melonjak.
  */
-export function legacyWave(stage: number) {
+function legacyWave(stage: number) {
   if (stage >= 61) return 101;
   const s = Math.max(1, stage);
   return Math.round(1 + ((s - 1) * 99) / 59);
@@ -121,9 +121,9 @@ export const SWITCH_CD = 1;
 export const MOVE_SPEED = 7.5;
 export const DASH = { speed: 27, dur: 0.22, cd: 0.9, iframe: 0.38 };
 export const ANA_LANCE_LIFESTEAL = 0.08;
-export const BOSS_EVERY = 5;
-export const WORLD_BOSS_EVERY = 10;
-export const FINAL_STAGE = 60;
+const BOSS_EVERY = 5;
+const WORLD_BOSS_EVERY = 10;
+const FINAL_STAGE = 60;
 /** Lantai final setelah Stage 60: Trial of Humanity melawan Gilgamesh (Arena Uruk Malam). */
 export const SECRET_STAGE = 61;
 /** Indeks boss Gilgamesh (Secret Final Boss) di array rig/boss. */
@@ -554,7 +554,7 @@ export const WORLD_NUKES = [
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
 /** nuke World Boss 25/50 memotong 70% Max HP (true damage); nuke 75/100 = MATI bila kena. */
 export const NUKE_HIT = { light: 0.7, lethal: 99 };
-export const WORLD_ARENA_SCALE = 1.35;
+const WORLD_ARENA_SCALE = 1.35;
 export function organicArenaRadius(stage: number, angle: number) {
   const k = WORLD_ARENA_SCALE;
   // World Boss 25 diperluas (18.8 → 26) — padang salju terbuka tanpa pembatas
@@ -574,52 +574,48 @@ export function organicArenaRadius(stage: number, angle: number) {
   return ARENA_R;
 }
 /** The basalt caldera keeps its hexagonal banks; the other World Boss floors are organic. */
-export function terrainHalfWidth(stage: number, z: number) {
+function terrainHalfWidth(stage: number, z: number) {
   if (stage === 20) return 22 - Math.abs(z) * 0.2;
   return ARENA_R;
 }
 /** Lantai 1-24 memakai arena hutan salju yang lebih luas; lantai lain tetap ARENA_R. */
-export const FROST_ARENA_R = 27;
-export function isFrostStage(stage: number) {
+const FROST_ARENA_R = 27;
+function isFrostStage(stage: number) {
   return stage >= 1 && stage <= 10;
 }
 /** arena kawah gunung berapi aktif, lebih luas lagi. */
-export const VOLCANO_ARENA_R = 30;
-export function isVolcanoStage(stage: number) {
+const VOLCANO_ARENA_R = 30;
+function isVolcanoStage(stage: number) {
   return stage > 10 && stage <= 20;
 }
 /** Plaza istana di pegunungan Tiongkok (Lantai 41-49), seluas arena kawah. */
-export const CHINA_ARENA_R = 30;
-export function isChinaStage(stage: number) {
+const CHINA_ARENA_R = 30;
+function isChinaStage(stage: number) {
   return stage > 40 && stage <= 50;
 }
 /** Jari-jari lantai Colosseum Qin (sebelum dikali WORLD_ARENA_SCALE). */
-export const QIN_ARENA_R = 24;
+const QIN_ARENA_R = 24;
 /** Reruntuhan gurun Persepolis (Lantai 51-59), seluas plaza Tiongkok. */
-export const PERSIA_ARENA_R = 30;
-export function isPersiaStage(stage: number) {
+const PERSIA_ARENA_R = 30;
+function isPersiaStage(stage: number) {
   return stage > 50 && stage <= 60;
 }
 /** REGION BARU Lantai 21-29: pelataran candi di tengah hutan tropis Nusantara. */
-export const NUSA_ARENA_R = 30;
-export function isNusantaraStage(stage: number) {
+const NUSA_ARENA_R = 30;
+function isNusantaraStage(stage: number) {
   return stage > 20 && stage <= 30;
 }
 /** REGION BARU Lantai 31-39: hutan sakura di pesisir pantai dengan pemandangan Gunung Fuji. */
-export const JAPAN_ARENA_R = 30;
-export function isJapanStage(stage: number) {
+const JAPAN_ARENA_R = 30;
+function isJapanStage(stage: number) {
   return stage > 30 && stage <= 40;
 }
 /** Jari-jari arena World Boss Gajah Mada (Pendopo Majapahit) & Oda Nobunaga (Kastil Bulan Darah). */
-export const GAJAH_ARENA_R = 24;
-export const ODA_ARENA_R = 24;
+const GAJAH_ARENA_R = 24;
+const ODA_ARENA_R = 24;
 /** Jari-jari lantai Istana Persepolis (Lantai 60, sebelum dikali WORLD_ARENA_SCALE). */
-export const CYRUS_ARENA_R = 24;
-/** Mob biasa memakai arena lebar di semua region (bukan arena World Boss). */
-export function isWideRegionStage(stage: number) {
-  return stage >= 1 && stage <= FINAL_STAGE && !isWorldBossWave(stage);
-}
-export function regularArenaR(stage: number) {
+const CYRUS_ARENA_R = 24;
+function regularArenaR(stage: number) {
   return isFrostStage(stage)
     ? FROST_ARENA_R
     : isVolcanoStage(stage)
@@ -791,7 +787,7 @@ export const GIL_E = {
   hover: 14,
   stuck: 0.6,
 };
-export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
+const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 /** SKILL BARU Gilgamesh playable (T) "Hempasan Aura Ea" — seperti Break Fase 3 World Boss (Fate/Zero, Gilgamesh vs Iskandar):
  *  Gilgamesh melayang, mengangkat Ea yang berputar (garis merah mengalir ke Ea), lalu MENGHEMPASKAN topan aura merah-hitam
  *  berlistrik ke depan. Kerucut sepanjang `len` (sudut ±`half` rad): hantaman inti `dmg` + gelombang topan `tickDmg` tiap `tick` dtk
@@ -928,19 +924,6 @@ export function divinePunishment(base: number, marked: boolean) {
 }
 export function shieldActive(shield: number, bound: boolean) {
   return shield > 0 && !bound;
-}
-export function enkiduSpearPose(a: { x: number; y: number; z: number; ex: number; ez: number }) {
-  const dx = a.ex - a.x,
-    dy = -0.14 - a.y,
-    dz = a.ez - a.z;
-  const length = Math.hypot(dx, dy, dz) || 1;
-  const direction = { x: dx / length, y: dy / length, z: dz / length };
-  return {
-    x: a.ex - direction.x * 0.96,
-    y: -0.14 - direction.y * 0.96,
-    z: a.ez - direction.z * 0.96,
-    direction,
-  };
 }
 /** Spaced dome portals; deterministic fallback also supports seeded/repeating RNGs. */
 export function babylonPortals(rng: () => number = Math.random) {
@@ -1116,7 +1099,7 @@ export const PIERRO_R = {
 /** Seconds a floating damage number stays on screen. */
 export const DMG_NUM_LIFE = 0.9;
 
-export interface HeroDef {
+interface HeroDef {
   name: string;
   element: string;
   eName: string;
@@ -1732,26 +1715,6 @@ export function normalizeParty(list: readonly number[], locked: readonly boolean
 export function ascension(k: number) {
   return { maxHpMul: 1 + 0.25 * k, dmgMul: 1 + 0.2 * k, lifeSteal: 0.03 * k };
 }
-
-export const WORLD_BOSS_STAGES = [10, 20, 30, 40, 50, 60, 61] as const;
-/**
- * permainan dibagi per CHAPTER biar ringan — tiap chapter memuat arenanya sendiri, berakhir di World Boss
- * (tulisan "TAMAT"), lalu pemain memilih lanjut ke chapter berikutnya dari layar loading.
- */
-export const CHAPTERS = [
-  { id: 1, name: "Hutan Salju Abadi", from: 1, to: 10, boss: "Cerberus Glasial" },
-  { id: 2, name: "Kaldera Gunung Api", from: 11, to: 20, boss: "Agni Penjaga Kaldera" },
-  { id: 3, name: "Nusantara · Majapahit", from: 21, to: 30, boss: "Mahapatih Gajah Mada" },
-  { id: 4, name: "Jepang · Era Sengoku", from: 31, to: 40, boss: "Oda Nobunaga" },
-  { id: 5, name: "Kekaisaran Qin", from: 41, to: 50, boss: "Kaisar Qin Shi Huang" },
-  { id: 6, name: "Kekaisaran Persia", from: 51, to: 60, boss: "Cyrus the Great" },
-  { id: 7, name: "Trial of Humanity", from: SECRET_STAGE, to: SECRET_STAGE, boss: "Gilgamesh" },
-] as const;
-export type Chapter = (typeof CHAPTERS)[number];
-/** Chapter tempat sebuah lantai berada. */
-export function chapterOf(wave: number): Chapter {
-  return CHAPTERS.find((c) => wave >= c.from && wave <= c.to) ?? CHAPTERS[0];
-}
 /** Jumlah boss (mini + World) sebelum lantai ini — dipakai agar Ascension sama seperti main dari awal. */
 /**
  * tiap zona kini hanya punya 1 mini-boss resmi + 1 World Boss (dulu 4 mini + 1 World).
@@ -1759,7 +1722,7 @@ export function chapterOf(wave: number): Chapter {
  * mini-boss resmi memberi 4 stack (pengganti 4 mini-boss lama) dan World Boss 1 stack. Musuh elit tidak memberi stack.
  */
 // 6 region → mini 3 + World 1 per region (24 stack sebelum Gilgamesh, mendekati 20 lama).
-export const ASCENSION_GAIN = { mini: 3, world: 1 } as const;
+const ASCENSION_GAIN = { mini: 3, world: 1 } as const;
 export function bossStackGain(world: boolean) {
   return world ? ASCENSION_GAIN.world : ASCENSION_GAIN.mini;
 }
@@ -1772,13 +1735,8 @@ export function bossesBefore(wave: number) {
   }
   return n;
 }
-/** Testing starts with the same ascension as reaching this stage normally. */
-export function bossTestBuffs(stage: number) {
-  const stacks = bossesBefore(stage);
-  return { stacks, ...ascension(stacks) };
-}
 
-export function isWorldBossWave(wave: number) {
+function isWorldBossWave(wave: number) {
   return (
     (wave > 0 && wave <= FINAL_STAGE && wave % WORLD_BOSS_EVERY === 0) || wave === SECRET_STAGE
   );
@@ -1792,7 +1750,7 @@ export function isBossWave(wave: number) {
  *  Gajah Mada = 8, Oda Nobunaga = 9 ditambahkan di belakang supaya AI & rig lama tidak bergeser. */
 export const GAJAH_BOSS = 8;
 export const ODA_BOSS = 9;
-export const WORLD_BOSS_BY_STAGE: Record<number, number> = {
+const WORLD_BOSS_BY_STAGE: Record<number, number> = {
   10: 3,
   20: 4,
   30: GAJAH_BOSS,
@@ -1821,12 +1779,12 @@ export const ENEMY_STATS = [
   { hp: 1150, atk: 120, r: 1.2, speed: 2.3 },
   { hp: 280, atk: 55, r: 0.6, speed: 3 },
 ] as const;
-export const BOSSES = [
+const BOSSES = [
   { name: "Iblis Bara", hp: 4800, atk: 180, r: 2.4, speed: 3 },
   { name: "Malaikat Maut", hp: 4200, atk: 210, r: 2, speed: 3.8 },
   { name: "Naga Jurang", hp: 5600, atk: 195, r: 2.6, speed: 3.2 },
 ] as const;
-export const WORLD_BOSSES = [
+const WORLD_BOSSES = [
   {
     name: "Cerberus Glasial",
     title: "Anjing Penjaga Neraka Beku",
@@ -1879,9 +1837,6 @@ export const WORLD_BOSSES = [
 /** REGION BARU: Gajah Mada & Oda — 3 bar nyawa, transisi tiap bar. */
 export const GAJAH = { lives: 3, modelScale: 1.55, pillars: 6, pillarR: 27, pillarHalf: 1.6 };
 export const ODA = { lives: 3, modelScale: 1.5, parry: 2, waveSpeed: 13, waveWidth: 1.8 };
-/** Pengali ATK mob biasa per region baru (penyesuaian kesulitan seperti Tiongkok/Persia). */
-export const NUSA_MOB_ATK = 0.78;
-export const JAPAN_MOB_ATK = 0.74;
 export function bossDef(boss: number) {
   return (boss >= 3 ? WORLD_BOSSES[boss - 3] : BOSSES[boss]) ?? BOSSES[0];
 }
@@ -1934,15 +1889,6 @@ export function waveSpec(wave: number) {
     bossHpMul: (1 + 0.07 * (L - 1)) * (world ? COMBAT.worldHp : COMBAT.bossHp),
   };
 }
-
-/** Stage 15+ enemies can carry Cryo/Holy/Electro barriers. Matching attacks break them fastest. */
-export function shieldElement(wave: number, kind: number, roll: number) {
-  const L = legacyWave(wave);
-  if (kind === 2 || L < 15) return -1;
-  const guaranteed = kind === 4 || kind === 5;
-  const chance = Math.min(0.2 + (L - 15) * 0.008, 0.72);
-  return guaranteed || roll < chance ? Math.floor(roll * 3) % 3 : -1;
-}
 export function shieldDamage(base: number, attackElement: number, barrierElement: number) {
   return base * (attackElement === barrierElement ? 1.75 : 0.45);
 }
@@ -1953,13 +1899,13 @@ export function capitanoLifeSteal(chilled: boolean) {
 }
 
 /** Regular mini-boss look and name evolve per zone; two guardians alternate inside each zone. */
-export const ZONE_BOSS_NAMES = [
+const ZONE_BOSS_NAMES = [
   ["Yeti Raksasa", "Yuki-Onna"],
   ["Iblis Neraka", "Banteng Neraka"],
   ["Malaikat Maut", "Wendigo"],
   ["Artemisia I", "Mardonius"],
 ] as const;
-export function miniBossVariant(wave: number) {
+function miniBossVariant(wave: number) {
   return Math.floor(((Math.max(1, wave) - 1) % FLOORS_PER_ZONE) / BOSS_EVERY) % 2;
 }
 /** Boss biasa tiap 5 stage: dua boss per zona (Stage 1-25, 26-50, 51-75, 76-100), masing-masing dua skill yang jelas terlihat. */
@@ -2262,7 +2208,7 @@ export const MINI_BOSSES = [
   },
 ] as const;
 /** 1 MINI-BOSS RESMI per zona (lantai berakhiran 5). */
-export function miniBossIndex(wave: number): number {
+function miniBossIndex(wave: number): number {
   const z = mobZone(wave);
   if (z === 0) return 0; // Lantai 5  — Yeti Raksasa
   if (z === 1) return 3; // Lantai 15 — Banteng Neraka
@@ -2271,46 +2217,6 @@ export function miniBossIndex(wave: number): number {
   if (z === 2) return 15; // Lantai 45 — Lu Bu
   return 6; // Lantai 55 — Hydarnes
 }
-/**
- * mini-boss lain turun tier jadi MUSUH ELIT pendamping (rig & skill lama tetap dipakai,
- * HP/ATK dikurangi, tidak memberi Ascension). Muncul bersama bala bantuan pertama di lantai berikut.
- */
-export const ELITE_MINIS: Record<number, number> = {
-  4: 9, // Wendigo
-  8: 1, // Yuki-Onna (sub-boss cadangan)
-  9: 8, // Qalupalik
-  14: 11, // Kuyang
-  16: 2, // Iblis Neraka (tank)
-  19: 10, // Banaspati
-  23: 16, // Nyi Roro Kidul (Nusantara)
-  27: 18, // Calon Arang
-  29: 17, // Gatotkaca
-  33: 20, // Tamamo-no-Mae (Jepang)
-  37: 22, // Ibaraki-Doji
-  39: 21, // Susanoo
-  44: 12, // Ming (7 Pedang Terbang)
-  47: 14, // Guan Yu (Kuda Kelinci Merah)
-  49: 13, // Sun Tzu (pemanggil hujan panah)
-  54: 4, // Artemisia I (Kopis)
-  57: 5, // Mardonius (Kapak Sagaris)
-  59: 7, // Datis (Akinakes)
-};
-/** Indeks MINI_BOSSES musuh elit di lantai ini, atau -1. */
-export function eliteMiniIndex(wave: number) {
-  return ELITE_MINIS[wave] ?? -1;
-}
-/** Pengali HP/ATK musuh elit terhadap versi boss-nya (Yuki-Onna sebagai sub-boss sedikit lebih tebal). */
-export function eliteMiniScale(mini: number) {
-  return mini === 1 ? { hp: 0.6, atk: 0.85 } : { hp: 0.45, atk: 0.8 };
-}
-/** Sistem anti-cepat-selesai: jumlah musuh awal, ukuran bala bantuan, dan pemicunya. */
-export const REINFORCE = { initial: 4, batch: 4, trigger: 2 } as const;
-/** duo Xiao & Ming di Lantai 60 diganti Sun Tzu — tidak ada lagi boss kembar (-1 = nonaktif). */
-export const TWIN_MINI: { lead: number; twin: number } = { lead: -1, twin: -1 };
-/** Indeks MINI_BOSSES Sun Tzu (Lantai 60) — mengomandoi prajurit dalam formasi. */
-export const SUN_TZU_MINI = 13;
-/** Pengali serangan prajurit kroco Lantai 51-74(tidak terlalu sakit). */
-export const CHINA_MOB_ATK = 0.68;
 /** Qin Shi Huang (Lantai 75): angka mekanik 3 fase. dmg = % Max HP pemain (adil di ascension berapa pun). */
 export const QIN = {
   /** 3 BAR HP (seperti Gilgamesh) — tiap bar = 1 fase (bar 1 Chi You, bar 2 Star Eyes, bar 3 Goujian). */
@@ -2403,8 +2309,6 @@ export const QIN = {
   /** Transisi fase (lepas penutup mata / pedang Goujian): kebal, ledakan aura + knockback. */
   trans: { dur: 1.8, blast: 0.9, r: 9, push: 13, dmg: 0.05 },
 } as const;
-/** Pengali serangan mob Persia Lantai 76-99 (prajurit elit, sedikit lebih sakit dari prajurit Qin). */
-export const PERSIA_MOB_ATK = 0.75;
 /** Cyrus the Great (Lantai 100): 1 bar HP, 3 fase per persentase HP. dmg = pengali atk boss. */
 export const CYRUS = {
   phaseAt: [0.66, 0.3] as const,
@@ -2463,11 +2367,6 @@ export const CYRUS = {
     chakram: "SOLAR CHAKRAM STORM — CAKRAM KEMBALI KE CYRUS!",
   },
 } as const;
-/** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
-export const WORLD_PHASE_SKILLS = [
-  [0, 1],
-  [2, 3, 4],
-] as const;
 export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
   return (
@@ -2614,10 +2513,23 @@ export const GIL_EA_SK = {
 // ARENA LATIHAN (bukan story): padang pasir oasis malam berbintang, 5× luas arena biasa.
 // Enkidu bisa jadi SAMSAK (HP tidak berkurang, damage dihitung) atau diajak DUEL.
 export const PRACTICE_STAGE = 90;
+/**
+ * Lawan duel di Arena Enkidu: Enkidu + boss humanoid. Semua memakai HP Enkidu dalam SATU bar (tanpa nyawa
+ * tambahan); `atkMul` = pengali serangan asli tiap boss, disimpan sebagai angka karena sistem lantai sudah dihapus.
+ */
+export const DUEL_FOES = [
+  { boss: 10, atkMul: 7.15 },
+  { boss: 8, atkMul: 3.59 },
+  { boss: 9, atkMul: 4.63 },
+  { boss: 5, atkMul: 5.82 },
+  { boss: 6, atkMul: 7.09 },
+] as const;
 export const PRACTICE_R = ARENA_R * 5;
-export const PRACTICE_ARENA = 7;
+const PRACTICE_ARENA = 7;
 export const ENKIDU_BOSS = 10;
 export const PRACTICE = {
+  /** stack Ascension penuh di Arena Enkidu (setara menamatkan seluruh boss lama) */
+  stacks: 24,
   /** Gilgamesh FULL POWER di arena latihan: damage, laju cooldown & energi Ea */
   gilDmg: 1.5,
   gilCd: 1.6,

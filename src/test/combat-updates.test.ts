@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createGame, FX, startGame, step, type Game, type Input } from "../game/engine";
-import { ANA_Q, CAP_E, CAP_Q, criticalHit, criticalStats, MINI_BOSSES, PEGASUS, RIN_E } from "../game/rules";
+import { createGame, FX, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
+import { ANA_Q, CAP_E, CAP_Q, criticalHit, criticalStats, PEGASUS, RIN_E } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number, observe?: () => void) {
@@ -8,11 +8,11 @@ function run(g: Game, input: Input, seconds: number, observe?: () => void) {
 }
 function arena(hero: number) {
   const g = createGame();
-  startGame(g);
+  startGame(g); spawnTargets(g);
   const input = idle();
   run(g, input, 2.5);
   g.active = hero;
-  g.waveT = 999;
+ 
   g.p.iframe = 999;
   g.enemies.forEach((e, i) => {
     e.hp = e.maxHp = 1e8; e.speed = 0; e.freezeT = 999;
@@ -146,23 +146,5 @@ describe("requested combat upgrades", () => {
     expect([...phases].sort()).toEqual([0, 1, 2, 3]);
     expect(g.peg).toBeNull();
     expect(nova).toBe(true);
-  });
-  it("boss impacts carry distinct fire, soul and abyss effects", () => {
-    // Boss lantai biasa kini memakai roster mini-boss (e.mini). Iblis Neraka = api, Kuyang = roh/darah, Ming = es.
-    // Warna telegraf hanya diperiksa pada telegraf MILIK boss terkait (owner === e.id), bukan telegraf umum/jurus hero.
-    for (const mini of [2, 11, 12] as const) {
-      const { g, input } = arena(0);
-      const e = g.enemies[0];
-      if (!e) throw new Error("Missing enemy");
-      const colour = MINI_BOSSES[mini]!.c;
-      e.kind = 2; e.boss = 0; e.mini = mini; e.freezeT = 0; e.atkCd = 0;
-      vi.spyOn(Math, "random").mockReturnValue(0.5);
-      let own = 0, match = true;
-      run(g, input, 2, () => { for (const t of g.tele) if (t.owner === e.id) { own++; if (t.c !== colour) match = false; } });
-      expect(own).toBeGreaterThan(0);
-      expect(match).toBe(true);
-      expect(g.fx.some((f) => f.c === colour && (f.kind === FX.ERUPTION || f.kind === FX.SLASH))).toBe(true);
-      vi.restoreAllMocks();
-    }
   });
 });

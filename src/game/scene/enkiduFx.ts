@@ -17,8 +17,6 @@ import { enkiduView } from "./enkiduView";
 import { ENKIDU } from "../rules";
 import { enkEscState, enkUltAt, enkUltLen } from "../enkiduUltPath";
 const ESC_ = [0, 0, 0];
-
-const fwdZ = new THREE.Vector3(0, 0, 1);
 const PI = Math.PI,
   TAU = PI * 2;
 const add = (color: number, opacity = 0) =>

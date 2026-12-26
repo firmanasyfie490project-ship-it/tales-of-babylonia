@@ -177,9 +177,10 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     expect(c.mode).toBe("walk");
   });
 
-  it("REVISI v27: dana awal 1000, istana dijaga (perlu Siduri/panggilan Raja), prestasi reputasi memanggil ke istana", () => {
+  it("REVISI v27: dana awal 10000, istana dijaga (perlu Siduri/panggilan Raja), prestasi reputasi memanggil ke istana", () => {
     const c = newCivic();
-    expect(c.gold).toBe(1000);
+    expect(c.gold).toBe(CIVIC.startGold);
+    expect(CIVIC.startGold).toBe(10000);
     // cari titik tangga/teras istana yang dijaga
     let pt: [number, number] | null = null;
     for (let f = 0; f < 80 && !pt; f += 0.5) {

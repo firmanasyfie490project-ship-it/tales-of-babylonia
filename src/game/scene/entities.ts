@@ -15,11 +15,6 @@ import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outli
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, HERC, HERC_HERO, RUKKHA_HERO } from "../rules";
 import { createBossRigs, type BossRig } from "./bosses";
-import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
-import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
-import { buildChinaMobParts, poseChinaPart, CHINA_PARENTS, CHINA_SCALE } from "./chinaMobs";
-import { buildPersiaMobParts, posePersiaPart, PERSIA_PARENTS, PERSIA_SCALE } from "./persiaMobs";
-import { buildNusantaraMobParts, buildJapanMobParts, poseRegionPart, REGION_PARENTS, NUSA_SCALE, JAPAN_SCALE } from "./regionMobs";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 import { createGobPortalSet, gobPortalStatic } from "./gobPortal";
@@ -475,79 +470,6 @@ export function createEntities() {
     root.add(im);
     return im;
   };
-  // mob kroco zona Es memakai model HD bersendi (frostMobs.ts) — tiap bagian satu InstancedMesh.
-  const FROST_CAP: Record<number, number> = { 0: 40, 1: 40, 3: 24, 4: 16, 5: 16 };
-  const frostKinds = buildFrostMobParts();
-  const frostIM: Record<number, { lit: THREE.InstancedMesh | null; glow: THREE.InstancedMesh | null; pivot: readonly [number, number, number]; parent: number }[]> = {};
-  for (const k of [0, 1, 3, 4, 5] as const) {
-    frostIM[k] = frostKinds[k].map((pt, i) => ({
-      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
-      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
-      pivot: pt.pivot,
-      parent: FROST_PARENTS[k][i] ?? -1,
-    }));
-  }
-  const frostN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
-  // mob kroco zona Kawah Gunung Berapi juga HD bersendi (volcanoMobs.ts).
-  const volKinds = buildVolcanoMobParts();
-  const volIM: typeof frostIM = {};
-  for (const k of [0, 1, 3, 4, 5] as const) {
-    volIM[k] = volKinds[k].map((pt, i) => ({
-      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
-      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
-      pivot: pt.pivot,
-      parent: VOLCANO_PARENTS[k][i] ?? -1,
-    }));
-  }
-  const volN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
-  // mob kroco prajurit kerajaan Tiongkok HD bersendi (chinaMobs.ts).
-  const chinaKinds = buildChinaMobParts();
-  const chinaIM: typeof frostIM = {};
-  for (const k of [0, 1, 3, 4, 5] as const) {
-    chinaIM[k] = chinaKinds[k].map((pt, i) => ({
-      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
-      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
-      pivot: pt.pivot,
-      parent: CHINA_PARENTS[k][i] ?? -1,
-    }));
-  }
-  const chinaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
-  // Lantai 76-100: mob kroco zona Persia HD bersendi (persiaMobs.ts).
-  const persiaKinds = buildPersiaMobParts();
-  const persiaIM: typeof frostIM = {};
-  for (const k of [0, 1, 3, 4, 5] as const) {
-    persiaIM[k] = persiaKinds[k].map((pt, i) => ({
-      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
-      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
-      pivot: pt.pivot,
-      parent: PERSIA_PARENTS[k][i] ?? -1,
-    }));
-  }
-  const persiaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
-  // REGION BARU Lantai 21-29 (Nusantara) & 31-39 (Jepang): prajurit HD bersendi (regionMobs.ts).
-  const regionSet = (kinds: ReturnType<typeof buildNusantaraMobParts>) => {
-    const out: typeof frostIM = {};
-    for (const k of [0, 1, 3, 4, 5] as const) out[k] = kinds[k].map((pt, i) => ({
-      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
-      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
-      pivot: pt.pivot,
-      parent: REGION_PARENTS[k][i] ?? -1,
-    }));
-    return out;
-  };
-  const nusaIM = regionSet(buildNusantaraMobParts()), japanIM = regionSet(buildJapanMobParts());
-  const nusaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 }, japanN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
-  // Semua 4 zona kini memakai mob HD bersendi (model statis lama sudah dihapus).
-  const HD_ZONES = [
-    { im: frostIM, n: frostN, pose: poseFrostPart, scale: FROST_SCALE },
-    { im: volIM, n: volN, pose: poseVolcanoPart, scale: VOLCANO_SCALE },
-    { im: chinaIM, n: chinaN, pose: poseChinaPart, scale: CHINA_SCALE },
-    { im: persiaIM, n: persiaN, pose: posePersiaPart, scale: PERSIA_SCALE },
-    { im: nusaIM, n: nusaN, pose: poseRegionPart, scale: NUSA_SCALE },
-    { im: japanIM, n: japanN, pose: poseRegionPart, scale: JAPAN_SCALE },
-  ];
-    const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = Array.from({ length: 16 }, () => new THREE.Matrix4());
-  const fQ = new THREE.Quaternion(), fV = new THREE.Vector3(), fS = new THREE.Vector3(1, 1, 1);
   const arrows = inst(new PB().aim(cyl(0.02, 0.02, 1.1, 4), 0xe8f6ff, [0, 0, -0.3], [0, 0, 1], 1, "glow").aim(shard(0.09, 0.5, 0.5), 0xffffff, [0, 0, 0.2], [0, 0, 1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, 0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, -0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0.6, 0, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [-0.6, 0, -1], 1, "glow").geometry("glow")!, m.glow, 48);
   const bigGeo = new PB().aim(cone(0.42, 2.6, 6), 0xf2faff, [0, 0, 0.6], [0, 0, 1], 1, "glow").aim(cyl(0.05, 0.05, 2, 5), 0xcfeeff, [0, 0, -1.4], [0, 0, 1], 1, "glow").add(tor(0.75, 0.04, TAU, 20), 0xbfe6ff, [0, 0, -0.6], Z, 1, "glow").add(tor(0.5, 0.03, TAU, 16), 0xffffff, [0, 0, -1.3], Z, 1, "glow");
   for (let i = 0; i < 4; i++) bigGeo.aim(shard(0.12, 0.8), 0x9fd4ff, [0, 0, -2.2], [Math.cos(i * PI / 2) * 0.7, Math.sin(i * PI / 2) * 0.7, -1], 1, "glow");
@@ -2700,7 +2622,7 @@ let ni = 0, nshield = 0, nelite = 0;
         eliteRings.setColorAt(nelite++, shieldCol.set(e.kind === 2 ? PALETTE[e.boss === 5 ? 1 : e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff : [0xffffff, 0xff5a4a, 0xffd866, 0xb46cff][e.elite] ?? 0xffffff));
       }
       if (e.kind === 2) {
-        const rig = bossRigs.get(e.boss < 3 && e.mini !== undefined ? 100 + e.mini : e.boss, addRig);
+        const rig = bossRigs.get(e.boss, addRig);
         bossSeen = rig;
         rig.root.visible = true;
         rig.root.position.x = e.x;
@@ -2710,67 +2632,13 @@ let ni = 0, nshield = 0, nelite = 0;
         rig.update(e, t, dt);
         continue;
       }
-      if (e.freezeT > 0 && ni < 48) {
-        o.position.set(e.x, e.kind === 3 ? e.y - 1 : 0, e.z);
-        o.rotation.set(0, e.id * 1.7, 0);
-        o.scale.setScalar((e.kind === 4 ? 1.5 : e.kind === 0 ? 1 : 0.95) * Math.min(1, e.freezeT * 5));
-        o.updateMatrix();
-        iceBlocks.setMatrixAt(ni++, o.matrix);
-      }
-      o.position.set(e.x, e.y, e.z);
-      // zona 5 (Nusantara) → set ke-4, zona 6 (Jepang) → set ke-5; zona 4 (Uruk) memakai set Persia
-      const z = e.zone >= 5 ? e.zone - 1 : Math.max(0, Math.min(3, e.zone));
-      const soldier = z === 2 || z >= 4;
-      // mob HD bersendi untuk zona Es (lantai 1-25)
-      const hz = HD_ZONES[z]!;
-      const fset = hz ? hz.im[e.kind] : undefined;
-      if (!fset || (hz.n[e.kind] ?? 0) >= (FROST_CAP[e.kind] ?? 0)) continue;
-      {
-        const k = e.kind, idx = hz.n[k]!++;
-        const moving = e.freezeT > 0 ? 0 : 1;
-        let bob = 0;
-        if (soldier) bob = Math.abs(Math.sin(e.anim * (k === 3 ? 11 : k === 4 ? 6 : 8.5) + e.id * 1.37)) * (k === 4 ? 0.09 : 0.07) * moving - (e.wind > 0 ? 0.06 : 0); // langkah prajurit naik-turun + kuda-kuda merendah saat menyerang
-        else if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
-        else if (k === 4) bob = Math.abs(Math.sin(e.anim * 5.5 + e.id)) * 0.08 * moving;
-        else if (k === 5 && !soldier) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving; // prajurit pemanah (zona 2) berpijak di tanah
-        o.position.set(e.x, e.y + bob, e.z);
-        o.rotation.set(0, e.yaw, k === 3 && !soldier ? Math.sin(t * 3 + e.id) * 0.15 * moving : soldier ? Math.sin(e.anim * (k === 4 ? 6 : 8.5) + e.id * 1.37) * 0.035 * moving : 0);
-        if (k === 0 && z < 2) {
-          const sq = 1 + Math.sin(e.anim * 10) * 0.12 * moving + (e.wind > 0 ? 0.25 : 0);
-          o.scale.set(sc * (2 - sq) * (hit ? 1.12 : 1), sc * sq, sc * (2 - sq) * (hit ? 1.12 : 1));
-        } else o.scale.setScalar(sc * (hz.scale[k] ?? 1) * (hit ? 1.1 : 1));
-        o.updateMatrix();
-        fBase.copy(o.matrix);
-        if (e.freezeT > 0) fCol.setRGB(0.65, 0.95, 1.5);
-        else if (hit) fCol.setRGB(2, 2, 2);
-        else if (e.slowT > 0) fCol.setRGB(0.75, 0.9, 1.25);
-        else fCol.setRGB(1, 1, 1);
-        for (let pi = 0; pi < fset.length; pi++) {
-          const pt = fset[pi]!;
-          hz.pose(k, pi, e, t, fEuler);
-          const pp = pt.parent >= 0 ? fset[pt.parent]!.pivot : null;
-          fV.set(pt.pivot[0] - (pp ? pp[0] : 0), pt.pivot[1] - (pp ? pp[1] : 0), pt.pivot[2] - (pp ? pp[2] : 0));
-          fLocal.compose(fV, fQ.setFromEuler(fEuler), fS);
-          fPartM[pi]!.multiplyMatrices(pt.parent >= 0 ? fPartM[pt.parent]! : fBase, fLocal);
-          if (pt.lit) { pt.lit.setMatrixAt(idx, fPartM[pi]!); pt.lit.setColorAt(idx, fCol); }
-          if (pt.glow) { pt.glow.setMatrixAt(idx, fPartM[pi]!); pt.glow.setColorAt(idx, fCol); }
-        }
-        continue;
-      }
+      // Hanya boss yang digambar: musuh biasa sudah dihapus bersama sistem lantai.
     }
     for (const b of bossRigs.made) if (b !== bossSeen) b.root.visible = false;
     shieldBubbles.count = nshield;
     eliteRings.count = nelite;
     up(shieldBubbles, true);
     up(eliteRings, true);
-    for (const hz of HD_ZONES) for (const k of [0, 1, 3, 4, 5]) {
-      for (const pt of hz.im[k]!) for (const im of [pt.lit, pt.glow]) {
-        if (!im) continue;
-        im.count = hz.n[k] ?? 0;
-        up(im, true);
-      }
-      hz.n[k] = 0;
-    }
     iceBlocks.count = ni;
     up(iceBlocks);
 

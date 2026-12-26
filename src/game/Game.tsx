@@ -15,8 +15,6 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import {
   createGame,
-  startGame,
-  startWorldBossTest,
   step,
   FX,
   loversReady,
@@ -60,27 +58,13 @@ import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { BootCover, Hud, LoadingCover } from "./Hud";
 import {
-  ARENA_NAMES,
-  bossName,
   DMG_NUM_LIFE,
-  WEATHER_NAMES,
-  weatherIndex,
-  worldArena,
   WORLD_ATTACKS,
-  MINI_BOSSES,
+  bossDef,
   KING,
   KING_BOSS,
   KING_HERO,
   normalizeParty,
-  isFrostStage,
-  isVolcanoStage,
-  isChinaStage,
-  isPersiaStage,
-  isNusantaraStage,
-  isJapanStage,
-  bossesBefore,
-  ascension,
-  BASE_HP,
   ENKIDU,
   HERC_HERO,
   PRACTICE_R,
@@ -105,8 +89,7 @@ import { createEnkiduFx } from "./scene/enkiduFx";
 import { createGobStormFx } from "./scene/gobStormFx";
 import { createClashFx } from "./scene/clashFx";
 import { createGilMeroFx } from "./scene/gilMeroFx";
-import { kingAnchor, setKingGame } from "./scene/worldBosses";
-import { isKingUnlocked, unlockKing } from "./auth-save";
+import { kingAnchor } from "./scene/worldBosses";
 
 
 /** REVISI v32 (SKILL FIRMAN TAK MUNCUL DI JELAJAH): dulu FX jurus hero hanya dinyalakan bila input skill terbaca di frame
@@ -118,17 +101,15 @@ function heroFxLive(g: { firman?: { chains: unknown[]; grim: unknown; swordT: nu
 }
 
 export const game = createGame();
-setKingGame(game);
-/** Gilgamesh terkunci di roster sampai Lantai 101 dimenangkan. */
+/** Gilgamesh terbuka sejak awal: tidak ada hero yang terkunci. */
 function applyLocks() {
-  game.heroLocked = game.heroLocked.map((_, i) => i === KING_HERO && !isKingUnlocked());
+  game.heroLocked = game.heroLocked.map(() => false);
   // Hanya 3 hero party (dipilih di lobby) yang ikut ke dalam permainan
   game.party = normalizeParty(useHud.getState().party, game.heroLocked);
   if (game.heroLocked[game.active] || !game.party.includes(game.active))
     game.active = game.party[0] ?? 0;
 }
 let diagnostics: ReturnType<typeof createFrameProbe> | null = null;
-export const performanceReport = () => diagnostics?.report() ?? "Belum ada frame.";
 
 const CAM_DIST = 10.5;
 const CAM_HEIGHT = 1.5;
@@ -166,9 +147,6 @@ const NUM_COLORS = [
   "#0a0406",
 ];
 const _proj = new THREE.Vector3();
-/** HP: antialias dimatikan (hemat memori GPU besar, mencegah crash). */
-const MOBILE =
-  typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 /** Error per lapisan dicatat sekali saja (tidak membanjiri konsol) — game tetap berjalan. */
 const guardSeen = new Set<string>();
 /** Kamera lobby per arena latar: r = jari-jari orbit, h = tinggi, far = titik pandang di seberang, lookH = tinggi titik pandang. */
@@ -371,55 +349,10 @@ function RecoverScreen({ text }: { text: string }) {
   );
 }
 
-/** Mulai dari lantai `targetWave`. REVISI: `chapterEnd` > 0 = mode chapter (berhenti "TAMAT" setelah lantai itu). */
-export function begin(targetWave = 1, chapterEnd = 0) {
-  initAudio();
-  startGame(game);
-  applyLocks();
-  game.chapterEnd = chapterEnd;
-  if (targetWave > 1) {
-    game.wave = targetWave;
-    // Lanjut dari lantai tersimpan: cuaca ikut jumlah World Boss yang sudah dilewati
-    // (mis. lantai 21-30 = Malam Aurora), tidak kembali ke siang.
-    game.worldKills = Math.max(game.worldKills, Math.floor((Math.min(targetWave, 61) - 1) / 10));
-    // REVISI chapter: Ascension sama seperti bila semua boss sebelumnya sudah dikalahkan
-    game.bossKills = Math.max(game.bossKills, bossesBefore(targetWave));
-    game.maxHp = BASE_HP * ascension(game.bossKills).maxHpMul;
-    game.hp = game.maxHp;
-  }
-  cam.yaw = 0;
-  cam.pitch = 0.38;
-  cam.zoom = 1;
-  useHud.setState({ phase: "playing" });
-}
-
-export function beginWorldBoss(stage: number) {
-  initAudio();
-  if (!startWorldBossTest(game, stage)) return;
-  applyLocks();
-  held.mouse = held.key = held.touch = false;
-  keys.clear();
-  joy.x = joy.y = 0;
-  Object.assign(input, {
-    mx: 0,
-    my: 0,
-    attack: false,
-    skill: false,
-    skill2: false,
-    burst: false,
-    dash: false,
-    switchTo: -1,
-  });
-  cam.yaw = 0;
-  cam.pitch = 0.38;
-  cam.zoom = 1.55;
-  syncHud();
-}
-
 /** ARENA LATIHAN (bukan story): masuk arena oasis — Enkidu sebagai samsak atau lawan duel. */
-export function beginPractice(mode: "dummy" | "duel" = "dummy") {
+export function beginPractice(mode: "dummy" | "duel" = "dummy", foe?: number) {
   initAudio();
-  startPractice(game, mode);
+  startPractice(game, mode, foe);
   applyLocks();
   held.mouse = held.key = held.touch = false;
   keys.clear();
@@ -442,6 +375,12 @@ export function beginPractice(mode: "dummy" | "duel" = "dummy") {
 }
 export function practiceMode(mode: "dummy" | "duel") {
   setPracticeMode(game, mode);
+  syncHud();
+}
+/** Ganti lawan duel (Enkidu / Gajah Mada / Oda / Qin / Cyrus) tanpa keluar dari Arena Enkidu. */
+export function practiceFoe(foe: number) {
+  startPractice(game, "duel", foe);
+  applyLocks();
   syncHud();
 }
 export function practiceReset() {
@@ -480,7 +419,7 @@ export function practiceAuto(on: boolean) {
   syncHud();
 }
 /** REVISI JELAJAH URUK: jalan-jalan bebas dari arena oasis ke Kerajaan Uruk (tanpa pertarungan). */
-export function practiceExplore(on: boolean) {
+function practiceExplore(on: boolean) {
   setPracticeExplore(game, on);
   cam.zoom = on ? 1.05 : 1.3;
   cam.pitch = on ? 0.3 : 0.38;
@@ -515,9 +454,7 @@ export function leavePractice() {
 function syncHud() {
   const g = game;
   const boss = g.enemies.find((e) => e.kind === 2 && !e.dead);
-  const arena = worldArena(g.wave);
-  const envLabel =
-    (arena >= 0 ? ARENA_NAMES[arena] : WEATHER_NAMES[weatherIndex(g.worldKills)]) ?? "";
+  const envLabel = g.explore ? "Kerajaan Uruk" : "Arena Enkidu";
   useHud.setState({
     phase: g.phase,
     hp: g.hp,
@@ -552,12 +489,7 @@ function syncHud() {
       ? {
           hp: boss.hp,
           max: boss.maxHp,
-          name:
-            boss.boss === KING_BOSS
-              ? KING.title
-              : boss.eliteMini
-                ? `ELIT · ${MINI_BOSSES[boss.mini ?? 0]?.name ?? ""}`
-                : bossName(game.wave, boss.boss),
+          name: bossDef(boss.boss).name,
           lives: boss.lives,
           maxLives: boss.maxLives,
           stagger: boss.stagger,
@@ -591,16 +523,11 @@ function syncHud() {
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
     envLabel,
-    bossTest: g.bossTest,
     reactions: g.reactions.map((r) => ({ ...r })),
     blessing: !!boss,
     bossAttack:
       boss && boss.wind > 0 && boss.attack >= 0
-        ? boss.boss >= 3
-          ? (WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "")
-          : boss.mini !== undefined
-            ? (MINI_BOSSES[boss.mini]?.skills[boss.attack] ?? "")
-            : ""
+        ? (WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "")
         : "",
     bossWarn: g.king && g.king.warnT > 0 ? g.king.warn : "",
     bossLine:
@@ -741,10 +668,7 @@ function Scene({
     // REVISI v38: jam game untuk gerbang wujud bayangan (17.00–05.00) = jam langit Arena Enkidu / kota Uruk
     {
       const ws = useSettings.getState();
-      game.hour =
-        game.explore || worldArena(game.wave) === 7
-          ? oasisClock(ws.oasisTime, Date.now(), false, false, hourCk, civicView.hour).hour
-          : -1;
+      game.hour = oasisClock(ws.oasisTime, Date.now(), false, false, hourCk, civicView.hour).hour;
     }
     if (game.phase === "menu" && !useHud.getState().paused) cam.yaw += dt * 0.06;
 
@@ -759,10 +683,7 @@ function Scene({
     if (game.phase === "playing" && !isPaused) {
       const hasWorldBoss = game.enemies.some((e) => e.kind === 2 && e.boss >= 3 && !e.dead);
       // ARENA LATIHAN: ambien gurun (zona Persia); drum tempur hanya saat duel
-      updateChapterBgm(
-        game.practice ? 55 : game.wave,
-        hasWorldBoss && game.practice?.mode !== "dummy",
-      );
+      updateChapterBgm(hasWorldBoss && game.practice?.mode !== "dummy");
     } else {
       stopGameplayMusic(0.6);
     }
@@ -1228,42 +1149,14 @@ function Scene({
     // REVISI LOBBY v2: di lobby (bukan saat jeda) latar = arena budaya lagu tema yang sedang diputar
     const lobby = game.phase === "menu" && !useHud.getState().paused;
     guard("world", () =>
-      lobby
-        ? world.update(
-            t,
-            dt,
-            c,
-            pxScale,
-            0,
-            lobbyScene.current,
-            0,
-            0,
-            1,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-          )
-        : world.update(
-            t,
-            dt,
-            c,
-            pxScale,
-            dark.current,
-            worldArena(game.wave),
-            weatherIndex(game.worldKills),
-            game.king?.rift ?? 0,
-            game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1,
-            isFrostStage(game.wave),
-            isVolcanoStage(game.wave),
-            isChinaStage(game.wave),
-            isPersiaStage(game.wave),
-            isNusantaraStage(game.wave),
-            isJapanStage(game.wave),
-            !!game.rukkha.akasha && game.phase !== "menu",
-          ),
+      world.update(
+        t,
+        dt,
+        c,
+        pxScale,
+        lobby ? 0 : dark.current,
+        !lobby && !!game.rukkha.akasha,
+      ),
     );
     // REVISI v47: saat kamera ultimate Shadow mundur ±1,2 km, kabut didorong jauh → kota Uruk & ledakan seluas zona
     //  tetap terlihat (dulu kabut 330 m menelan kota jadi dataran pucat)
@@ -1441,7 +1334,6 @@ function Scene({
         else anaFrostFx.update(game, t, c);
       });
     }
-    if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
     const host = numsEl.current;
@@ -1570,8 +1462,8 @@ export default function GameScreen() {
         game,
         input,
         cam,
-        begin,
-        bossTest: beginWorldBoss,
+        begin: beginPractice,
+        duel: (boss?: number) => beginPractice("duel", boss),
         explore: beginExplore,
         sim(seconds: number) {
           for (let i = 0; i < seconds * 60; i++) step(game, input, 1 / 60);
@@ -1597,7 +1489,7 @@ export default function GameScreen() {
         const slot = Number(c.slice(5)) - 1,
           hero = game.party[slot];
         if (hero !== undefined) input.switchTo = hero;
-      } else if (c === "Enter" && game.phase === "dead") begin(game.wave, game.chapterEnd);
+      }
       if (c === "Space" || c.startsWith("Arrow")) e.preventDefault();
     };
     const up = (e: KeyboardEvent) => {

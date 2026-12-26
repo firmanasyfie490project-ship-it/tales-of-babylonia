@@ -50,3 +50,6 @@ use the editor.
 
 - Damage attribution uses an explicit source hero for shared-color attacks and ground zones; color alone cannot distinguish sovereign weapons from holy skills.
 - Reactions, resurrection and stagger are pure simulation state with rule tests; the scene interpolates transformations and the HUD reads bounded snapshots.
+
+- The floor/stage system is removed: the only modes are the Enkidu arena (dummy or duel) and open-world Uruk. Duel foes come from `DUEL_FOES` in rules and all spawn in the Enkidu arena, so no per-boss arena is ever loaded.
+- Retired floor arenas, mobs, mini bosses and monster World Bosses live in `archive/` outside `src/`, so they are never bundled, type-checked or tested; bring one back by copying it into `src/game` behind a dynamic `import()`.

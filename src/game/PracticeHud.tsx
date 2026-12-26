@@ -23,7 +23,6 @@ import {
   Siren,
   Swords,
   Target,
-  Zap,
 } from "lucide-react";
 import {
   CX,
@@ -38,19 +37,11 @@ import {
   CDZ,
   GATE_D,
 } from "./urukWorld";
-import {
-  ARENA_NAMES,
-  ENKIDU,
-  GYM_BOSS_STAGES,
-  HEROES,
-  bossDef,
-  bossType,
-  worldArena,
-} from "./rules";
+import { DUEL_FOES, ENKIDU, ENKIDU_BOSS, HEROES, bossDef } from "./rules";
 import { useHud, type PracticeHud } from "./store";
 import {
   beginPractice,
-  beginWorldBoss,
+  practiceFoe,
   leavePractice,
   practiceAI,
   practiceAuto,
@@ -138,19 +129,20 @@ export function PracticePanel() {
           </span>
         </span>
       </button>
-      {/* REVISI v25: aset WORLD BOSS dimigrasikan ke GYM — pilih lawan, tidak harus Enkidu saja */}
+      {/* Boss humanoid ikut jadi lawan duel di Arena Enkidu (HP setara Enkidu, satu bar) */}
       <p className="mt-1 flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-holy uppercase">
-        <Shield className="size-3.5" /> {L("Lawan World Boss")}
+        <Shield className="size-3.5" /> {L("Lawan duel lain")}
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {GYM_BOSS_STAGES.map((stage) => {
-          const boss = bossDef(bossType(stage));
-          const arena = L(ARENA_NAMES[worldArena(stage)] ?? "");
+        {DUEL_FOES.filter((f) => f.boss !== ENKIDU_BOSS).map((f) => {
+          const boss = bossDef(f.boss);
           return (
             <button
-              key={stage}
+              key={f.boss}
               type="button"
-              onClick={() => withLoading(boss.name, arena, () => beginWorldBoss(stage))}
+              onClick={() =>
+                withLoading(boss.name, L("Arena Enkidu"), () => beginPractice("duel", f.boss))
+              }
               className="flex items-center gap-3 rounded-xl border border-primary-foreground/25 bg-primary-foreground/5 px-3 py-2.5 text-left active:scale-[0.98]"
             >
               <Swords className="size-5 shrink-0 text-holy" />
@@ -159,7 +151,7 @@ export function PracticePanel() {
                   {boss.name}
                 </span>
                 <span className="block truncate text-[10px] text-primary-foreground/65">
-                  {arena}
+                  {L("Arena Enkidu")}
                 </span>
               </span>
             </button>
@@ -176,59 +168,76 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
   const critRate = p.hits ? Math.round((p.crits / p.hits) * 100) : 0;
   const row = (label: string, value: string, strong = false) => (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[9px] tracking-wider text-primary-foreground/60 uppercase">
+      <span className="text-[8px] tracking-wider text-primary-foreground/60 uppercase">
         {label}
       </span>
       <span
-        className={`font-display tabular-nums ${strong ? "text-sm font-black text-holy" : "text-[11px] font-bold"}`}
+        className={`font-display tabular-nums ${strong ? "text-xs font-black text-holy" : "text-[9px] font-bold"}`}
       >
         {value}
       </span>
     </div>
   );
+  const [open, setOpen] = useState(false);
+  const btn =
+    "flex h-6 items-center justify-center gap-1 rounded-md border px-1.5 text-[8px] font-bold active:scale-95";
   return (
-    <div className="practice-meter pointer-events-auto absolute left-2 top-24 z-20 w-44 rounded-xl border border-holy/30 bg-ink/75 p-2 text-primary-foreground shadow-xl backdrop-blur-sm">
-      <p className="mb-1 flex items-center gap-1 font-display text-[10px] font-black tracking-[0.2em] text-holy">
-        <Activity className="size-3.5" /> PAPAN DAMAGE
-      </p>
-      {row("Total", fmt(p.total), true)}
-      {row("DPS", fmt(p.dps))}
-      {row(L("DPS 5 dtk"), fmt(p.dps5))}
-      {row(L("Hit terbesar"), fmt(p.maxHit))}
-      {row(L("Jumlah hit"), `${p.hits}`)}
-      {row(L("Kritikal"), `${p.crits} · ${critRate}%`)}
-      {row(L("Waktu"), `${p.time.toFixed(1)} ${L("dtk")}`)}
-      {p.top.length > 1 && (
+    <div className="practice-meter pointer-events-auto absolute z-20 w-36 rounded-lg border border-holy/30 bg-ink/70 p-1.5 text-primary-foreground shadow-lg backdrop-blur-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={L("Papan damage")}
+        className="flex w-full items-center justify-between gap-1 text-left"
+      >
+        <span className="flex items-center gap-1 font-display text-[8px] font-black tracking-[0.16em] text-holy">
+          <Activity className="size-3" /> DAMAGE
+        </span>
+        <span className="flex items-baseline gap-1.5 font-display tabular-nums">
+          <span className="text-[11px] font-black text-holy">{fmt(p.total)}</span>
+          <span className="text-[8px] text-primary-foreground/70">{fmt(p.dps)}/s</span>
+          {open ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+        </span>
+      </button>
+      {open && (
         <div className="mt-1 border-t border-primary-foreground/10 pt-1">
-          {p.top.map((t) => (
-            <div key={t.hero} className="flex justify-between text-[9px]">
-              <span className="truncate text-primary-foreground/75">
-                {HEROES[t.hero]?.name ?? "?"}
-              </span>
-              <span className="tabular-nums">
-                {p.total ? Math.round((t.dmg / p.total) * 100) : 0}%
-              </span>
-            </div>
-          ))}
+          {row(L("DPS 5 dtk"), fmt(p.dps5))}
+          {row(L("Hit terbesar"), fmt(p.maxHit))}
+          {row(L("Jumlah hit"), `${p.hits}`)}
+          {row(L("Kritikal"), `${p.crits} · ${critRate}%`)}
+          {row(L("Waktu"), `${p.time.toFixed(1)} ${L("dtk")}`)}
+          {p.top.length > 1 &&
+            p.top.map((t) => (
+              <div key={t.hero} className="flex justify-between text-[8px]">
+                <span className="truncate text-primary-foreground/75">
+                  {HEROES[t.hero]?.name ?? "?"}
+                </span>
+                <span className="tabular-nums">
+                  {p.total ? Math.round((t.dmg / p.total) * 100) : 0}%
+                </span>
+              </div>
+            ))}
+          {p.mode === "duel" && (
+            <p className="text-center text-[8px] text-primary-foreground/70">
+              {L("Menang")} {p.wins} · {L("Kalah")} {p.losses}
+            </p>
+          )}
         </div>
       )}
-      {p.mode === "duel" && (
-        <p className="mt-1 text-center text-[9px] text-primary-foreground/70">
-          {L("Menang")} {p.wins} · {L("Kalah")} {p.losses}
-        </p>
-      )}
-      <div className="mt-1.5 grid grid-cols-2 gap-1">
+      <div className="mt-1 grid grid-cols-3 gap-1">
         <button
           type="button"
           onClick={practiceReset}
-          className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95"
+          aria-label="RESET"
+          title="RESET"
+          className={`${btn} border-primary-foreground/25 bg-ink/60`}
         >
-          <RotateCcw className="size-3" /> RESET
+          <RotateCcw className="size-3" />
         </button>
         <button
           type="button"
           onClick={() => practiceMode(p.mode === "dummy" ? "duel" : "dummy")}
-          className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}
+          className={`${btn} ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}
         >
           {p.mode === "dummy" ? (
             <>
@@ -243,16 +252,13 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
         <button
           type="button"
           onClick={leavePractice}
-          className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-primary-foreground/20 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95"
+          aria-label={L("KELUAR ARENA")}
+          title={L("KELUAR ARENA")}
+          className={`${btn} border-primary-foreground/20 text-primary-foreground/80`}
         >
-          <LogOut className="size-3" /> {L("KELUAR ARENA")}
+          <LogOut className="size-3" />
         </button>
       </div>
-      {p.gil && (
-        <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold text-[#ffd257]">
-          <Zap className="size-3" /> GILGAMESH FULL POWER
-        </p>
-      )}
     </div>
   );
 }
@@ -267,6 +273,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
     { id: "rival", label: "Rival Overdrive" },
   ];
   const duel = p.mode === "duel";
+  const enk = p.foe === ENKIDU_BOSS;
   return (
     <div className="pointer-events-auto absolute right-2 top-24 z-20 w-56 rounded-xl border border-emerald-400/40 bg-ink/80 text-primary-foreground shadow-xl backdrop-blur-sm">
       <button
@@ -285,7 +292,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
             <span className="text-primary-foreground/70">
               {L("FASE")} {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}
             </span>
-            {p.skill > 0 && (
+            {enk && p.skill > 0 && (
               <span className="truncate pl-2 text-[#F59E0B]">
                 {p.skill}. {ENKIDU.names[p.skill]}
               </span>
@@ -306,6 +313,23 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
           )}
           <div>
             <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
+              {L("Lawan duel")}
+            </p>
+            <div className="grid grid-cols-2 gap-1">
+              {DUEL_FOES.map((f) => (
+                <button
+                  key={f.boss}
+                  type="button"
+                  onClick={() => practiceFoe(f.boss)}
+                  className={`truncate rounded-md border px-1.5 py-1 text-left text-[10px] font-bold active:scale-95 ${duel && p.foe === f.boss ? "border-[#ffd257] bg-[#ffd257]/20 text-[#ffe9a8]" : "border-primary-foreground/20 bg-ink/50 text-primary-foreground/80"}`}
+                >
+                  {bossDef(f.boss).name}
+                </button>
+              ))}
+            </div>
+          </div>
+          {enk && <div>
+            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
               {L("Status AI Boss")}
             </p>
             <div className="flex flex-col gap-1">
@@ -320,8 +344,8 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
                 </button>
               ))}
             </div>
-          </div>
-          <div>
+          </div>}
+          {enk && <div>
             <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
               {L("Uji Skill")}
             </p>
@@ -338,8 +362,8 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
                 </button>
               ))}
             </div>
-          </div>
-          {p.gil && (
+          </div>}
+          {enk && p.gil && (
             <button
               type="button"
               onClick={() => practiceAuto(!p.auto)}
@@ -348,7 +372,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
               {L(p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU")}
             </button>
           )}
-          {p.gil && p.canClash && !p.auto && (
+          {enk && p.gil && p.canClash && !p.auto && (
             <button
               type="button"
               onClick={practiceClashStart}

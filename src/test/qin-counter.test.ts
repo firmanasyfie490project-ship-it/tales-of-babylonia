@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createGame, damage, startWorldBossTest, step, type Input } from "../game/engine";
+import { createGame, damage, startPractice, step, type Input } from "../game/engine";
 import { QIN } from "../game/rules";
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 afterEach(() => vi.restoreAllMocks());
 describe("Qin Shi Huang counter (REVISI v7)", () => {
   const setup = () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    const g = createGame(); startWorldBossTest(g, 50);
+    const g = createGame(); startPractice(g, "duel", 5);
     const e = g.enemies[0]!; e.spawnT = 0;
     step(g, idle(), 1 / 60);
     const q = g.qin!; q.parryT = 3; q.parryKind = 1; q.prepT = 0;

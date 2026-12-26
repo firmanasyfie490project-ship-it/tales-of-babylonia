@@ -12,7 +12,6 @@ const PI = Math.PI;
 const TAU = PI * 2;
 const MAX_PORTALS = 260;
 const MAX_BLADES = 600;
-const Zf = new THREE.Vector3(0, 0, 1);
 
 function add(color: number, opacity: number) {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });

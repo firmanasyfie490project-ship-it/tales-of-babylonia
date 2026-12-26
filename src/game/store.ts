@@ -4,8 +4,8 @@ import type { CivicHud } from "./urukCivic";
 import { BASE_HP, HEROES, PARTY_SIZE } from "./rules";
 
 /** Party tersimpan di perangkat (maks 3 hero). */
-export const PARTY_KEY = "tales_of_babylonia_party_v1";
-export function loadParty(): number[] {
+const PARTY_KEY = "tales_of_babylonia_party_v1";
+function loadParty(): number[] {
   try {
     if (typeof window === "undefined") return [0, 1, 2];
     const raw = JSON.parse(localStorage.getItem(PARTY_KEY) ?? "null");
@@ -20,7 +20,7 @@ export function saveParty(list: number[]) {
   try { localStorage.setItem(PARTY_KEY, JSON.stringify(list.slice(0, PARTY_SIZE))); } catch { /* abaikan */ }
 }
 
-export interface Hud {
+interface Hud {
   phase: "menu" | "playing" | "dead" | "victory" | "chapter";
   /** true saat permainan dijeda (lobby 3D tetap menampilkan arena pertarungan, bukan Uruk) */
   paused: boolean;
@@ -84,7 +84,6 @@ export interface Hud {
   gameHour: number;
   plunge: boolean;
   envLabel: string;
-  bossTest: boolean;
   blessing: boolean;
   bossAttack: string;
   /** Peringatan pola boss di bawah bar HP (satu baris, tidak bertumpuk). */
@@ -100,6 +99,8 @@ export interface Hud {
 }
 export interface PracticeHud {
   mode: "dummy" | "duel";
+  /** lawan duel aktif (indeks boss, lihat DUEL_FOES) */
+  foe: number;
   total: number; hits: number; crits: number; maxHit: number; time: number;
   dps: number; dps5: number;
   top: { hero: number; dmg: number }[];
@@ -162,7 +163,6 @@ export const useHud = create<Hud>(() => ({
   gameHour: -1,
   plunge: false,
   envLabel: "",
-  bossTest: false,
   blessing: false,
   bossAttack: "",
   bossWarn: "",

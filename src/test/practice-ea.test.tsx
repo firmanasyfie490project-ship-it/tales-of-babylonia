@@ -1,7 +1,7 @@
 // Pasif Ea Terbangun + energi Ea, dan Arena Latihan (samsak & duel Enkidu).
 import { describe, expect, it } from "vitest";
-import { createGame, practiceStats, setPracticeMode, startGame, startPractice, step, type Game, type Input } from "../game/engine";
-import { ENKIDU_BOSS, GIL_EA, PRACTICE_R, PRACTICE_STAGE, arenaEdgeR, worldArena, PRACTICE_ARENA } from "../game/rules";
+import { createGame, practiceStats, setPracticeMode, startGame, spawnTargets, startPractice, step, type Game, type Input } from "../game/engine";
+import { ENKIDU_BOSS, GIL_EA, PRACTICE_R, PRACTICE_STAGE, arenaEdgeR } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60); }
@@ -13,9 +13,9 @@ function practice(mode: "dummy" | "duel") {
 }
 describe("Ea Terbangun", () => {
   it("serangan dasar Ea mengisi energi; Q baru jalan saat energi penuh", () => {
-    const g = createGame(); startGame(g);
+    const g = createGame(); startGame(g); spawnTargets(g);
     const input = idle(); run(g, input, 2.5);
-    g.party = [4, 1, 3]; g.active = 4; g.waveT = 999; g.p.iframe = 999;
+    g.party = [4, 1, 3]; g.active = 4; g.p.iframe = 999;
     g.enemies.forEach((e) => { e.hp = e.maxHp = 1e9; e.speed = 0; e.x = 0; e.z = 2.5; e.atkCd = 999; });
     g.p.x = 0; g.p.z = 0; g.p.yaw = 0;
     g.gilEaKey = true; g.gilEaEnergy = 0; g.heroes[4]!.qCd = 0;
@@ -33,7 +33,6 @@ describe("Ea Terbangun", () => {
 describe("Arena Latihan", () => {
   it("arena oasis 5× lebih luas dan terpisah dari story", () => {
     expect(arenaEdgeR(PRACTICE_STAGE)).toBe(PRACTICE_R);
-    expect(worldArena(PRACTICE_STAGE)).toBe(PRACTICE_ARENA);
   });
   it("samsak: damage tercatat, HP Enkidu tetap penuh, tidak menyerang", () => {
     const { g, input, enk } = practice("dummy");

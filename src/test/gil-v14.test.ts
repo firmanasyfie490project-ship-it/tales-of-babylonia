@@ -1,6 +1,6 @@
 // Revisi v14 Gilgamesh playable: pilar F (Pilar Pemisah Langit) mengejar target sejauh apapun.
 import { describe, expect, it } from "vitest";
-import { createGame, startGame, step, type Game, type Input } from "../game/engine";
+import { createGame, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
 import { GIL_EA_SK } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
@@ -8,9 +8,9 @@ function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.
 
 describe("Gilgamesh v14 — Pilar Pemisah Langit", () => {
   it("F: pilar mengejar musuh jauh yang bergerak sampai jatuh", () => {
-    const g = createGame(); startGame(g);
+    const g = createGame(); startGame(g); spawnTargets(g);
     const input = idle(); run(g, input, 2.5);
-    g.party = [4, 1, 3]; g.active = 4; g.waveT = 999; g.p.iframe = 999;
+    g.party = [4, 1, 3]; g.active = 4; g.p.iframe = 999;
     g.enemies.forEach((e) => { e.hp = e.maxHp = 1e9; e.speed = 0; });
     const live = g.enemies.filter((e) => !e.dead && e.spawnT <= 0);
     const far = live[0]!;

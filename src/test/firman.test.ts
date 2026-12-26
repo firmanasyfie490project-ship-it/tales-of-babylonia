@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
+import { createGame, damage, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
 import { FIRMAN, FIRMAN_HERO, HEROES, RUKKHA_HERO } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
@@ -8,12 +8,12 @@ function run(g: Game, input: Input, seconds: number) {
 }
 function arena(party = [FIRMAN_HERO, 1, 3]) {
   const g = createGame();
-  startGame(g);
+  startGame(g); spawnTargets(g);
   const input = idle();
   run(g, input, 2.5);
   g.party = party;
   g.active = FIRMAN_HERO;
-  g.waveT = 999;
+ 
   g.p.iframe = 999;
   g.enemies.forEach((e) => { e.hp = e.maxHp = 1e8; e.speed = 0; e.freezeT = 999; });
   return { g, input };

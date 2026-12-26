@@ -27,7 +27,6 @@ import {
   SIDE_STAIRS,
   riverDist,
   ringR,
-  toLocal,
   toWorld,
   urukLayout,
   urukRoutes,

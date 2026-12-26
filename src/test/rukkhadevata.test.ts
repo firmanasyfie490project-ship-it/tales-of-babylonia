@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
+import { createGame, damage, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
 import { ALI_HERO, elementalReaction, FIRMAN_HERO, HEROES, HERO_DAMAGE, RUKKHA, RUKKHA_HERO } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
@@ -8,12 +8,12 @@ function run(g: Game, input: Input, seconds: number) {
 }
 function arena() {
   const g = createGame();
-  startGame(g);
+  startGame(g); spawnTargets(g);
   const input = idle();
   run(g, input, 2.5);
   g.active = RUKKHA_HERO;
   if (!g.party.includes(RUKKHA_HERO)) g.party = [RUKKHA_HERO, 1, 3];
-  g.waveT = 999;
+ 
   g.p.iframe = 999;
   g.enemies.forEach((e, i) => { e.hp = e.maxHp = 1e8; e.speed = 0; e.freezeT = 999; e.x = (i % 3) * 2 - 2; e.z = 4 + Math.floor(i / 3) * 2; });
   return { g, input };

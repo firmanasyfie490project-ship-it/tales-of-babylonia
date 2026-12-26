@@ -3,7 +3,7 @@
 // FILE: src/game/audio.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // Procedural Web Audio synthesizer: every sound is generated, no audio files.
 import { useSettings } from "./settings";
-import { FIRMAN_SHADOW, mobZone } from "./rules";
+import { FIRMAN_SHADOW } from "./rules";
 import { LOBBY_TRACK_COUNT, LOBBY_TRACK_SECONDS, sceneOfTrack, useLobby } from "./lobby";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -1469,18 +1469,18 @@ function startLiveSeq(key: string) {
   }, 100);
 }
 
-/** Indeks tema dari zona lantai (rules.mobZone): 0 Es, 1 Lava, 2 Tiongkok, 3 Persia, 4 Uruk, 5 Nusantara, 6 Jepang. */
-function chapterIdx(wave: number) { const z = mobZone(wave); return z >= 0 && z < CHAPTER_THEMES.length ? z : 0; }
+/** Musik Arena Enkidu & Uruk memakai tema gurun (indeks 3 pada CHAPTER_THEMES / BOSS_THEMES). */
+const ARENA_THEME = 3;
 
 /**
  * Musik gameplay: tema chapter di lantai biasa, tema World Boss khusus saat World Boss hidup.
  * Aman dipanggil tiap frame (hanya ganti lagu saat kuncinya berubah).
  */
-export function updateChapterBgm(wave: number, isBoss: boolean) {
+export function updateChapterBgm(isBoss: boolean) {
   initAudio();
   if (!ctx || !master || !musicEnabled) return;
   if (ctx.state === "suspended") void ctx.resume();
-  const ch = chapterIdx(wave);
+  const ch = ARENA_THEME;
   const key = isBoss ? `boss${ch}` : `ch${ch}`;
   if (key !== musicKey || !musicBus) startMusic(isBoss ? BOSS_THEMES[ch]! : CHAPTER_THEMES[ch]!, key);
 }

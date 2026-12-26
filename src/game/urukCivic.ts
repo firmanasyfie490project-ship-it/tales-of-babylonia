@@ -54,13 +54,14 @@ const PI = Math.PI,
 
 // ---------------------------------------------------------------- KONSTANTA
 export const CIVIC = {
-  /** REVISI v27: dana awal pemain baru 1000 shekel (cukup untuk langsung membeli rumah) */
-  startGold: 1000,
+  /** SEMENTARA (uji rumah mewah): dana awal 10.000 shekel; simpanan lama ikut dinaikkan sekali */
+  startGold: 10000,
   /** harga rumah pribadi */
   housePrice: 400,
   /** REVISI v28: RUMAH MEWAH (tier 2) — harga & syarat reputasi */
   luxPrice: 3000,
-  luxRep: 15,
+  /** SEMENTARA (uji rumah mewah): syarat reputasi dimatikan; nilai aslinya 15 */
+  luxRep: 0,
   /** REVISI v28: lama layar transisi masuk/keluar rumah (dtk) */
   fadeT: 0.8,
   /** REVISI v28: prestasi mulai indeks ini diberikan Raja di aula singgasana (sebelumnya cukup oleh Siduri di kaki tangga) */
@@ -873,10 +874,10 @@ export function loadCivic(): CivicSave {
       const v = (raw.done as Record<string, unknown> | undefined)?.[k];
       if (typeof v === "number") done[k] = v;
     }
-    // simpanan lama (sebelum v27, dana awal 30): naikkan sekali ke dana awal baru 1000 shekel
+    // simpanan lama (sebelum v28): naikkan sekali ke dana awal baru
     const g0 = Math.max(0, Math.floor(num(raw.gold, CIVIC.startGold)));
     return {
-      gold: raw.v === 27 ? g0 : Math.max(g0, CIVIC.startGold),
+      gold: raw.v === 28 ? g0 : Math.max(g0, CIVIC.startGold),
       day: Math.max(1, Math.floor(num(raw.day, 1))),
       dayT: Math.max(0, num(raw.dayT, 0)),
       house: raw.house === true,
@@ -898,7 +899,7 @@ export function saveCivic(s: CivicSave) {
     localStorage.setItem(
       CIVIC_KEY,
       JSON.stringify({
-        v: 27,
+        v: 28,
         gold,
         day,
         dayT: Math.round(dayT),

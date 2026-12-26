@@ -2,19 +2,19 @@
 // Revisi Gilgamesh playable: T sinematik (CD 10, damage naik), F Tembok Raja di belakang (CD 7, portal sejajar, senjata bervariasi),
 // Enuma Elish turun pelan.
 import { describe, expect, it } from "vitest";
-import { createGame, gilEaMul, gobWallPoints, startGame, step, type Game, type Input } from "../game/engine";
+import { createGame, gilEaMul, gobWallPoints, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
 import { GIL_ATK, GIL_F, GIL_M, GIL_Q, GIL_T, HEROES } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60); }
 function arena() {
   const g = createGame();
-  startGame(g);
+  startGame(g); spawnTargets(g);
   const input = idle();
   run(g, input, 2.5);
   g.party = [4, 1, 3];
   g.active = 4;
-  g.waveT = 999;
+ 
   g.p.iframe = 999;
   g.enemies.forEach((e) => { e.hp = e.maxHp = 1e9; e.speed = 0; });
   return { g, input };

@@ -1,21 +1,25 @@
 // FILE: src/test/heracles.test.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // FILE: src/test/heracles.test.ts  (FILE BARU — salin SELURUH isi di bawah ini ke src/test/heracles.test.ts)
 import { describe, expect, it } from "vitest";
-import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
+import { createGame, damage, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
 import { HERC, HERC_HERO, HERO_DAMAGE, HEROES } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) {
   for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60);
 }
+/** Pukulan musuh sungguhan: zona serangan yang meledak tepat di kaki pemain. */
+const strike = (g: ReturnType<typeof createGame>, dmg = 1e7) => {
+  g.tele.push({ shape: 0, x: g.p.x, z: g.p.z, yaw: 0, r: 3, ang: 0, t: 0, dur: 0.1, dmg, c: 4, v: 2 });
+};
 function arena(active = HERC_HERO) {
   const g = createGame();
-  startGame(g);
+  startGame(g); spawnTargets(g);
   const input = idle();
   run(g, input, 2.5);
   g.party = [HERC_HERO, 1, 3];
   g.active = active;
-  g.waveT = 999;
+ 
   g.enemies.forEach((e) => { e.hp = e.maxHp = 1e8; e.speed = 0; e.freezeT = 999; });
   return { g, input };
 }
@@ -78,6 +82,7 @@ describe("Berserker Heracles (Physical)", () => {
       // kuda-kuda ditahan terus sampai musuh benar-benar memukul (waktu serangan musuh acak)
       if (g.herc.guard) g.herc.guard.t = 0;
       g.p.iframe = 0;
+      if (i % 30 === 0) strike(g, 100);
       step(g, input, 1 / 60);
       countered = (g.herc.guard?.ct ?? -1) >= 0;
     }
@@ -119,7 +124,7 @@ describe("Berserker Heracles (Physical)", () => {
     g.p.iframe = 0;
     g.hp = 1;
     // pukulan fatal dari jalur damage biasa
-    g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1; });
+    strike(g);
     for (let i = 0; i < 600 && g.herc.lives === 12; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
     expect(g.herc.lives).toBe(11);
     expect(g.phase).toBe("playing");
@@ -130,7 +135,7 @@ describe("Berserker Heracles (Physical)", () => {
     const { g, input } = arena(1);
     g.p.iframe = 0;
     g.hp = 1;
-    g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1; });
+    strike(g);
     for (let i = 0; i < 600 && g.phase === "playing"; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
     expect(g.herc.lives).toBe(12);
     expect(g.active).toBe(1);
@@ -152,7 +157,7 @@ describe("Berserker Heracles (Physical)", () => {
     g.herc.lives = 1;
     g.hp = 1;
     g.p.iframe = 0;
-    g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1; });
+    strike(g);
     for (let i = 0; i < 600 && g.phase === "playing"; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
     expect(g.phase).toBe("dead");
   });

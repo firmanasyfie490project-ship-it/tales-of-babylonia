@@ -6,7 +6,7 @@ import { useSettings } from "./settings";
 export type Culture = "babylonian" | "arabian" | "desert" | "sufi" | "egyptian" | "levantine" | "nabataean";
 /** REVISI v5: latar lobby SATU saja → Arena Enkidu (oasis + kota Uruk di kejauhan, indeks 7).
  *  Arena lain tidak dibangun di lobby sama sekali → lobby lebih ringan. */
-export const CULTURE_SCENE: Record<Culture, number> = { babylonian: 7, arabian: 7, desert: 7, sufi: 7, egyptian: 7, levantine: 7, nabataean: 7 };
+const CULTURE_SCENE: Record<Culture, number> = { babylonian: 7, arabian: 7, desert: 7, sufi: 7, egyptian: 7, levantine: 7, nabataean: 7 };
 export const CULTURE_LABEL: Record<Culture, string> = {
   babylonian: "Babylonian", arabian: "Arabian", desert: "Desert · Darbuka", sufi: "Sufi",
   egyptian: "Egyptian · Darbuka", levantine: "Levantine", nabataean: "Nabataean · Petra",

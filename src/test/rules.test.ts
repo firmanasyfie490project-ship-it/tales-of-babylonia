@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ascension, bossDef, bossType, capitanoLifeSteal, isBossWave, miniBossIndex, waveSpec, weatherIndex, worldArena, ANA_E, ANA_LANCE_LIFESTEAL, BOSSES, CAP_E, CAP_Q, HEROES, PEGASUS } from "../game/rules";
-import { createGame, startGame, step, type Input } from "../game/engine";
+import { ascension, capitanoLifeSteal, ANA_E, ANA_LANCE_LIFESTEAL, CAP_E, CAP_Q, HEROES, PEGASUS } from "../game/rules";
+import { createGame, startGame, spawnTargets, step, type Input } from "../game/engine";
 
 describe("game rules", () => {
-  it("boss appears every 5th wave", () => {
-    expect([5, 10, 15].every(isBossWave)).toBe(true);
-    expect([1, 4, 6, 11].some(isBossWave)).toBe(false);
-    expect(waveSpec(5).boss).toBe(true);
-  });
   it("ascension gives +25% max HP, +20% damage, +3% life steal per boss", () => {
     const a = ascension(2);
     expect(a.maxHpMul).toBeCloseTo(1.5);
@@ -18,10 +13,6 @@ describe("game rules", () => {
     expect(capitanoLifeSteal(false)).toBe(0.06);
     expect(capitanoLifeSteal(true)).toBe(0.12);
     expect(ANA_LANCE_LIFESTEAL).toBe(0.08);
-  });
-  it("waves get tougher", () => {
-    expect(waveSpec(4).hpMul).toBeGreaterThan(waveSpec(1).hpMul);
-    expect(waveSpec(4).atkMul).toBeGreaterThan(waveSpec(1).atkMul);
   });
   const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
   const run = (g: ReturnType<typeof createGame>, inp: Input, seconds: number, each?: () => void) => {
@@ -34,7 +25,7 @@ describe("game rules", () => {
     expect(ANA_E.dur).toBe(15);
     expect(ANA_E.lance).toEqual([145, 160, 180, 325]);
     const g = createGame();
-    startGame(g);
+    startGame(g); spawnTargets(g);
     const inp = idle();
     run(g, inp, 2.5);
     expect(g.enemies.length).toBeGreaterThan(0);
@@ -60,7 +51,7 @@ describe("game rules", () => {
   });
   it("Pegasus keeps diving from the sky onto enemies for the whole ultimate", () => {
     const g = createGame();
-    startGame(g);
+    startGame(g); spawnTargets(g);
     const inp = idle();
     run(g, inp, 2.5);
     for (const e of g.enemies) e.hp = e.maxHp = 1e6;
@@ -85,7 +76,7 @@ describe("game rules", () => {
   });
   it("every hit spawns a damage number tagged with the hero's element", () => {
     const g = createGame();
-    startGame(g);
+    startGame(g); spawnTargets(g);
     const inp = idle();
     run(g, inp, 2.5);
     for (const e of g.enemies) e.hp = e.maxHp = 1e6;
@@ -107,7 +98,7 @@ describe("game rules", () => {
   });
   it("Capitano's 2x monoliths stand three seconds, then shatter into spikes that keep damaging", () => {
     const g = createGame();
-    startGame(g);
+    startGame(g); spawnTargets(g);
     const inp = idle();
     run(g, inp, 2.5);
     inp.switchTo = 2;
@@ -141,35 +132,9 @@ describe("game rules", () => {
     expect(HEROES[2]!.eCd).toBeLessThan(11);
     expect(HEROES[2]!.qCd).toBeLessThan(20);
   });
-  it("World Bosses appear at stages 10/20/30/40/50/60 with matching arenas and weather shifts", () => {
-    expect([10, 20, 30, 40, 50, 60, 61].map(worldArena)).toEqual([0, 1, 5, 6, 2, 3, 4]);
-    expect(worldArena(5)).toBe(-1);
-    expect([10, 20, 30, 40, 50, 60].map((w) => bossDef(bossType(w)).name)).toEqual([
-      "Cerberus Glasial",
-      "Agni Penjaga Kaldera",
-      "Mahapatih Gajah Mada",
-      "Oda Nobunaga",
-      "Qin Shi Huang",
-      "Cyrus the Great",
-    ]);
-    expect([0, 1, 2, 3, 4, 9].map(weatherIndex)).toEqual([0, 1, 2, 3, 4, 4]);
-  });
-  it("three different bosses take turns, and later waves mix several monster kinds", () => {
-    // 1 mini-boss resmi per region (5/15/25/35/45/55), semuanya berbeda
-    expect(new Set([5, 15, 25, 35, 45, 55].map(miniBossIndex)).size).toBe(6);
-    expect(BOSSES).toHaveLength(3);
-    const w = waveSpec(4);
-    expect([w.slimes, w.goblins, w.bats, w.brutes, w.shamans].filter((n) => n > 0).length).toBeGreaterThanOrEqual(4);
-    const g = createGame();
-    startGame(g);
-    g.wave = 15;
-    g.waveT = 0.1;
-    run(g, idle(), 0.5);
-    expect(g.enemies.find((e) => e.kind === 2)?.mini).toBe(miniBossIndex(15));
-  });
   it("simulation runs: enemies spawn, E puts Anastasya in lance flight", () => {
     const g = createGame();
-    startGame(g);
+    startGame(g); spawnTargets(g);
     const inp: Input = { mx: 0, my: 0, camYaw: 0, attack: true, skill: false, burst: false, dash: false, switchTo: -1 };
     for (let i = 0; i < 120; i++) step(g, inp, 1 / 60);
     expect(g.enemies.length).toBeGreaterThan(0);

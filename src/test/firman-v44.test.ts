@@ -1,6 +1,6 @@
 // REVISI v44 — Shadow Firman: kalimat ulti tunggal, ledakan lebih lama, zoom cubit dibatasi
 import { describe, expect, it } from "vitest";
-import { createGame, startGame, step, type Game, type Input } from "../game/engine";
+import { createGame, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
 import { FIRMAN_HERO, FIRMAN_SHADOW } from "../game/rules";
 import { cam, PINCH_MAX, PINCH_MIN } from "../game/input";
 
@@ -17,12 +17,12 @@ const press = (g: Game, input: Input, k: keyof Input) => {
 describe("REVISI v44: Shadow Firman", () => {
   it("ulti hanya menampilkan kalimat 'I AM... OBSIDIAN BLUE ATOMIC' (hanya di awal)", () => {
     const g = createGame();
-    startGame(g);
+    startGame(g); spawnTargets(g);
     const input = idle();
     run(g, input, 2.5);
     g.party = [FIRMAN_HERO, 1, 3];
     g.active = FIRMAN_HERO;
-    g.waveT = 999;
+   
     g.hour = 21;
     g.p.iframe = 999;
     g.enemies.forEach((e) => {

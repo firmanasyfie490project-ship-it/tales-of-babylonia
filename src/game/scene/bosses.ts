@@ -2,11 +2,9 @@
 import * as THREE from "three";
 import type { Enemy } from "../engine";
 import { mats } from "./builders";
-import { buildKingRig } from "./worldBosses";
-import { WORLD_HD_FACTORIES } from "./worldBossesHD";
-import { MINI_FACTORIES } from "./miniBosses";
+import { cyrusHD } from "./persiaBosses";
+import { qinShiHuangHD } from "./chinaBosses";
 import { enkiduHD, gajahMadaHD, odaNobunagaHD } from "./regionBosses";
-
 
 export interface BossRig {
   root: THREE.Group;
@@ -16,27 +14,21 @@ export interface BossRig {
 
 
 /**
- * REVISI PERFORMA: model boss TIDAK lagi dibangun semuanya saat game dibuka (dulu 16 mini boss + 4 World Boss +
- * Gilgamesh sekaligus → lobby berat & memori HP penuh). Sekarang tiap model dibuat saat boss itu pertama kali tampil.
- * Indeks: 0..2 = slot boss biasa lama (fallback), 3..6 = World Boss, 7 = Gilgamesh, 8 = Gajah Mada, 9 = Oda Nobunaga,
- * 100+ = mini boss (100 + indeks MINI_BOSSES).
+ * Lawan duel di Arena Enkidu. Tiap model dibuat saat boss itu pertama kali tampil, bukan saat game dibuka.
+ * Indeks boss: 5 = Qin Shi Huang, 6 = Cyrus, 8 = Gajah Mada, 9 = Oda Nobunaga, 10 = Enkidu.
  */
 export function createBossRigs() {
   const cache = new Map<number, BossRig>();
   const made: BossRig[] = [];
   let solid: THREE.Material | null = null;
-  const LEGACY = [2, 4, 0];
-  const key = (i: number) => (i >= 0 && i < 3 ? 100 + LEGACY[i]! : i);
-  const factory = (k: number): (() => BossRig) | undefined =>
-    k >= 3 && k <= 6 ? WORLD_HD_FACTORIES[k - 3] : k === 7 ? buildKingRig : k === 8 ? gajahMadaHD : k === 9 ? odaNobunagaHD : k === 10 ? enkiduHD : k >= 100 ? MINI_FACTORIES[k - 100] : undefined;
+  const FACTORIES: Record<number, () => BossRig> = { 5: qinShiHuangHD, 6: cyrusHD, 8: gajahMadaHD, 9: odaNobunagaHD, 10: enkiduHD };
   return {
     /** Model untuk indeks boss — dibuat saat pertama kali diminta. `onNew` dipanggil sekali untuk menambahkannya ke scene. */
     get(i: number, onNew: (r: BossRig) => void): BossRig {
-      const k = key(i);
+      const k = FACTORIES[i] ? i : 10;
       const hit = cache.get(k);
       if (hit) return hit;
-      const make = factory(k) ?? factory(100 + LEGACY[0]!)!;
-      const r = make();
+      const r = FACTORIES[k]!();
       if (!solid) { const m = mats().lit.clone(); m.transparent = false; m.opacity = 1; m.depthWrite = true; solid = m; }
       const sm = solid;
       r.root.traverse((o) => {

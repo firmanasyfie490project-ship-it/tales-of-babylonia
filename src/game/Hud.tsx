@@ -14,7 +14,6 @@ import {
   Play,
   RotateCcw,
   Home,
-  Trophy,
   Maximize,
   Crown,
   Link,
@@ -51,16 +50,14 @@ import { saveParty, useHud } from "./store";
 import { LANGS, useSettings, type Quality } from "./settings";
 import { LANG_NAME, useT } from "./i18n";
 import { CULTURE_LABEL, LOBBY_TRACK_INFO, useLobby, type Culture } from "./lobby";
-import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, FIRMAN_SHADOW, FIRMAN_SHADOW_NAMES, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
+import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, FIRMAN_SHADOW, FIRMAN_SHADOW_NAMES,} from "./rules";
 import { FIRMAN_ONLY_TEXT } from "./urukRomance";
 const LOVERS_CD = FIRMAN.lovers.cd;
-import { isKingUnlocked } from "./auth-save";
 import { Lock, LockOpen, KeyRound, EyeOff, Moon, ChevronsUp, ChevronsDown } from "lucide-react";
 import { held, input, joy } from "./input";
 import { initAudio, isLobbyMusicPlaying, playLobbyTrack, setMusicEnabled, skipLobbyTrack, startLobbyMusic, stopLobbyMusic } from "./audio";
-import { begin, game } from "./Game";
+import { game } from "./Game";
 import { Button } from "@/components/ui/button";
-import { BossTestMenu } from "./BossTestMenu";
 import { BossTrainingPanel, ClashPrompt, EaEnergyRing, ExploreHud, PracticeMeter, PracticePanel } from "./PracticeHud";
 import { beginExplore, beginPractice, leavePractice } from "./Game";
 import { HeroViewer } from "./HeroViewer";
@@ -137,84 +134,6 @@ function SealRing({ seals }: { seals: number }) {
 }
 
 const JOY_R = 46;
-const RECORD_KEY = "skyfrost_offline_save_v1";
-
-interface OfflineData {
-  highestWave: number;
-  lastWave: number;
-  /** 10 = data sudah memakai susunan 10 lantai per zona (1-41). */
-  layout?: number;
-}
-const FLOOR_LAYOUT = 11;
-/** REGION BARU: susunan 10 (1-41) → susunan 11 (1-61): Tiongkok 21-30 → 41-50, Persia 31-40 → 51-60, Uruk 41 → 61. */
-function fromLayout10(w: number) {
-  if (!Number.isFinite(w) || w < 1) return 1;
-  if (w >= 41) return SECRET_STAGE;
-  return w > 20 ? w + 20 : Math.floor(w);
-}
-
-/** Lantai susunan lama (1-101, 25 per zona) → lantai susunan baru (1-41, 10 per zona). */
-function fromLegacyWave(w: number) {
-  if (!Number.isFinite(w) || w < 1) return 1;
-  if (w >= 101) return SECRET_STAGE;
-  const zone = Math.min(3, Math.floor((w - 1) / 25));
-  const pos = ((w - 1) % 25) + 1;
-  const l10 = zone * 10 + Math.max(1, Math.round(1 + ((pos - 1) * 9) / 24));
-  return fromLayout10(Math.min(40, l10));
-}
-
-function getOfflineData(): OfflineData {
-  try {
-    const raw = localStorage.getItem(RECORD_KEY);
-    if (!raw) return { highestWave: 1, lastWave: 1, layout: FLOOR_LAYOUT };
-    const d = JSON.parse(raw) as Partial<OfflineData>;
-    const hi = Number(d.highestWave) || 1, last = Number(d.lastWave) || 1;
-    // Simpanan lama (sebelum pemadatan lantai) dikonversi otomatis tanpa menghapus progres
-    if (d.layout === 10) return { highestWave: fromLayout10(hi), lastWave: fromLayout10(last), layout: FLOOR_LAYOUT };
-    if (d.layout !== FLOOR_LAYOUT) return { highestWave: fromLegacyWave(hi), lastWave: fromLegacyWave(last), layout: FLOOR_LAYOUT };
-    const clamp = (w: number) => Math.max(1, Math.min(SECRET_STAGE, Math.floor(w)));
-    return { highestWave: clamp(hi), lastWave: clamp(last), layout: FLOOR_LAYOUT };
-  } catch {
-    return { highestWave: 1, lastWave: 1, layout: FLOOR_LAYOUT };
-  }
-}
-
-function saveOfflineWave(wave: number) {
-  try {
-    const cur = getOfflineData();
-    cur.lastWave = wave;
-    if (wave > cur.highestWave) cur.highestWave = wave;
-    localStorage.setItem(RECORD_KEY, JSON.stringify(cur));
-  } catch {}
-}
-
-/** chapter yang sudah TAMAT (World Boss-nya dikalahkan). */
-const CHAPTER_KEY = "tob_chapters_cleared_v2";
-/** REGION BARU: data chapter lama (v1: 3 Qin, 4 Persia, 5 Uruk) dipindah ke nomor baru (5, 6, 7). */
-function getClearedChapters(): number[] {
-  try {
-    const raw = localStorage.getItem(CHAPTER_KEY);
-    if (raw === null) {
-      const old = JSON.parse(localStorage.getItem("tob_chapters_cleared_v1") ?? "[]");
-      const moved = (Array.isArray(old) ? old : []).filter((n) => Number.isInteger(n)).map((n: number) => (n >= 3 ? n + 2 : n));
-      localStorage.setItem(CHAPTER_KEY, JSON.stringify(moved));
-      return moved;
-    }
-    const v = JSON.parse(raw); return Array.isArray(v) ? v.filter((n) => Number.isInteger(n)) : [];
-  } catch { return []; }
-}
-function markChapterCleared(id: number) {
-  try { const c = new Set(getClearedChapters()); c.add(id); localStorage.setItem(CHAPTER_KEY, JSON.stringify([...c])); } catch {}
-}
-
-
-/** layar loading global (lihat loading.ts) — arena dibangun di balik layar ini. */
-export function startChapterAt(c: Chapter, wave: number) {
-  initAudio();
-  stopLobbyMusic(0.8); // musik lobby memudar halus agar pertempuran tidak bising
-  saveOfflineWave(wave);
-  withLoading(`Chapter ${c.id} · ${c.name}`, `Lantai ${wave}`, () => begin(wave, c.to));
-}
 const LOADING_TIPS = [
   "Dash tepat waktu memberi i-frame — gunakan untuk lolos dari jurus besar.",
   "Ganti hero (1–3) untuk memakai Shielder atau Healer saat HP kritis.",
@@ -661,44 +580,11 @@ function Joystick() {
   );
 }
 
-function Overlay({
-  title,
-  sub,
-  cta,
-  onCta,
-  children,
-}: {
-  title: string;
-  sub: string;
-  cta: string;
-  onCta?: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="pointer-events-auto absolute inset-0 overflow-y-auto overscroll-contain bg-linear-to-b from-ink/30 via-ink/55 to-ink/85 text-center text-primary-foreground">
-      <div className="overlay-shell mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 px-6 py-5">
-        <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">{sub}</p>
-        <h1 className="overlay-title max-w-full font-display font-bold tracking-wide break-words drop-shadow-lg">{title}</h1>
-        {children}
-        <Button
-          variant="ghost"
-          type="button"
-          onClick={() => (onCta ? onCta() : begin())}
-          className="overlay-cta mt-1 rounded-full border-2 border-holy bg-holy/90 px-10 py-3 font-display text-lg font-bold tracking-widest text-ink shadow-xl transition-transform hover:scale-105 active:scale-95"
-        >
-          {cta}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** Lobby: pilih maks 3 hero untuk party + daftar hero untuk dimasukkan / dikeluarkan. */
 function PartyPicker() {
   const { t } = useT();
   const party = useHud((st) => st.party);
-  const kingOpen = isKingUnlocked();
-  const isLocked = (i: number) => i === KING_HERO && !kingOpen;
+  // Gilgamesh terbuka sejak awal: tidak ada hero yang terkunci.
+  const isLocked = (_i: number) => false;
   const members = party.filter((i) => !isLocked(i));
   const commit = (next: number[]) => { saveParty(next); useHud.setState({ party: next }); game.party = [...next]; };
   const kick = (i: number) => commit(members.filter((m) => m !== i));
@@ -774,7 +660,7 @@ function PartyPicker() {
               {locked ? <Lock className="size-3.5 text-holy" /> : <L.icon className={`size-3.5 ${L.text}`} />}
               <span className="w-full truncate text-center text-[9px] font-bold">{locked ? "???" : h.name}</span>
               <span className={`text-[8px] font-bold ${inParty ? "text-holy" : "text-primary-foreground/50"}`}>
-                {locked ? `${t("floor")} ${SECRET_STAGE}` : inParty ? t("inParty") : t("join")}
+                {inParty ? t("inParty") : t("join")}
               </span>
             </button>
             {!locked && (
@@ -964,8 +850,6 @@ function NowPlaying() {
 /** latar = arena 3D sesuai lagu tema, logo + menu ubin di kiri,
  *  panel kaca di kanan, party & pemutar musik di dok bawah. Arab otomatis RTL. */
 function MainMenu() {
-  const [data] = useState<OfflineData>(() => getOfflineData());
-  const [cleared] = useState<number[]>(() => getClearedChapters());
   const [panel, setPanel] = useState<MenuPanel>("home");
   // MODE LIHAT PEMANDANGAN — tombol mata menyembunyikan SEMUA tombol & panel lobby → pemandangan Uruk penuh.
   //  Ketuk di mana saja (atau tombol mata kecil) untuk menampilkan menu lagi.
@@ -1033,11 +917,6 @@ function MainMenu() {
           </div>
         </div>
         <div className="tob-rule" />
-        {data.highestWave > 1 && (
-          <p className="lobby-record inline-flex items-center gap-1.5 text-[10px] text-holy/90">
-            <Trophy className="size-3.5" /> {t("record")} {data.highestWave} · {t("chaptersDone")} {cleared.length}/{CHAPTERS.length}
-          </p>
-        )}
         <button type="button" onClick={() => open("chapter")}
           className="tob-play lobby-play mt-1 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#fff2c4]/60 py-3 font-display text-ink active:scale-[0.98]">
           <Play className="size-5 fill-ink" />
@@ -1082,9 +961,7 @@ function MainMenu() {
             {panel === "settings" && <SettingsPanel />}
             {panel === "practice" && <div dir="ltr"><PracticePanel /></div>}
             {panel === "chapter" && (
-              // MODE LANTAI 1–100 DINONAKTIFKAN SEMENTARA. Data kroco, mini boss, elite & world boss tetap utuh
-              //  di rules.ts/engine.ts (CHAPTERS, ENEMY_STATS, BOSSES, …) sebagai DATA CADANGAN — hanya tidak ditampilkan.
-              //  Satu-satunya chapter: BABYLONIA → Eksplorasi Kota Uruk.
+              // Sistem lantai sudah dihapus: satu-satunya tujuan MAIN adalah dunia terbuka Uruk.
               <div className="flex flex-col gap-2.5">
                 <div role="button" tabIndex={0}
                   onClick={() => { initAudio(); withLoading(LG("Chapter Babylonia"), LG("Eksplorasi Kota Uruk"), () => beginExplore()); }}
@@ -1108,35 +985,6 @@ function MainMenu() {
           </div>
         </section>
       )}
-    </div>
-  );
-}
-
-/** layar TAMAT setelah World Boss chapter dikalahkan. */
-function ChapterClear({ wave, onLobby }: { wave: number; onLobby: () => void }) {
-  const c = chapterOf(wave);
-  const next = CHAPTERS.find((x) => x.id === c.id + 1);
-  const { t, rtl } = useT();
-  useEffect(() => { markChapterCleared(c.id); }, [c.id]);
-  return (
-    <div dir={rtl ? "rtl" : "ltr"} className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-ink/90 px-6 py-5 text-center text-primary-foreground">
-      <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">{t("chapter")} {c.id} · {c.name}</p>
-      <h1 className="font-display text-5xl font-black tracking-[0.2em] text-holy drop-shadow-lg sm:text-6xl">{t("theEnd")}</h1>
-      <p className="max-w-sm text-sm text-primary-foreground/85">{c.boss} {t("conquered")}</p>
-      <div className="flex w-full max-w-xs flex-col gap-2">
-        {next && (
-          <Button
-            type="button"
-            onClick={() => startChapterAt(next, next.from)}
-            className="rounded-xl border border-holy bg-holy py-5 font-display text-sm font-black tracking-wider text-ink active:scale-95"
-          >
-            {t("nextChapter")} {next.id} · {t("floor")} {next.from}
-          </Button>
-        )}
-        <Button type="button" variant="outline" onClick={onLobby} className="rounded-xl border-primary-foreground/30 bg-ink/60 py-4 font-display text-xs font-bold text-primary-foreground">
-          <Home className="size-4" /> {t("toLobby")}
-        </Button>
-      </div>
     </div>
   );
 }
@@ -1169,12 +1017,6 @@ export function Hud() {
     }
   }, [s.phase, isPaused]);
 
-  useEffect(() => {
-    if (s.phase === "playing" && s.wave > 1 && !game.practice) {
-      saveOfflineWave(s.wave);
-    }
-  }, [s.phase, s.wave]);
-
   const handlePause = () => {
     initAudio();
     held.touch = held.mouse = false;
@@ -1195,8 +1037,8 @@ export function Hud() {
     initAudio();
     setIsPaused(false);
     useHud.setState({ paused: false });
-    if (game.practice) { beginPractice(game.practice.mode); return; }
-    begin(game.wave, game.chapterEnd);
+    if (game.explore) { beginExplore(); return; }
+    beginPractice(game.practice?.mode ?? "dummy", game.practice?.foe);
   };
 
   const handleExitToMenu = () => {
@@ -1216,13 +1058,6 @@ export function Hud() {
       </div>
     );
   }
-
-  if (s.phase === "chapter")
-    return (
-      <div className="absolute inset-0">
-        <ChapterClear wave={s.wave} onLobby={handleExitToMenu} />
-      </div>
-    );
 
   if (isPaused) {
     return (
@@ -1272,7 +1107,7 @@ export function Hud() {
             className="flex w-full items-center justify-center gap-2 rounded-xl border-primary-foreground/30 bg-ink/60 py-4 font-display text-xs font-semibold text-primary-foreground hover:bg-ink active:scale-95"
           >
             <RotateCcw className="size-4" />
-            <span>{s.practice ? t("retryTraining") : `${t("retryStage")} ${s.wave}`}</span>
+            <span>{t("retryTraining")}</span>
           </Button>
 
           <Button
@@ -1288,39 +1123,6 @@ export function Hud() {
       </div>
     );
   }
-
-  if (s.phase === "dead")
-    return (
-      <Overlay
-        title={t("fallen")}
-        sub={`${t("floor")} ${s.wave} · ${s.kills} ${t("enemiesDefeated")}`}
-        cta={`${t("retryFloor")} ${s.wave}`}
-        onCta={() => (s.bossTest ? begin() : startChapterAt(chapterOf(s.wave), s.wave))}
-      >
-        {s.stacks > 0 && <p className="text-sm text-holy">Boss Slayer Ascension ×{s.stacks}</p>}
-        <button type="button" onClick={handleExitToMenu} className="text-xs text-primary-foreground/70 underline">{t("toLobby")}</button>
-      </Overlay>
-    );
-
-  if (s.phase === "victory")
-    return (
-      <Overlay
-        title={LG(s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Babylonia Selamat")}
-        sub={`${t("stageClear")} · ${t("floor")} ${s.wave} · ${s.kills} ${t("enemiesDefeated")}`}
-        cta={t("toLobby")}
-        onCta={() => { if (s.kingWin) markChapterCleared(CHAPTERS[CHAPTERS.length - 1]!.id); handleExitToMenu(); }}
-      >
-        {!s.kingWin && <BossTestMenu />}
-        <p className="max-w-sm text-sm text-primary-foreground/90">
-          {s.kingWin
-            ? <><span className="block font-display text-base italic text-holy">“{LG(KING.text.win)}”</span><span className="mt-2 block">{LG("Gilgamesh (Sovereign) kini terbuka permanen di tim-mu.")}</span></>
-            : s.bossTest
-            ? LG("Latihan selesai")
-            : LG("Keempat World Boss telah ditaklukkan dan cahaya fajar kembali menyinari arena langit.")}
-        </p>
-        {s.stacks > 0 && <p className="text-sm font-bold text-holy">Boss Slayer Ascension ×{s.stacks}</p>}
-      </Overlay>
-    );
 
   const hero = HEROES[s.active] ?? HEROES[0];
   const st = s.heroes[s.active] ?? s.heroes[0];
@@ -1433,7 +1235,6 @@ export function Hud() {
         </div>
       )}
 
-      {!s.practice && <BossTestMenu compact />}
       {s.practice && !s.practice.explore && <PracticeMeter p={s.practice} />}
       {s.practice && !s.practice.explore && <BossTrainingPanel p={s.practice} />}
       {s.practice?.explore && <ExploreHud e={s.practice.explore} />}

@@ -1,6 +1,6 @@
 // REVISI v40 — Wujud bayangan Firman (Shadow of Vanitas) — rombak skill hitam-biru + lompat waktu Jelajah
 import { describe, expect, it } from "vitest";
-import { createGame, damage, practiceTimeSkip, setPracticeExplore, startGame, startPractice, step, type Game, type Input } from "../game/engine";
+import { createGame, damage, practiceTimeSkip, setPracticeExplore, startGame, spawnTargets, startPractice, step, type Game, type Input } from "../game/engine";
 import { civicHour } from "../game/urukCivic";
 import { FIRMAN_HERO, FIRMAN_SHADOW, shadowHourOk } from "../game/rules";
 import { perchY, exploreFloor, toWorld, WALL_R, CY, WALL_H, BLOCK } from "../game/urukWorld";
@@ -11,12 +11,12 @@ function run(g: Game, input: Input, seconds: number) {
 }
 function arena(hour = 21) {
   const g = createGame();
-  startGame(g);
+  startGame(g); spawnTargets(g);
   const input = idle();
   run(g, input, 2.5);
   g.party = [FIRMAN_HERO, 1, 3];
   g.active = FIRMAN_HERO;
-  g.waveT = 999;
+ 
   g.hour = hour;
   g.p.iframe = 999;
   g.enemies.forEach((e) => { e.hp = e.maxHp = 1e8; e.speed = 0; e.freezeT = 999; });

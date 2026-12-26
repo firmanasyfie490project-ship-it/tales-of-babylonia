@@ -2,19 +2,19 @@
 // Revisi Anastasya (E CD, Arena Beku off-field 10 dtk), Gilgamesh (Enuma 100.000), Arthur (tanpa x8 Rinnedottir),
 // Xbalaque (serangan mengejar, auto kritikal 8 dtk pasca-meteor, CD meteor 15 dtk dipotong skill khusus).
 import { describe, expect, it } from "vitest";
-import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
+import { createGame, damage, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
 import { ANA_R, ARTHUR_Q, GIL_Q, GIL_T, HERO_DAMAGE, HEROES, XBAL, XBAL_HERO } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60); }
 function arena(hero: number) {
   const g = createGame();
-  startGame(g);
+  startGame(g); spawnTargets(g);
   const input = idle();
   run(g, input, 2.5);
   g.party = [hero, 1, 3];
   g.active = hero;
-  g.waveT = 999;
+ 
   g.p.iframe = 999;
   g.enemies.forEach((e) => { e.hp = e.maxHp = 1e9; e.speed = 0; });
   return { g, input };
