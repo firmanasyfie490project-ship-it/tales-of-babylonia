@@ -38,7 +38,24 @@ import {
   ZONE_NAME_SHORT,
 } from "./engine";
 import { createFrameProbe } from "./performance";
-import { CANAL, CX as URUK_CX, CZ as URUK_CZ, HOME_Y, MARKET_AVE, MARKET_GATE, RIVER_HALF_W, WALL_R as URUK_WALL_R, groundY as urukGroundY, homeAt, riverDist, toLocal as urukToLocal } from "./urukWorld";
+import {
+  CANAL,
+  CX as URUK_CX,
+  CZ as URUK_CZ,
+  HOME_Y,
+  MARKET_AVE,
+  MARKET_GATE,
+  RIVER_HALF_W,
+  WALL_R as URUK_WALL_R,
+  groundY as urukGroundY,
+  homeAt,
+  govAt,
+  govLocal,
+  govWorld,
+  GOV_Y,
+  riverDist,
+  toLocal as urukToLocal,
+} from "./urukWorld";
 import { civicView, crowdNear } from "./urukCivic";
 import { cam, held, input, joy, keys, PINCH_MAX, PINCH_MIN } from "./input";
 import {
@@ -91,13 +108,33 @@ import { createClashFx } from "./scene/clashFx";
 import { createGilMeroFx } from "./scene/gilMeroFx";
 import { kingAnchor } from "./scene/worldBosses";
 
-
 /** REVISI v32 (SKILL FIRMAN TAK MUNCUL DI JELAJAH): dulu FX jurus hero hanya dinyalakan bila input skill terbaca di frame
  *  render — padahal engine sudah menghapus input di step yang sama, sehingga E (Rantai Abyss) & R (Grimoire) Firman yang
  *  tak memakai eT/qT tak pernah tampil. Kini FX hero tetap hidup selama ada efek jurus yang sedang berjalan. */
-function heroFxLive(g: { firman?: { chains: unknown[]; grim: unknown; swordT: number; jet: unknown; bullets: unknown[]; splashes: unknown[]; slashes?: unknown[]; shadow?: { on: boolean } | null } }) {
+function heroFxLive(g: {
+  firman?: {
+    chains: unknown[];
+    grim: unknown;
+    swordT: number;
+    jet: unknown;
+    bullets: unknown[];
+    splashes: unknown[];
+    slashes?: unknown[];
+    shadow?: { on: boolean } | null;
+  };
+}) {
   const f = g.firman;
-  return !!f && (!!f.shadow?.on || f.chains.length > 0 || !!f.grim || f.swordT > 0 || !!f.jet || f.bullets.length > 0 || f.splashes.length > 0 || (f.slashes?.length ?? 0) > 0);
+  return (
+    !!f &&
+    (!!f.shadow?.on ||
+      f.chains.length > 0 ||
+      !!f.grim ||
+      f.swordT > 0 ||
+      !!f.jet ||
+      f.bullets.length > 0 ||
+      f.splashes.length > 0 ||
+      (f.slashes?.length ?? 0) > 0)
+  );
 }
 
 export const game = createGame();
@@ -715,6 +752,8 @@ function Scene({
       tgt.current.z = p.z;
     }
     const homeIn = game.explore ? homeAt(p.x, p.z) : null;
+    // REVISI v71: di dalam Balai Pemerintahan istana (2 lantai) — kamera dijepit di dalam dinding & di bawah plafon
+    const govIn = game.explore && !homeIn ? govAt(p.x, p.z) : null;
     tgt.current.x += (p.x - tgt.current.x) * k;
     // HERO BARU Xbalaque: saat ulti meteor kamera ikut naik cepat ke luar angkasa & mundur supaya meteor raksasa terlihat utuh
     const xbalSky = game.active === 10 && !!game.xbal.meteor;
@@ -740,7 +779,7 @@ function Scene({
       // Heracles 1,45× lebih tinggi: kamera sedikit mundur agar tubuh & senjatanya tetap utuh di layar
       (game.active === HERC_HERO ? 1.14 : 1) *
       // REVISI v28: di dalam rumah kamera lebih dekat agar ruangan terasa lega & tidak menembus dinding
-      (homeIn ? 0.62 : 1) *
+      (homeIn ? 0.62 : govIn ? 0.82 : 1) *
       // REVISI v44: zoom cubit 2 jari / roda mouse — dekatkan kamera untuk melihat karakter & NPC dari dekat
       cam.pinch;
     const cp = Math.cos(ca.pitch);
@@ -763,6 +802,19 @@ function Scene({
         Math.max(homeIn.z - homeIn.hz + m, c.position.z),
       );
       c.position.y = Math.min(HOME_Y + homeIn.h - 0.35, Math.max(HOME_Y + 0.6, c.position.y));
+      c.lookAt(tgt.current);
+    }
+    if (govIn) {
+      const m = 0.6;
+      const [cu, cv] = govLocal(govIn, c.position.x, c.position.z);
+      const [gx, gz] = govWorld(
+        govIn,
+        Math.min(govIn.hu - m, Math.max(-govIn.hu + m, cu)),
+        Math.min(govIn.hv - m, Math.max(-govIn.hv + m, cv)),
+      );
+      c.position.x = gx;
+      c.position.z = gz;
+      c.position.y = Math.min(GOV_Y + govIn.h - 0.6, Math.max(GOV_Y + 0.8, c.position.y));
       c.lookAt(tgt.current);
     }
     // Lobby: kamera sinematik mengitari arena latar perlahan. REVISI LOBBY v2: latar berganti mengikuti budaya
@@ -793,15 +845,21 @@ function Scene({
     } else lobS.init = false;
     // REVISI v55 — I Am... Obsidian Blue Atomic: dari bawah ke Firman → atas-samping barier (ditahan sampai ledakan selesai)
     {
-      const at = game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
+      const at =
+        game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
       // REVISI v50: kembali ke Shadow lebih pelan & lembut (2,4 → 1,5) — awan jamur memudar bersamaan
       // REVISI v53: masuk ke kamera ulti lebih lembut (1,8 → 1,25) → transisi saat barier mulai keluar tidak tersentak
       shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.25 : 1.5) * dt));
-      const moonOn = game.phase === "playing" && game.active === SHADOW_HERO && !!game.firman.shadow?.on;
+      const moonOn =
+        game.phase === "playing" && game.active === SHADOW_HERO && !!game.firman.shadow?.on;
       shadowSky.k += ((moonOn ? 1 : 0) - shadowSky.k) * (1 - Math.exp(-(moonOn ? 1.4 : 2.2) * dt));
       const SQ = FIRMAN_SHADOW.ult;
       // langit gelap sesaat sebelum meledak, kilat biru saat meledak
-      const darkK = at ? (at.t < SQ.dome ? Math.min(1, at.t / SQ.dome) ** 1.5 : Math.max(0, 1 - (at.t - SQ.dome) / 0.5) * 0.6) : 0;
+      const darkK = at
+        ? at.t < SQ.dome
+          ? Math.min(1, at.t / SQ.dome) ** 1.5
+          : Math.max(0, 1 - (at.t - SQ.dome) / 0.5) * 0.6
+        : 0;
       shadowSky.ult = shCam.current;
       shadowSky.dark += (darkK - shadowSky.dark) * (1 - Math.exp(-6 * dt));
       shadowSky.flash = at && at.t >= SQ.dome ? Math.max(0, 1 - (at.t - SQ.dome) / 1.8) : 0; // REVISI v58: kilat tetap ±1,8 dtk
@@ -1149,14 +1207,7 @@ function Scene({
     // REVISI LOBBY v2: di lobby (bukan saat jeda) latar = arena budaya lagu tema yang sedang diputar
     const lobby = game.phase === "menu" && !useHud.getState().paused;
     guard("world", () =>
-      world.update(
-        t,
-        dt,
-        c,
-        pxScale,
-        lobby ? 0 : dark.current,
-        !lobby && !!game.rukkha.akasha,
-      ),
+      world.update(t, dt, c, pxScale, lobby ? 0 : dark.current, !lobby && !!game.rukkha.akasha),
     );
     // REVISI v47: saat kamera ultimate Shadow mundur ±1,2 km, kabut didorong jauh → kota Uruk & ledakan seluas zona
     //  tetap terlihat (dulu kabut 330 m menelan kota jadi dataran pucat)
@@ -1260,11 +1311,23 @@ function Scene({
         1 - Math.min(1, Math.abs(lr - (CANAL.r0 + CANAL.r1) / 2) / 26),
       );
       const crowd = Math.min(1, crowdNear(px, pz, 16) / 10);
-      const mf = Math.min(1, Math.max(0, 1 - Math.max(MARKET_AVE.f0 - 12 - lf, lf - (MARKET_GATE.f1 + 10), 0) / 30));
+      const mf = Math.min(
+        1,
+        Math.max(0, 1 - Math.max(MARKET_AVE.f0 - 12 - lf, lf - (MARKET_GATE.f1 + 10), 0) / 30),
+      );
       const market = mf * Math.min(1, Math.max(0, 1 - (Math.abs(ls) - MARKET_GATE.w) / 25));
       const hr = civicView.hour;
-      const night = hr < 0 ? 0 : 1 - Math.min(1, Math.max(0, Math.min((hr - 4.5) / 2, (19.5 - hr) / 2)));
-      updateUrukAmbience(true, water, crowd, market, night, civicView.home ? 1 : 0, dt * 6);
+      const night =
+        hr < 0 ? 0 : 1 - Math.min(1, Math.max(0, Math.min((hr - 4.5) / 2, (19.5 - hr) / 2)));
+      updateUrukAmbience(
+        true,
+        water,
+        crowd,
+        market,
+        night,
+        civicView.home || govAt(px, pz) ? 1 : 0,
+        dt * 6,
+      );
     }
     if (!exploring) exploreActed.current = false;
     else if (acted) exploreActed.current = true;
@@ -1480,7 +1543,8 @@ export default function GameScreen() {
       else if (c === "KeyV") input.shadow = true;
       else if (c === "KeyT") input.skill3 = true;
       else if (c === "KeyF") input.skill4 = true;
-      else if (c === "KeyC") input.skill5 = true; // REVISI v41: Firman wujud bayangan — Abyssal Bloodthorn
+      else if (c === "KeyC")
+        input.skill5 = true; // REVISI v41: Firman wujud bayangan — Abyssal Bloodthorn
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
