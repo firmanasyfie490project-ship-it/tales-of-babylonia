@@ -497,6 +497,12 @@ function tier(B: Bld, o: TierOpt, fires: [number, number, number, number][]) {
       d = H - 1.6;
     const f = cf + nf * d + tf * u,
       s = cs + ns * d + ts * u;
+    // REVISI v70: bak tanaman tidak menembus RUANG ADMINISTRASI di teras 1 (urutan acak tetap sama untuk bak lain)
+    if (top === W.ZIG.tiers[0]!.top && W.inAdminHall(f, s)) {
+      r();
+      r();
+      continue;
+    }
     B.box("sand", f, s, CY + top, 1.6, 0.7, 1.6, 0xf0e0c8);
     B.geo(
       "plant",
@@ -645,6 +651,94 @@ export function buildPalaceComplex(
     B.box("pave", PH + bw / 2, 0, y, PH * 2, th, bw, 0xf6ead6);
     B.box("pave", -PH - bw / 2, 0, y, PH * 2, th, bw, 0xf6ead6);
   });
+  // ---- REVISI v70: RUANG ADMINISTRASI ISTANA (teras 1, sisi kiri) — aula panjang beratap kayu cedar bersandar ke dinding
+  //  teras 2: dinding luar bata berpita lazuardi + jendela celah, tiang batu kapur di kedua ujung terbuka, meja juru tulis
+  //  panjang penuh tablet tanah liat, meja Anastasya & Pierro, rak arsip, permadani & 2 anglo. Tabrakan: W.ADMIN (urukLayout).
+  {
+    const A = W.ADMIN,
+      T1 = CY + Zg.tiers[0]!.top,
+      L = A.f1 - A.f0,
+      cf = (A.f0 + A.f1) / 2,
+      D = A.s1 - A.s0;
+    // dinding luar (setebal 0.6) dengan 6 jendela celah: dibangun per segmen supaya celahnya benar-benar terbuka
+    const wS = A.s0 + 0.3;
+    const wins = [-11, -6.5, -2, 2, 6.5, 11];
+    let fPrev = A.f0;
+    for (const wf of wins) {
+      B.box("brick", (fPrev + wf - 0.45) / 2, wS, T1, 0.6, A.h, wf - 0.45 - fPrev, 0xf2dcc6);
+      B.box("brick", wf, wS, T1, 0.6, 2.2, 0.9, 0xf2dcc6); // bawah jendela
+      B.box("brick", wf, wS, T1 + 3.6, 0.6, A.h - 3.6, 0.9, 0xf2dcc6); // atas jendela
+      fPrev = wf + 0.45;
+    }
+    B.box("brick", (fPrev + A.f1) / 2, wS, T1, 0.6, A.h, A.f1 - fPrev, 0xf2dcc6);
+    // pita lazuardi & emas di sisi dalam & luar dinding
+    for (const sd of [-1, 1]) {
+      B.box("lapis", cf, wS + sd * 0.33, T1 + 4.3, 0.06, 0.5, L, 0xffffff);
+      B.box("gold", cf, wS + sd * 0.33, T1 + 4.85, 0.05, 0.12, L, 0xffffff);
+    }
+    // atap cedar + lis batu kapur + 8 balok melintang
+    B.box("cedar", cf, (A.s0 + A.s1) / 2 + 0.05, T1 + A.h, D + 0.5, 0.45, L + 0.8, 0xc89a6a);
+    B.box("lime", cf, A.s0 - 0.05, T1 + A.h + 0.45, 0.5, 0.35, L + 1, 0xffffff);
+    for (let k = 0; k < 8; k++)
+      B.box("cedar", A.f0 + 1.6 + (k * (L - 3.2)) / 7, (A.s0 + A.s1) / 2 + 0.1, T1 + A.h - 0.4, D - 0.4, 0.4, 0.4, 0x9a6a42);
+    // tiang ujung (sesuai kotak tabrakan)
+    for (const ef of [A.f0, A.f1]) for (const cs of [A.s0 + 2.6, A.s1 - 1.6]) B.column(ef, cs, T1, A.h, 0.35);
+    // papan nama berlapis emas di atas kedua bukaan
+    for (const ef of [A.f0, A.f1]) {
+      B.box("lapis", ef, (A.s0 + A.s1) / 2, T1 + A.h - 1.2, 3.4, 0.7, 0.12, 0xffffff);
+      B.box("gold", ef, (A.s0 + A.s1) / 2, T1 + A.h - 1.05, 2.4, 0.4, 0.16, 0xffffff);
+    }
+    // permadani merah-lazuardi di lorong (bidang sendiri, 3 cm di atas paving → tak berkedip)
+    B.box("glaze", cf, A.s1 - 1.7, T1 + 0.08, 1.8, 0.03, L - 2, 0x8a2a22);
+    B.box("glaze", cf, A.s1 - 1.7, T1 + 0.08, 0.9, 0.035, L - 2.6, 0x2456b8);
+    // meja juru tulis panjang (papan + kaki) + tablet tanah liat & stylus buluh
+    {
+      const t = A.table,
+        tf = (t.f0 + t.f1) / 2,
+        ts = (t.s0 + t.s1) / 2;
+      B.box("cedar", tf, ts, T1 + 0.82, t.s1 - t.s0, 0.12, t.f1 - t.f0, 0x8a5a32);
+      for (const lf of [t.f0 + 0.3, tf, t.f1 - 0.3]) for (const ls of [t.s0 + 0.2, t.s1 - 0.2]) B.box("cedar", lf, ls, T1 + 0.05, 0.14, 0.77, 0.14, 0x6a4222);
+      for (let k = 0; k < 10; k++) {
+        const kf = t.f0 + 0.9 + k * ((t.f1 - t.f0 - 1.8) / 9);
+        B.box("sand", kf, ts + (k % 2 ? 0.22 : -0.22), T1 + 0.94, 0.32, 0.06, 0.48, 0xc89a6a);
+        B.box("sand", kf + 0.3, ts, T1 + 0.94, 0.2, 0.05, 0.3, 0xb88a5a);
+      }
+      // bangku juru tulis di kedua sisi
+      for (const bs of [t.s0 - 0.75, t.s1 + 0.75]) B.box("cedar", tf, bs, T1 + 0.05, 0.4, 0.42, t.f1 - t.f0 - 1, 0x7a4a2a);
+    }
+    // meja Anastasya (bendahara: timbangan perunggu & kantong) & meja Pierro (gulungan & tablet)
+    for (const d of [A.deskA, A.deskP]) {
+      const df = (d.f0 + d.f1) / 2,
+        ds = (d.s0 + d.s1) / 2;
+      B.box("cedar", df, ds, T1 + 0.05, d.s1 - d.s0, 0.82, d.f1 - d.f0, 0x7a4a2a);
+      B.box("gold", df, ds, T1 + 0.87, d.s1 - d.s0 - 0.2, 0.05, d.f1 - d.f0 - 0.2, 0xffffff);
+      B.box("sand", df - 0.5, ds, T1 + 0.92, 0.36, 0.06, 0.5, 0xc89a6a);
+    }
+    B.geo("bronze", new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), 0xffffff, A.deskA.f0 + 0.6, (A.deskA.s0 + A.deskA.s1) / 2, T1 + 1.17);
+    B.box("bronze", A.deskA.f0 + 0.6, (A.deskA.s0 + A.deskA.s1) / 2, T1 + 1.4, 0.06, 0.04, 0.7, 0xffffff);
+    for (const sd of [-1, 1]) B.geo("bronze", new THREE.CylinderGeometry(0.14, 0.1, 0.05, 10), 0xffffff, A.deskA.f0 + 0.6 + sd * 0.33, (A.deskA.s0 + A.deskA.s1) / 2, T1 + 1.25);
+    B.geo("cedar", new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8), 0xeadcc0, A.deskP.f1 - 0.6, (A.deskP.s0 + A.deskP.s1) / 2, T1 + 0.97, [0, 0, PI / 2]);
+    // rak arsip tablet: rangka cedar 3 papan, deretan tablet berwarna tanah liat
+    for (const sh of A.shelves) {
+      const sf = (sh.f0 + sh.f1) / 2,
+        ss = (sh.s0 + sh.s1) / 2,
+        sl = sh.f1 - sh.f0;
+      B.box("cedar", sf, ss - 0.3, T1 + 0.05, 0.12, 2.55, sl, 0x6a4222);
+      for (const ef of [sh.f0, sh.f1]) B.box("cedar", ef, ss, T1 + 0.05, sh.s1 - sh.s0, 2.55, 0.12, 0x6a4222);
+      for (const yy of [0.15, 0.95, 1.75]) {
+        B.box("cedar", sf, ss, T1 + yy, sh.s1 - sh.s0, 0.06, sl, 0x8a5a32);
+        for (let k = 0; k < Math.floor(sl / 0.42); k++) {
+          const tint = [0xc89a6a, 0xb07c4a, 0xd8b080][(k + Math.round(yy * 10)) % 3]!;
+          B.box("sand", sh.f0 + 0.3 + k * 0.42, ss + 0.05, T1 + yy + 0.06, 0.08, 0.5 + (k % 3) * 0.06, 0.32, tint);
+        }
+      }
+    }
+    // 2 anglo perunggu di dekat bukaan (api kecil, batch api bersama)
+    for (const ef of [A.f0 + 2.4, A.f1 - 2.4]) {
+      B.geo("bronze", new THREE.CylinderGeometry(0.4, 0.22, 0.9, 10), 0xffffff, ef, A.s1 - 0.9, T1 + 0.5);
+      fires.push([ef, A.s1 - 0.9, T1 + 1.05, 0.9]);
+    }
+  }
   // ---- TANGGA AGUNG: pijakan paving, bibir batu kapur, muka tegak, pagar bata-lazuardi-emas
   {
     const N = S.n;
