@@ -1,0 +1,845 @@
+// REVISI v71 — STAF ISTANA BALAI PEMERINTAHAN: hakim, dewan tetua, juru tulis, pejabat administrasi, bendahara & pengawal
+//  balai, masing-masing BERSERAGAM ISTANA berbeda (jubah, penutup kepala, aksen emas/lazuardi) — tidak sama dengan warga kota.
+//  Badan + kepala + pakaian SEMUA staf satu ruang digabung jadi 1 mesh (statis), wajah anime 1 mesh, lengan bersendi
+//  (lengan atas + lengan bawah) 2 InstancedMesh yang dianimasikan (menulis, membaca, menghitung, berisyarat, memegang
+//  tombak/tablet). Total ±4 draw call per ruang → ringan untuk HP.
+import * as THREE from "three";
+import { cone, cyl, sph, type V3 } from "./builders";
+import { merge, put } from "./oasisKit";
+import {
+  addBeard,
+  addMaleHair,
+  addSmoothHead,
+  crowdMaterial,
+  FACE_CELL,
+  faceDecalGeometry,
+  faceMaterial,
+  type HeadShape,
+} from "./npcFace";
+import { partGeos } from "./urukLife";
+
+const PI = Math.PI,
+  TAU = PI * 2;
+const Z: V3 = [0, 0, 0];
+type L = THREE.BufferGeometry[];
+const HEAD: HeadShape = { cy: 1.62, cz: 0.005, rx: 0.1196, ry: 0.1365, rz: 0.13 };
+
+export type StaffKind =
+  | "judge"
+  | "elder"
+  | "scribe"
+  | "official"
+  | "chief"
+  | "treasurer"
+  | "clerk"
+  | "guard"
+  | "librarian";
+export type StaffAct =
+  "write" | "read" | "gesture" | "idle" | "hold" | "spear" | "count" | "listen" | "point";
+export interface StaffSpec {
+  /** posisi dunia (x, z), tinggi lantai (y), arah hadap yaw */
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+  kind: StaffKind;
+  sit: boolean;
+  act: StaffAct;
+  /** variasi (wajah, janggut, warna) */
+  seed: number;
+}
+
+/** palet seragam istana per jabatan */
+const UNI: Record<
+  StaffKind,
+  {
+    robe: number;
+    robe2: number;
+    trim: number;
+    skin: number[];
+    hair: number;
+    hat: "judge" | "turban" | "cap" | "band" | "bald" | "helm" | "veil";
+    beard: number;
+    fem?: boolean;
+  }
+> = {
+  // HAKIM: jubah merah tua 3 tingkat berumbai emas, kerah dada emas, topi tinggi merah bergaris emas
+  judge: {
+    robe: 0x7a1a22,
+    robe2: 0x5a1018,
+    trim: 0xe0b048,
+    skin: [0xc89a74, 0xb88660],
+    hair: 0x2a1a10,
+    hat: "judge",
+    beard: 1.25,
+  },
+  // DEWAN TETUA: kaunakes krem berumbai coklat, selempang lazuardi, sorban krem
+  elder: {
+    robe: 0xe8dcc0,
+    robe2: 0xc8b48c,
+    trim: 0x2a56c8,
+    skin: [0xc49670, 0xd0a47c, 0xb4845e],
+    hair: 0xd8d0c4,
+    hat: "turban",
+    beard: 1.1,
+  },
+  // JURU TULIS ISTANA: linen putih panjang, kelim & selempang lazuardi, kepala plontos berikat lazuardi
+  scribe: {
+    robe: 0xf2ecdc,
+    robe2: 0xd8d0bc,
+    trim: 0x2456b8,
+    skin: [0xd0a47c, 0xc49670, 0xdab08a],
+    hair: 0x2a1a10,
+    hat: "bald",
+    beard: 0,
+  },
+  // PEJABAT ADMINISTRASI: jubah biru laut bertepi emas + selendang putih, ikat kepala lazuardi bercakram emas
+  official: {
+    robe: 0x2a5a8a,
+    robe2: 0x1c3e64,
+    trim: 0xe0b048,
+    skin: [0xc89a74, 0xd4a880],
+    hair: 0x22160e,
+    hat: "band",
+    beard: 0.7,
+  },
+  // KEPALA ADMINISTRASI NEGARA: ungu kerajaan berumbai emas, topi bulat emas
+  chief: {
+    robe: 0x5a2a6a,
+    robe2: 0x3e1a4a,
+    trim: 0xe8bc58,
+    skin: [0xc89a74],
+    hair: 0x1a120c,
+    hat: "cap",
+    beard: 1,
+  },
+  // BENDAHARA AGUNG: kuning safron + mantel bersulam emas, rantai segel silinder
+  treasurer: {
+    robe: 0xc8882a,
+    robe2: 0x8a5a1a,
+    trim: 0xf0c860,
+    skin: [0xc49670],
+    hair: 0x2a1a10,
+    hat: "cap",
+    beard: 1.15,
+  },
+  // JURU HITUNG PERBENDAHARAAN: oker berumbai coklat tua, sabuk emas, gelang lengan
+  clerk: {
+    robe: 0xb8862e,
+    robe2: 0x7a5420,
+    trim: 0xe0b048,
+    skin: [0xd0a47c, 0xc49670, 0xdab08a],
+    hair: 0x2a1a10,
+    hat: "band",
+    beard: 0.5,
+  },
+  // PENGAWAL BALAI: tunik merah selutut, rompi sisik perunggu, helm kerucut perunggu, tombak
+  guard: {
+    robe: 0x8a2020,
+    robe2: 0x5a1414,
+    trim: 0xb8863a,
+    skin: [0xb88660, 0xc49670],
+    hair: 0x1a120c,
+    hat: "helm",
+    beard: 0.8,
+  },
+  // PUSTAKAWATI / ARSIPARIS: gaun nila berpita emas, kerudung tipis krem
+  librarian: {
+    robe: 0x34407a,
+    robe2: 0x242c5a,
+    trim: 0xe0b048,
+    skin: [0xe8c4a0, 0xdcb48e],
+    hair: 0x2a1a10,
+    hat: "veil",
+    beard: 0,
+    fem: true,
+  },
+};
+
+const lathe = (pts: number[][], seg = 14) =>
+  new THREE.LatheGeometry(
+    pts.map(([r, y]) => new THREE.Vector2(r!, y!)),
+    seg,
+  );
+
+/** badan atas (dada-bahu) */
+function torso(Lg: L, c: number, fem = false) {
+  if (fem)
+    put(
+      Lg,
+      lathe([
+        [0.18, 0.98],
+        [0.19, 1.12],
+        [0.215, 1.26],
+        [0.215, 1.36],
+        [0.17, 1.43],
+        [0.09, 1.47],
+        [0.001, 1.48],
+      ]),
+      c,
+      Z,
+      Z,
+      [1, 1, 0.84],
+    );
+  else
+    put(
+      Lg,
+      lathe([
+        [0.2, 0.98],
+        [0.205, 1.12],
+        [0.232, 1.26],
+        [0.242, 1.35],
+        [0.2, 1.43],
+        [0.1, 1.48],
+        [0.058, 1.5],
+      ]),
+      c,
+      Z,
+      Z,
+      [1, 1, 0.8],
+    );
+  for (const sd of [-1, 1])
+    put(Lg, sph(0.085, 12, 8), c, [sd * (fem ? 0.2 : 0.22), 1.38, 0], Z, [1.2, 0.85, 1]);
+}
+/** lapisan rok berumbai (kaunakes) */
+function flounce(Lg: L, y0: number, y1: number, r0: number, r1: number, c: number, fringe: number) {
+  put(
+    Lg,
+    new THREE.CylinderGeometry(r0, r1, y1 - y0, 14, 1, true),
+    c,
+    [0, (y0 + y1) / 2, 0],
+    Z,
+    [1, 1, 0.84],
+  );
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * TAU;
+    put(
+      Lg,
+      cone(0.022, 0.07, 4),
+      fringe,
+      [Math.sin(a) * r1 * 0.99, y0 - 0.025, Math.cos(a) * r1 * 0.84 * 0.99],
+      [PI, 0, 0],
+    );
+  }
+}
+/** rok panjang lurus (berdiri) */
+function longSkirt(Lg: L, c: number, hem: number, rHem: number) {
+  put(
+    Lg,
+    lathe([
+      [0.001, 0.04],
+      [rHem, 0.04],
+      [rHem * 0.97, 0.16],
+      [Math.max(0.215, rHem * 0.8), 0.5],
+      [0.215, 0.86],
+      [0.2, 1.0],
+    ]),
+    c,
+    Z,
+    Z,
+    [1, 1, 0.84],
+  );
+  put(
+    Lg,
+    new THREE.TorusGeometry(rHem * 0.99, 0.024, 4, 16),
+    hem,
+    [0, 0.07, 0],
+    [PI / 2, 0, 0],
+    [1, 0.84, 1],
+  );
+}
+/** rok duduk: pangkuan menutup paha ke depan + juntai depan ke mata kaki */
+function seatedSkirt(Lg: L, c: number, hem: number) {
+  put(
+    Lg,
+    lathe([
+      [0.2, 0.62],
+      [0.235, 0.74],
+      [0.215, 0.86],
+      [0.2, 1.0],
+    ]),
+    c,
+    Z,
+    Z,
+    [1, 1, 0.84],
+  );
+  put(Lg, new THREE.BoxGeometry(0.46, 0.17, 0.5), c, [0, 0.6, 0.2]);
+  put(Lg, new THREE.CylinderGeometry(0.085, 0.085, 0.46, 12), c, [0, 0.6, 0.45], [0, 0, PI / 2]);
+  put(Lg, new THREE.BoxGeometry(0.44, 0.52, 0.1), c, [0, 0.31, 0.48], [0.06, 0, 0]);
+  put(Lg, new THREE.BoxGeometry(0.45, 0.04, 0.12), hem, [0, 0.07, 0.5]);
+}
+function feet(Lg: L, skin: number, sit: boolean) {
+  for (const sd of [-1, 1]) {
+    const z = sit ? 0.52 : 0.06;
+    put(Lg, sph(0.05, 10, 6), skin, [sd * 0.1, 0.045, z + 0.03], Z, [1, 0.5, 2]);
+    put(Lg, new THREE.BoxGeometry(0.11, 0.025, 0.25), 0x4a2e18, [sd * 0.1, 0.013, z + 0.04]);
+  }
+}
+
+/** bangun badan statis satu staf (lokal, menghadap +z); kembalikan tinggi bahu & tangan untuk benda yang dipegang */
+function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
+  const U = UNI[sp.kind],
+    r = (k: number) => (((Math.sin(sp.seed * 12.9898 + k * 78.233) * 43758.5453) % 1) + 1) % 1;
+  const skin = U.skin[Math.floor(r(1) * U.skin.length)]!;
+  const dy = sp.sit ? -0.3 : 0;
+  const up: L = [];
+  // ---- BADAN BAWAH
+  if (sp.kind === "guard") {
+    // tunik selutut + kaki telanjang bersandal (berdiri tegak)
+    put(
+      Lg,
+      lathe([
+        [0.27, 0.5],
+        [0.255, 0.62],
+        [0.225, 0.86],
+        [0.2, 1.0],
+      ]),
+      U.robe,
+      Z,
+      Z,
+      [1, 1, 0.8],
+    );
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * TAU;
+      put(
+        Lg,
+        cone(0.02, 0.06, 4),
+        U.trim,
+        [Math.sin(a) * 0.268, 0.48, Math.cos(a) * 0.214],
+        [PI, 0, 0],
+      );
+    }
+    for (const sd of [-1, 1]) {
+      put(Lg, cyl(0.07, 0.058, 0.3, 12), skin, [sd * 0.1, 0.4, 0]);
+      put(Lg, cyl(0.058, 0.045, 0.32, 12), skin, [sd * 0.1, 0.17, 0]);
+      put(Lg, cyl(0.064, 0.06, 0.2, 10), 0x6a4426, [sd * 0.1, 0.16, 0.005]);
+    }
+    feet(Lg, skin, false);
+  } else if (sp.sit) {
+    seatedSkirt(Lg, U.robe, U.fem ? U.trim : U.robe2);
+    feet(Lg, skin, true);
+  } else if (
+    sp.kind === "judge" ||
+    sp.kind === "elder" ||
+    sp.kind === "chief" ||
+    sp.kind === "treasurer"
+  ) {
+    flounce(Lg, 0.06, 0.4, 0.27, 0.33, U.robe, U.trim);
+    flounce(Lg, 0.38, 0.68, 0.235, 0.29, U.robe2, U.trim);
+    flounce(Lg, 0.66, 0.98, 0.205, 0.25, U.robe, U.trim);
+    feet(Lg, skin, false);
+  } else {
+    longSkirt(Lg, U.robe, U.fem || sp.kind === "scribe" ? U.trim : U.robe2, U.fem ? 0.36 : 0.3);
+    feet(Lg, skin, false);
+  }
+  // ---- BADAN ATAS (bergeser turun bila duduk)
+  torso(up, U.robe, U.fem);
+  if (
+    sp.sit &&
+    (sp.kind === "judge" || sp.kind === "elder" || sp.kind === "chief" || sp.kind === "treasurer")
+  )
+    flounce(up, 0.66, 0.98, 0.205, 0.25, U.robe, U.trim);
+  // seragam per jabatan
+  switch (sp.kind) {
+    case "judge":
+      put(
+        up,
+        new THREE.SphereGeometry(0.29, 18, 8, 0, TAU, 0, PI * 0.34),
+        U.robe2,
+        [0, 1.34, 0],
+        Z,
+        [1.02, 0.6, 0.84],
+      );
+      put(
+        up,
+        new THREE.TorusGeometry(0.14, 0.035, 4, 14),
+        U.trim,
+        [0, 1.46, 0.02],
+        [PI / 2 - 0.2, 0, 0],
+        [1.25, 1, 1],
+      );
+      for (let k = 0; k < 11; k++) {
+        const a = -1.2 + (k / 10) * 2.4;
+        put(up, sph(0.02, 6, 5), k % 2 ? 0x2a56c8 : 0xd88a30, [
+          Math.sin(a) * 0.17,
+          1.42 - Math.cos(a) * 0.02,
+          0.05 + Math.cos(a) * 0.13,
+        ]);
+      }
+      put(up, cyl(0.215, 0.215, 0.07, 14), U.trim, [0, 1.0, 0], Z, [1, 1, 0.82]);
+      break;
+    case "elder":
+      for (let k = 0; k < 16; k++) {
+        const u = k / 15;
+        put(
+          up,
+          new THREE.BoxGeometry(0.08, 0.07, 0.024),
+          U.trim,
+          [0.18 - u * 0.38, 1.42 - u * 0.5, 0.2 + Math.sin(u * PI) * 0.02],
+          [0.1, 0, 0.78],
+        );
+      }
+      put(
+        up,
+        new THREE.SphereGeometry(0.27, 16, 8, 0, TAU, 0, PI * 0.3),
+        U.robe2,
+        [0, 1.36, 0],
+        Z,
+        [1, 0.5, 0.82],
+      );
+      break;
+    case "scribe":
+      for (let k = 0; k < 16; k++) {
+        const u = k / 15;
+        put(
+          up,
+          new THREE.BoxGeometry(0.075, 0.065, 0.022),
+          U.trim,
+          [-0.18 + u * 0.38, 1.42 - u * 0.48, 0.2 + Math.sin(u * PI) * 0.02],
+          [0.1, 0, -0.78],
+        );
+      }
+      put(up, cyl(0.21, 0.212, 0.06, 14), U.trim, [0, 0.99, 0], Z, [1, 1, 0.82]);
+      // tempat stylus buluh di sabuk
+      put(up, cyl(0.025, 0.025, 0.26, 6), 0xc8a86a, [0.17, 0.95, 0.12], [0.2, 0, 0.3]);
+      break;
+    case "official":
+    case "clerk":
+      put(
+        up,
+        new THREE.CylinderGeometry(0.24, 0.3, 0.5, 18, 1, true, PI * 0.2, PI * 1.6),
+        sp.kind === "official" ? 0xf0e8d8 : U.robe2,
+        [0, 1.22, 0],
+        Z,
+        [1, 1, 0.82],
+      );
+      put(up, cyl(0.21, 0.212, 0.07, 14), U.trim, [0, 0.99, 0], Z, [1, 1, 0.82]);
+      put(up, new THREE.BoxGeometry(0.06, 0.06, 0.02), 0x2a56c8, [0, 0.99, 0.185]);
+      break;
+    case "chief":
+    case "treasurer":
+      put(
+        up,
+        new THREE.SphereGeometry(0.3, 18, 8, 0, TAU, 0, PI * 0.36),
+        U.robe2,
+        [0, 1.33, 0],
+        Z,
+        [1.03, 0.62, 0.84],
+      );
+      put(
+        up,
+        new THREE.TorusGeometry(0.15, 0.022, 4, 14),
+        U.trim,
+        [0, 1.42, 0.03],
+        [PI / 2 - 0.5, 0, 0],
+        [1.2, 1.5, 1],
+      );
+      // segel silinder (lambang jabatan) tergantung di dada
+      put(
+        up,
+        cyl(0.035, 0.035, 0.11, 10),
+        sp.kind === "treasurer" ? 0x2a56c8 : 0xe8bc58,
+        [0, 1.22, 0.215],
+      );
+      put(up, cyl(0.215, 0.215, 0.07, 14), U.trim, [0, 1.0, 0], Z, [1, 1, 0.82]);
+      break;
+    case "guard":
+      // rompi sisik perunggu + sabuk kulit + selempang
+      for (let row = 0; row < 5; row++)
+        put(
+          up,
+          new THREE.CylinderGeometry(0.212 + row * 0.004, 0.226 + row * 0.004, 0.085, 14, 1, true),
+          row % 2 ? 0xb8863a : 0xa07028,
+          [0, 1.36 - row * 0.075, 0],
+          Z,
+          [1, 1, 0.82],
+        );
+      put(up, cyl(0.225, 0.228, 0.1, 14), 0x5a3a20, [0, 0.98, 0], Z, [1, 1, 0.82]);
+      put(
+        up,
+        new THREE.SphereGeometry(0.32, 12, 6, PI * 0.7, PI * 0.6, 0, PI * 0.5),
+        0x2a56c8,
+        [0, 1.15, -0.05],
+        [0.25, 0, 0],
+        [1, 1.1, 0.4],
+      );
+      put(up, cyl(0.07, 0.07, 0.04, 12), 0xe0b048, [0, 1.2, -0.21], [PI / 2 + 0.25, 0, 0]);
+      break;
+    case "librarian":
+      put(up, cyl(0.19, 0.19, 0.07, 14), U.trim, [0, 1.0, 0], Z, [1, 1, 0.84]);
+      for (let r2 = 0; r2 < 2; r2++)
+        for (let k = 0; k < 11; k++) {
+          const a = -1.2 + (k / 10) * 2.4;
+          put(up, sph(0.014, 6, 5), (k + r2) % 2 ? 0x2a56c8 : 0xe0b048, [
+            Math.sin(a) * (0.1 + r2 * 0.03),
+            1.44 - r2 * 0.035,
+            0.06 + Math.cos(a) * (0.07 + r2 * 0.03),
+          ]);
+        }
+      break;
+  }
+  // ---- KEPALA
+  const fem = !!U.fem;
+  const H: HeadShape = fem
+    ? { cy: 1.6, cz: 0.005, rx: 0.113, ry: 0.133, rz: 0.124, slim: 1 }
+    : HEAD;
+  addSmoothHead(up, H, skin);
+  const top = H.cy + H.ry;
+  switch (U.hat) {
+    case "judge":
+      addMaleHair(up, H, U.hair);
+      put(up, cyl(0.128, 0.138, 0.3, 14), U.robe, [0, top + 0.08, -0.01]);
+      for (const y of [top - 0.04, top + 0.2])
+        put(
+          up,
+          new THREE.TorusGeometry(0.136, 0.016, 4, 14),
+          U.trim,
+          [0, y, -0.01],
+          [PI / 2, 0, 0],
+        );
+      put(up, sph(0.03, 8, 6), 0x2a56c8, [0, top + 0.06, 0.13]);
+      break;
+    case "turban":
+      put(
+        up,
+        new THREE.TorusGeometry(0.12, 0.05, 4, 14),
+        0xf0e6d0,
+        [0, top - 0.03, -0.01],
+        [PI / 2, 0, 0],
+        [1, 1.1, 1],
+      );
+      put(up, sph(0.12, 14, 8), 0xe8dcc4, [0, top + 0.0, -0.01], Z, [1, 0.6, 1.05]);
+      break;
+    case "cap":
+      addMaleHair(up, H, U.hair);
+      put(
+        up,
+        sph(0.135, 16, 8),
+        sp.kind === "treasurer" ? 0xe0a83a : 0xe8bc58,
+        [0, top - 0.035, -0.01],
+        Z,
+        [1, 0.62, 1.04],
+      );
+      put(
+        up,
+        new THREE.TorusGeometry(0.133, 0.02, 4, 14),
+        0xf6d070,
+        [0, top - 0.06, -0.01],
+        [PI / 2, 0, 0],
+      );
+      break;
+    case "band":
+      addMaleHair(up, H, U.hair);
+      put(
+        up,
+        new THREE.TorusGeometry(0.135, 0.018, 4, 14),
+        0x2a56c8,
+        [0, top - 0.06, -0.005],
+        [PI / 2, 0, 0],
+        [1, 1.06, 1],
+      );
+      put(up, cyl(0.03, 0.03, 0.012, 12), 0xe8bc58, [0, top - 0.06, 0.13], [PI / 2, 0, 0]);
+      break;
+    case "bald":
+      put(
+        up,
+        new THREE.TorusGeometry(0.133, 0.012, 4, 14),
+        U.trim,
+        [0, top - 0.06, -0.005],
+        [PI / 2, 0, 0],
+        [1, 1.06, 1],
+      );
+      break;
+    case "helm":
+      put(up, cone(0.142, 0.28, 18), 0xc89a48, [0, top + 0.06, -0.01]);
+      put(
+        up,
+        new THREE.TorusGeometry(0.138, 0.02, 4, 14),
+        0xa07028,
+        [0, top - 0.06, -0.01],
+        [PI / 2, 0, 0],
+      );
+      put(
+        up,
+        new THREE.CylinderGeometry(0.14, 0.15, 0.12, 18, 1, true, PI * 0.65, PI * 0.7),
+        0xb8863a,
+        [0, top - 0.12, -0.01],
+      );
+      break;
+    case "veil":
+      put(
+        up,
+        new THREE.SphereGeometry(0.15, 18, 10, 0, TAU, 0, PI * 0.55),
+        0xeee2c8,
+        [0, H.cy + 0.02, -0.015],
+        Z,
+        [1, 1.05, 1.02],
+      );
+      put(
+        up,
+        new THREE.CylinderGeometry(0.14, 0.24, 0.62, 18, 1, true, PI * 0.72, PI * 0.56),
+        0xeee2c8,
+        [0, H.cy - 0.28, -0.03],
+      );
+      put(
+        up,
+        new THREE.TorusGeometry(0.14, 0.014, 4, 14),
+        U.trim,
+        [0, H.cy + 0.07, 0],
+        [PI / 2 + 0.25, 0, 0],
+      );
+      break;
+  }
+  if (U.beard > 0 && r(3) > 0.15)
+    addBeard(up, H, U.hat === "turban" ? 0xe0d8cc : U.hair, U.beard * (0.8 + r(4) * 0.4));
+  // ---- benda yang dipegang / dibawa (statis)
+  if (sp.act === "hold") {
+    put(up, new THREE.BoxGeometry(0.26, 0.34, 0.05), 0xc89a6a, [0, 1.12, 0.3], [-0.5, 0, 0]);
+    put(up, new THREE.BoxGeometry(0.22, 0.02, 0.04), 0x9a6a3a, [0, 1.2, 0.32], [-0.5, 0, 0]);
+  }
+  for (const g of up) g.translate(0, dy, 0);
+  Lg.push(...up);
+  // wajah
+  const cell = fem
+    ? FACE_CELL.female + Math.floor(r(5) * 4)
+    : sp.kind === "elder" || sp.kind === "judge"
+      ? r(5) > 0.5
+        ? FACE_CELL.elder
+        : FACE_CELL.noble
+      : sp.kind === "guard"
+        ? FACE_CELL.warrior
+        : sp.kind === "chief" || sp.kind === "treasurer"
+          ? FACE_CELL.noble
+          : FACE_CELL.male + Math.floor(r(5) * 4);
+  const fg = faceDecalGeometry(H, cell, 10);
+  fg.translate(0, dy, 0);
+  Lf.push(fg);
+  return { dy, skin };
+}
+
+/** pose lengan per aksi: [ayun X, buka Z, siku] untuk sisi sd (+1 / −1) */
+function armPose(act: StaffAct, sd: number, t: number, ph: number, out: number[]) {
+  let sw = 0.05,
+    ab = sd * 0.07,
+    el = 0.18;
+  switch (act) {
+    case "write": {
+      const wr = sd > 0;
+      sw = -0.42 + (wr ? Math.sin(t * 5.5 + ph) * 0.05 : 0);
+      ab = -sd * 0.16 + (wr ? Math.sin(t * 7.3 + ph) * 0.05 : 0);
+      el = 1.2 + (wr ? Math.sin(t * 6.1 + ph) * 0.08 : 0);
+      break;
+    }
+    case "read": {
+      const turn = sd > 0 ? Math.max(0, Math.sin(t * 0.45 + ph) - 0.8) * 4 : 0;
+      sw = -0.36 - turn * 0.25;
+      ab = -sd * 0.2 + turn * 0.3 * -sd;
+      el = 1.3 - turn * 0.3;
+      break;
+    }
+    case "count":
+      sw = -0.5 + Math.sin(t * 2.2 + ph + (sd > 0 ? 0 : PI)) * 0.09;
+      ab = -sd * 0.14;
+      el = 1.05 + Math.sin(t * 2.2 + ph + (sd > 0 ? 0 : PI)) * 0.12;
+      break;
+    case "listen":
+      sw = -0.32;
+      ab = -sd * 0.12;
+      el = 1.05 + Math.sin(t * 0.6 + ph + sd) * 0.04;
+      break;
+    case "gesture": {
+      const c = (t * 0.32 + ph) % 1,
+        g = Math.sin(c * PI);
+      if (sd > 0) {
+        sw = -0.6 - g * 0.75;
+        ab = sd * (0.15 + g * 0.25);
+        el = 0.9 - g * 0.45;
+      } else {
+        sw = -0.15;
+        ab = sd * 0.1;
+        el = 1.3;
+      }
+      break;
+    }
+    case "point":
+      if (sd > 0) {
+        sw = -0.95 + Math.sin(t * 0.9 + ph) * 0.12;
+        ab = -sd * 0.05 + Math.sin(t * 0.7 + ph) * 0.15;
+        el = 0.35;
+      } else {
+        sw = -0.25;
+        ab = -sd * 0.25;
+        el = 1.5;
+      }
+      break;
+    case "hold":
+      sw = -0.28;
+      ab = -sd * 0.22;
+      el = 1.62;
+      break;
+    case "spear":
+      if (sd > 0) {
+        sw = -0.3;
+        ab = sd * 0.08;
+        el = 1.1;
+      } else {
+        sw = 0.04;
+        ab = sd * 0.08;
+        el = 0.2;
+      }
+      break;
+    case "idle":
+    default:
+      sw = 0.04 + Math.sin(t * 1.2 + ph) * 0.015;
+      ab = sd * 0.08;
+      el = 0.2;
+  }
+  out[0] = sw;
+  out[1] = ab;
+  out[2] = el;
+}
+
+const _m = new THREE.Matrix4(),
+  _a = new THREE.Matrix4(),
+  _b = new THREE.Matrix4(),
+  _t = new THREE.Matrix4(),
+  _v = new THREE.Vector3(),
+  _q = new THREE.Quaternion(),
+  _s = new THREE.Vector3(1, 1, 1),
+  _col = new THREE.Color(),
+  _pose = [0, 0, 0];
+function figMatrix(sp: StaffSpec, out: THREE.Matrix4) {
+  return out.compose(
+    _v.set(sp.x, sp.y, sp.z),
+    _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw),
+    _s,
+  );
+}
+/** matriks lengan atas & bawah satu sisi (k 0 = +x) */
+function armMats(
+  sp: StaffSpec,
+  M: THREE.Matrix4,
+  dy: number,
+  k: number,
+  t: number,
+  ph: number,
+  up: THREE.Matrix4,
+  fore: THREE.Matrix4,
+) {
+  const sd = k ? -1 : 1;
+  armPose(sp.act, sd, t, ph, _pose);
+  up.copy(M)
+    .multiply(_t.makeTranslation(sd * 0.25, 1.38 + dy, 0))
+    .multiply(_a.makeRotationX(_pose[0]!))
+    .multiply(_b.makeRotationZ(_pose[1]!));
+  fore
+    .copy(up)
+    .multiply(_t.makeTranslation(0, -0.29, 0))
+    .multiply(_a.makeRotationX(-_pose[2]!));
+}
+
+export interface StaffGroup {
+  group: THREE.Group;
+  update(t: number): void;
+}
+/** bangun semua staf satu ruang → 1 mesh badan + 1 mesh wajah + 2 InstancedMesh lengan */
+export function buildStaff(specs: StaffSpec[], bodyMat: THREE.Material): StaffGroup {
+  const group = new THREE.Group();
+  group.name = "uruk-gov-staff";
+  const Lb: L = [],
+    Lf: L = [];
+  const meta: { M: THREE.Matrix4; dy: number; skin: number; ph: number }[] = [];
+  for (const sp of specs) {
+    const Lg: L = [],
+      Lface: L = [];
+    const { dy, skin } = buildBody(Lg, Lface, sp);
+    const M = figMatrix(sp, new THREE.Matrix4());
+    // benda tangan statis (tombak pengawal) di posisi telapak kanan
+    if (sp.act === "spear") {
+      const up = new THREE.Matrix4(),
+        fore = new THREE.Matrix4();
+      armMats(sp, new THREE.Matrix4(), dy, 0, 0, 0, up, fore);
+      const hand = new THREE.Vector3(0, -0.33, 0.01).applyMatrix4(fore);
+      put(Lg, cyl(0.022, 0.026, 2.6, 8), 0x6a4426, [hand.x, 1.15, hand.z + 0.02]);
+      put(Lg, cone(0.05, 0.28, 8), 0xd8c088, [hand.x, 2.58, hand.z + 0.02]);
+      put(Lg, cyl(0.035, 0.03, 0.08, 8), 0xb8863a, [hand.x, 2.42, hand.z + 0.02]);
+    }
+    const g = merge(Lg);
+    g.applyMatrix4(M);
+    Lb.push(g);
+    for (const f of Lface) {
+      // wajah memakai UV atlas → pertahankan atribut uv
+      f.applyMatrix4(M);
+      Lf.push(f);
+    }
+    meta.push({ M, dy, skin, ph: sp.seed * 1.37 });
+  }
+  if (Lb.length) {
+    const body = new THREE.Mesh(merge(Lb), bodyMat);
+    body.name = "gov-staff-body";
+    group.add(body);
+  }
+  if (Lf.length) {
+    const fm = new THREE.Mesh(mergeFaces(Lf), faceMaterial());
+    fm.name = "npc-face";
+    fm.renderOrder = 2;
+    group.add(fm);
+  }
+  const G = partGeos();
+  const cm = crowdMaterial();
+  const N = specs.length * 2;
+  const upI = new THREE.InstancedMesh(G.upArm, cm, Math.max(1, N)),
+    foreI = new THREE.InstancedMesh(G.foreArm, cm, Math.max(1, N));
+  upI.name = "gov-staff-uparm";
+  foreI.name = "gov-staff-forearm";
+  upI.frustumCulled = foreI.frustumCulled = false;
+  group.add(upI, foreI);
+  const U = new THREE.Matrix4(),
+    F = new THREE.Matrix4();
+  const update = (t: number) => {
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i]!,
+        m = meta[i]!;
+      _col.setHex(m.skin);
+      for (let k = 0; k < 2; k++) {
+        armMats(sp, m.M, m.dy, k, t, m.ph, U, F);
+        upI.setMatrixAt(i * 2 + k, U);
+        foreI.setMatrixAt(i * 2 + k, F);
+        upI.setColorAt(i * 2 + k, _col);
+        foreI.setColorAt(i * 2 + k, _col);
+      }
+    }
+    upI.count = foreI.count = N;
+    upI.instanceMatrix.needsUpdate = foreI.instanceMatrix.needsUpdate = true;
+    if (upI.instanceColor) upI.instanceColor.needsUpdate = true;
+    if (foreI.instanceColor) foreI.instanceColor.needsUpdate = true;
+  };
+  update(0);
+  return { group, update };
+}
+
+/** gabung geometri wajah (posisi, normal, uv) */
+function mergeFaces(list: L) {
+  let n = 0;
+  const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  for (const g of flat) n += g.getAttribute("position").count;
+  const P = new Float32Array(n * 3),
+    N = new Float32Array(n * 3),
+    UV = new Float32Array(n * 2);
+  let o = 0;
+  for (const g of flat) {
+    if (!g.getAttribute("normal")) g.computeVertexNormals();
+    const c = g.getAttribute("position").count;
+    P.set(g.getAttribute("position").array as Float32Array, o * 3);
+    N.set(g.getAttribute("normal").array as Float32Array, o * 3);
+    const uv = g.getAttribute("uv");
+    if (uv) UV.set(uv.array as Float32Array, o * 2);
+    o += c;
+  }
+  const m = new THREE.BufferGeometry();
+  m.setAttribute("position", new THREE.BufferAttribute(P, 3));
+  m.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+  m.setAttribute("uv", new THREE.BufferAttribute(UV, 2));
+  m.computeBoundingSphere();
+  return m;
+}
