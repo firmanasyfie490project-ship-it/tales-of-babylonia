@@ -755,7 +755,8 @@ const _box = (
   kind,
 });
 let _fac: Facility[] | null = null;
-/** RUMAH SAKIT (tabib Rukkhadevata) di sisi kiri antara tembok & sungai, BARAK MILITER (Arthur & Heracles) di sisi kanan */
+/** RUMAH SAKIT (tabib Rukkhadevata) & BARAK MILITER (Arthur, Heracles, Il Capitano) — REVISI v72: keduanya di DALAM tembok,
+ *  di belakang istana (sisi kiri & kanan jalan radial belakang), menggantikan beberapa rumah warga */
 export function facilities(): Facility[] {
   if (_fac) return _fac;
   // --- RUMAH SAKIT: bangsal beratap (dinding belakang & samping, depan berkolom), 6 ranjang, rak obat, meja tabib,
@@ -789,18 +790,22 @@ export function facilities(): Facility[] {
     {
       id: "hospital",
       name: "Rumah Sakit Uruk",
-      a: PI / 2 + 0.34,
-      r0: 246,
-      r1: 268,
+      // REVISI v72: DIPINDAH KE DALAM TEMBOK, di belakang istana (sektor antara jalan radial 7π/8 & π, sabuk rumah dalam
+      //  r 145–167 melintasi gang 156) — beberapa rumah warga di sektor ini dikorbankan (buildLayout melewatinya).
+      a: (15 * PI) / 16,
+      r0: 145,
+      r1: 167,
       hw: 15,
       solids: hs,
     },
     {
       id: "barracks",
       name: "Barak Militer Uruk",
-      a: -(PI / 2 + 0.36),
-      r0: 246,
-      r1: 278,
+      // REVISI v72: DIPINDAH KE DALAM TEMBOK, belakang istana sisi kanan (sektor −π … −7π/8, sabuk rumah luar r 187.5–218.5
+      //  di antara jalan melingkar & jalan kaki tembok) — rumah warga di lahan ini dikorbankan.
+      a: -(15 * PI) / 16,
+      r0: 187.5,
+      r1: 218.5,
       hw: 30,
       solids: bs,
     },
@@ -1234,6 +1239,9 @@ function buildLayout() {
         pool = r() < 0.07,
         v = r();
       if (inStreet(jf, js, Math.max(w, d) * 0.5 - 0.6)) continue;
+      // REVISI v72: lahan RUMAH SAKIT & BARAK di dalam tembok → rumah warga di atasnya tidak dibangun
+      //  (dicek SETELAH undian r() terakhir supaya urutan acak & posisi rumah lain di seluruh kota tetap sama)
+      const onFacility = facilityAt(jf, js, Math.max(w, d) * 0.5 + 1.2) !== null;
       // sudut-sudut rumah juga tidak boleh masuk jalan radial/kanal cabang
       const ta = -Math.sin(a),
         tb = Math.cos(a);
@@ -1244,6 +1252,7 @@ function buildLayout() {
       )
         continue;
       if (r() < 0.05) continue; // halaman kecil (diisi kurma oleh scene)
+      if (onFacility) continue;
       houses.push({
         f: jf,
         s: js,
@@ -2367,10 +2376,10 @@ export function exploreZone(x: number, z: number): string {
     return "Kuil Agung Anu";
   if (r < CANAL.r1 + 2) return "Alun-alun Istana";
   if (Math.abs(r - WALL_R) < 26 && Math.abs(s) < 22 && f > 0) return "Gerbang Ishtar";
-  if (r < WALL_R) return f > MARKET_AVE.f0 && Math.abs(s) < 32 ? "Pasar Gerbang Uruk" : "Kota Uruk";
-  // REVISI v70: fasilitas umum & wilayah perbatasan
+  // REVISI v70/v72: fasilitas umum (kini di dalam tembok) & wilayah perbatasan
   const fac = facilityAt(f, s, 3);
   if (fac) return fac.name;
+  if (r < WALL_R) return f > MARKET_AVE.f0 && Math.abs(s) < 32 ? "Pasar Gerbang Uruk" : "Kota Uruk";
   const bg = borderGateNear(f, s);
   if (bg) return `Gerbang Batas ${bg.region} — wilayah belum dibuka`;
   if (onRiverBridge(x, z)) return "Jembatan Sungai Eufrat";
