@@ -116,18 +116,19 @@ describe("REVISI v70 — fasilitas Uruk", () => {
   it("barisan Capitano benar-benar berbaris (rute barak ↔ istana tersambung)", () => {
     const p = squadPlan();
     let moving = 0;
-    for (let h = 11; h < 16; h += 0.02) if (residentPose(p, h).moving) moving++;
+    // REVISI v72: barisan kini berpatroli LUAR TEMBOK 07.00–14.00, di barak di luar jam itu
+    for (let h = 7; h < 14; h += 0.02) if (residentPose(p, h).moving) moving++;
     expect(moving).toBeGreaterThan(5);
-    expect(residentPose(p, 9).moving).toBe(false);
+    expect(residentPose(p, 15).moving).toBe(false);
   });
   it("scene fasilitas terbangun (1 InstancedMesh 24 prajurit)", async () => {
     stubCanvas();
-    const { buildFacilities, SQUAD_N } = await import("../game/scene/urukFacilities");
+    const { buildFacilities, SQUAD_N, TRAIN_N } = await import("../game/scene/urukFacilities");
     const g = new THREE.Group(),
       anim: ((t: number) => void)[] = [];
     buildFacilities(g, anim);
     const sq = g.getObjectByName("uruk-capitano-squad") as THREE.InstancedMesh;
-    expect(sq.count).toBe(SQUAD_N);
+    expect(sq.count).toBe(SQUAD_N + TRAIN_N);
     expect(g.getObjectByName("uruk-facilities")).toBeTruthy();
     expect(g.getObjectByName("uruk-border-roads")).toBeTruthy();
     civicView.hour = 12.4;
