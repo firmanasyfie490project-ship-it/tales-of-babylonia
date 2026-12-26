@@ -169,6 +169,11 @@ export function createUrukResidents(): UrukResidents {
       const hour = civicView.hour;
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i]!;
+        // REVISI v70: hero yang sedang dimainkan tidak tampil lagi sebagai penghuni (tidak ada kembaran)
+        if (s.r.hero !== null && s.r.hero === civicView.playerHero) {
+          s.holder.visible = false;
+          continue;
+        }
         // REVISI v32 (BEBAS BERJALAN): posisi mengikuti jadwal harian — malam masuk rumah (tak tampil)
         let walking = false;
         if (s.r.plan) {
