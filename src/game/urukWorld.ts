@@ -1485,14 +1485,16 @@ export const HOMES: readonly HomeRoom[] = [
     name: "Rumah Pribadimu",
     x: 1500,
     z: 0,
-    hx: 6.5,
+    // REVISI v60: ruang dalam diperlebar (sayap KAMAR MANDI di kiri & DAPUR di kanan, disekat dinding berpintu)
+    hx: 10.5,
     hz: 5.5,
     h: 4.4,
     spawn: { u: 0, v: 3.9, y: 0, yaw: Math.PI },
     bedAt: [-2.6, -3.2],
     seatAt: [3.2, 0.3],
     exitAt: [0, 4.4],
-    bed: { u: -4.8, v: -2.4, y: 0.62, yaw: 0 },
+    // REVISI v60: titik berbaring = TENGAH kasur (u) & kepala tepat di bantal (v), punggung di atas selimut
+    bed: { u: -4.9, v: -2.45, y: 0.64, yaw: 0 },
     seat: { u: 3.2, v: -1.25, y: 0.46, yaw: Math.PI },
     solid: [
       hb(-6.5, -3.6, -5.5, -1.7), // kasur
@@ -1501,6 +1503,21 @@ export const HOMES: readonly HomeRoom[] = [
       hb(-6.5, -5.3, 3.4, 5.5), // kendi hias & lampu (sudut)
       hb(5.3, 6.5, 3.4, 5.5),
       hb(5.6, 6.5, -1.2, 1.6), // rak dinding
+      // sekat berpintu: kamar mandi (kiri, pintu v −1.4..1.2) & dapur (kanan, pintu v −3.4..−1.5)
+      hb(-6.8, -6.5, -5.5, -1.4),
+      hb(-6.8, -6.5, 1.2, 5.5),
+      hb(6.5, 6.8, -5.5, -3.4),
+      hb(6.5, 6.8, -1.5, 5.5),
+      // kamar mandi: bak batu, tempayan air, bangku handuk, rak kain
+      hb(-10.5, -7.4, -5.5, -2.6),
+      hb(-10.5, -9.5, -2.3, -1.3),
+      hb(-10.5, -9.6, 0.2, 2.3),
+      hb(-9.4, -7.8, 4.8, 5.5),
+      // dapur: tungku tannur, meja masak, batu giling, tempayan simpan
+      hb(8.4, 10.5, -5.5, -3.3),
+      hb(9.4, 10.5, -1.4, 2.2),
+      hb(7.4, 8.4, 4.0, 5.0),
+      hb(9.0, 10.5, 4.0, 5.5),
     ],
   },
   {
@@ -1508,14 +1525,15 @@ export const HOMES: readonly HomeRoom[] = [
     name: "Rumah Mewahmu",
     x: 1500,
     z: 80,
-    hx: 10,
+    // REVISI v60: sayap PEMANDIAN (kiri) & DAPUR (kanan) di balik sekat berpintu
+    hx: 14,
     hz: 8.5,
     h: 6.4,
     spawn: { u: 0, v: 6.9, y: 0, yaw: Math.PI },
     bedAt: [-5.2, -6.0],
     seatAt: [4.5, -1.6],
     exitAt: [0, 7.4],
-    bed: { u: -8.0, v: -4.3, y: 0.72, yaw: 0 },
+    bed: { u: -8.1, v: -5.85, y: 0.72, yaw: 0 },
     seat: { u: 4.5, v: -3.05, y: 0.52, yaw: Math.PI },
     solid: [
       hb(-10, -6.2, -8.5, -3.9), // ranjang berkanopi
@@ -1532,6 +1550,20 @@ export const HOMES: readonly HomeRoom[] = [
       hb(7.6, 8.2, -8.5, -7.6),
       hb(-4.3, -3.7, 7.5, 8.1),
       hb(3.7, 4.3, 7.5, 8.1),
+      // sekat berpintu: pemandian (kiri, pintu v −3.7..−1.6) & dapur (kanan, pintu v −5.2..−2.2)
+      hb(-10.3, -10, -8.5, -3.7),
+      hb(-10.3, -10, -1.6, 8.5),
+      hb(10, 10.3, -8.5, -5.2),
+      hb(10, 10.3, -2.2, 8.5),
+      // pemandian: kolam berendam lazuardi, bangku pualam, anglo dupa, tanaman
+      hb(-14, -10.7, -8.5, -3.3),
+      hb(-14, -12.9, 0.6, 3.9),
+      hb(-13.8, -12.8, 5.0, 6.0),
+      hb(-11.7, -10.3, 6.9, 8.5),
+      // dapur: 2 tungku, meja masak panjang, deret amfora
+      hb(12, 14, -8.5, -3.8),
+      hb(12.8, 14, -2.6, 3.6),
+      hb(12.6, 14, 5.6, 8.5),
     ],
   },
 ];
