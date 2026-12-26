@@ -1,0 +1,13 @@
+[
+  {"capability":"code","source":"code archive (Lovable TanStack Start project)","outcome":"migrate","status":"verified","next_action":"copy src/game, tests, styles, routes; install three/r3f/drei/zustand"},
+  {"capability":"schema","source":"none (no database)","outcome":"not_applicable","status":"verified","next_action":""},
+  {"capability":"records","source":"none; progress is saved in the player's browser (localStorage)","outcome":"not_applicable","status":"verified","next_action":"browser saves from the old site do not carry over"},
+  {"capability":"auth identities","source":"none; email-name login is local to the browser","outcome":"keep as is","status":"verified","next_action":""},
+  {"capability":"authorization","source":"none","outcome":"not_applicable","status":"verified","next_action":""},
+  {"capability":"uploaded file bytes","source":"public/music/whirling-of-leaves-and-petals.mp3 referenced but not in archive","outcome":"keep fallback composition","status":"pending","next_action":"user can supply the mp3"},
+  {"capability":"external providers","source":"Google Fonts link only","outcome":"preserve","status":"verified","next_action":""},
+  {"capability":"public endpoints, callbacks, webhooks, schedules","source":"none","outcome":"not_applicable","status":"verified","next_action":""},
+  {"capability":"secrets","source":"none","outcome":"not_applicable","status":"verified","next_action":""},
+  {"capability":"cutover","source":"none requested (preview only)","outcome":"not_applicable","status":"verified","next_action":""},
+  {"capability":"verification","source":"build, tests, game loads in browser","outcome":"verify","status":"verified","next_action":"smoothness and sound to be checked by the user on a real device"}
+]
