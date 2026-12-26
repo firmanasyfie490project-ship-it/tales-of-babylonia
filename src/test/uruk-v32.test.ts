@@ -13,8 +13,11 @@ describe("Uruk v32", () => {
   });
   it("hero penghuni punya pekerjaan, rumah sendiri & rute jalan kaki yang tersambung", () => {
     const P = civicPlaces();
-    const heroes = P.residents.filter((r) => r.hero !== null);
-    expect(heroes.length).toBeGreaterThan(8);
+    // REVISI v70: Anastasya & Pierro bekerja di Ruang Administrasi (teras istana) & Il Capitano memimpin barisan
+    //  prajurit — sengaja tanpa rumah di peta rute (pulang = tidak tampil di luar jam kerja)
+    const NO_HOME = ["anastasya", "pierro", "capitano"];
+    const heroes = P.residents.filter((r) => r.hero !== null && !NO_HOME.includes(r.id));
+    expect(heroes.length).toBeGreaterThan(5);
     const homes = new Set<string>();
     let outside = 0;
     for (const r of heroes) {
