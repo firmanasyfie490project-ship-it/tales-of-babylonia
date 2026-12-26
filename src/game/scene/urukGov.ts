@@ -383,6 +383,8 @@ function shell(
     for (let i = 0; i < nP; i++) {
       const c = -w / 2 + (i * w) / nSeg;
       if (Math.abs(c) > w / 2 - 0.3) continue;
+      // REVISI v72: dinding PINTU (v = +hv) tanpa pilaster di depan daun pintu (dulu pilaster tengah menutupi pintu)
+      if (alongU && dv === -1 && Math.abs(c) < 4.2) continue;
       const pu = alongU ? u + c : u + du * 0.55,
         pv = alongU ? v + dv * 0.55 : v + c;
       R.box("brick", pu, pv, Y, 0.9, h - 1.1, 0.9, palette.wall);
@@ -658,6 +660,56 @@ function stool(R: Room, u: number, v: number, y = Y, du = 0, dv = -1) {
   R.lgeo(0x9a2a22, new THREE.BoxGeometry(0.5, 0.06, 0.44), u, v, y + 0.45, R.yaw(du, dv));
 }
 /** alat tulis di atas meja: tablet basah, stylus buluh, lampu minyak */
+
+/** REVISI v72 — GAPURA PINTU dalam ruang (dinding v = +hv): kusen batu kapur bertingkat, ambang & anak tangga, pita
+ *  lazuardi beroset emas, mahkota bertangga (gaya Gerbang Ishtar), lekuk gelap di balik pintu, dua daun pintu cedar
+ *  berlapis perunggu (panel, paku keling, gagang cincin emas) & karpet merah ke tengah ruang. Tak ada pilaster di depannya. */
+function portal(R: Room, hv: number, w: number, h: number, rug: number) {
+  const v = hv - 0.02;
+  // lekuk gelap di balik daun pintu
+  R.lbox(0x1a1008, 0, v + 0.01, Y, w + 0.2, h + 0.2, 0.04);
+  // dua daun pintu
+  for (const sd of [-1, 1]) {
+    const cu = (sd * w) / 4;
+    // daun cedar berpelitur (dulu lempeng perunggu berpatina hijau → tampak kotor/gelap dari dalam ruang)
+    R.box("cedar", cu, v - 0.1, Y, w / 2 - 0.04, h, 0.14, 0x9a6438);
+    R.box("cedar", cu, v - 0.18, Y + 0.12, w / 2 - 0.3, h - 0.24, 0.04, 0xb07a48);
+    // sabuk perunggu-emas horizontal & bingkai panel
+    for (const y of [0.35, h * 0.36, h * 0.66, h - 0.4]) R.box("gold", cu, v - 0.21, Y + y, w / 2 - 0.2, 0.09, 0.04);
+    for (const du of [-1, 1]) R.box("gold", cu + du * (w / 4 - 0.2), v - 0.21, Y + 0.3, 0.08, h - 0.6, 0.04);
+    // paku keling (3 kolom × 6 baris)
+    for (let c = -1; c <= 1; c++)
+      for (let r = 0; r < 6; r++)
+        R.geo("gold", sph(0.055, 8, 6), 0xffffff, cu + c * (w / 4 - 0.55), v - 0.23, Y + 0.7 + r * ((h - 1.3) / 5));
+    // roset tengah & gagang cincin
+    R.geo("gold", sph(0.16, 12, 8), 0xffffff, cu, v - 0.24, Y + h * 0.51, undefined, [1, 1, 0.4]);
+    R.geo("gold", new THREE.TorusGeometry(0.16, 0.03, 6, 18), 0xffffff, cu - sd * (w / 4 - 0.5), v - 0.26, Y + h * 0.45);
+  }
+  R.box("gold", 0, v - 0.2, Y + 0.1, 0.1, h - 0.2, 0.06);
+  // kusen batu kapur bertingkat
+  for (const sd of [-1, 1]) {
+    R.box("lime", sd * (w / 2 + 0.35), v - 0.15, Y, 0.7, h + 0.5, 0.5, 0xfff4e2);
+    R.box("lapis", sd * (w / 2 + 0.35), v - 0.42, Y + 1.25, 0.74, 0.5, 0.06);
+    R.box("lime", sd * (w / 2 + 0.95), v - 0.08, Y, 0.5, h + 1.1, 0.3, 0xf0e2c8);
+    R.box("gold", sd * (w / 2 + 0.35), v - 0.42, Y + h + 0.3, 0.8, 0.12, 0.08);
+  }
+  R.box("lime", 0, v - 0.15, Y + h, w + 1.4, 0.6, 0.5, 0xfff4e2);
+  R.box("glaze", 0, v - 0.42, Y + h + 0.6, w + 2.4, 0.7, 0.1);
+  for (let k = 0; k < 9; k++)
+    R.geo("gold", sph(0.1, 10, 6), 0xffffff, -((w + 1.8) / 2) + (k * (w + 1.8)) / 8, v - 0.5, Y + h + 0.95, undefined, [1, 1, 0.4]);
+  // mahkota bertangga
+  for (let k = 0; k < 5; k++) {
+    const cu = (k - 2) * ((w + 2) / 5);
+    R.box("brick", cu, v - 0.2, Y + h + 1.3, 0.8, k === 2 ? 1.0 : 0.6, 0.4, 0xf2dcc6);
+    R.box("gold", cu, v - 0.2, Y + h + (k === 2 ? 2.3 : 1.9), 0.86, 0.08, 0.44);
+  }
+  R.box("gold", 0, v - 0.42, Y + h + 1.3, w + 2.6, 0.08, 0.08);
+  // ambang & anak tangga + karpet merah berpinggir emas
+  R.box("lime", 0, v - 0.6, Y - 0.02, w + 1.2, 0.14, 1.1, 0xfff4e2);
+  R.lbox(0x8a1c1c, 0, v - 1.2 - rug / 2, Y, 2.6, 0.03, rug);
+  for (const sd of [-1, 1]) R.lbox(0xe0b048, sd * 1.25, v - 1.2 - rug / 2, Y + 0.005, 0.12, 0.03, rug);
+}
+
 function deskTools(
   R: Room,
   root: THREE.Group,
@@ -1121,21 +1173,15 @@ function buildFloor1(G: W.GovRoom, detail: number, anim: ((t: number) => void)[]
   }
   // ---- PINTU MASUK: daun pintu perunggu, anglo dupa & guci, pengawal
   {
-    R.box("bronze", 0, G.hv - 0.06, Y, 3.6, 5.2, 0.1);
-    R.box("gold", 0, G.hv - 0.12, Y + 5.2, 4.2, 0.3, 0.12);
-    for (const s of [-1, 1]) {
-      R.box("lime", s * 2.1, G.hv - 0.1, Y, 0.6, 5.6, 0.2);
-      for (let r = 0; r < 4; r++)
-        R.geo("gold", sph(0.08, 8, 6), 0xffffff, s * 0.9, G.hv - 0.14, Y + 1 + r * 1.1);
-    }
+    portal(R, G.hv, 3.6, 5.2, 9);
     for (const s of [-1, 1]) {
       R.geo("bronze", cyl(0.45, 0.35, 0.9, 14), 0xffffff, s * 4.8, 17.2, Y + 0.45);
       R.lgeo(0xb8704a, sph(0.35, 12, 10), s * 4.8, 17.2, Y + 1.2, undefined, [1, 1.1, 1]);
       const [x, yy, z] = R.P(s * 4.8, 17.2, Y + 1.6);
       addFire(root, anim, x, yy, z, 0.5, true);
     }
-    S(-2.8, 17.0, Y, 0.2, -1, "guard", false, "spear");
-    S(2.8, 17.0, Y, -0.2, -1, "guard", false, "spear");
+    S(-3.3, 17.3, Y, 0.15, -1, "guard", false, "spear");
+    S(3.3, 17.3, Y, -0.15, -1, "guard", false, "spear");
   }
   lamps(R, root, anim, [
     [-7, 10],
@@ -1426,38 +1472,74 @@ function buildFloor2(G: W.GovRoom, detail: number, anim: ((t: number) => void)[]
         Y + 1.35,
         R.ROT,
       );
-      // isi: tumpukan emas, batangan perak, peti terbuka, guci, karung
-      for (let k = 0; k < 7; k++) {
-        const u = u0 + 1.4 + rnd() * (u1 - u0 - 2.8),
-          v = v0 + 0.8 + rnd() * 3.6;
-        R.geo("gold", cone(0.6 + rnd() * 0.4, 0.5 + rnd() * 0.4, 14), 0xffffff, u, v, Y + 0.35);
-      }
-      for (let k = 0; k < 30; k++)
-        R.lbox(
-          0xd8dce4,
-          u0 + 1.4 + (k % 6) * 0.3,
-          v0 + 1.0 + Math.floor(k / 12) * 0.2,
-          Y + (Math.floor(k / 6) % 2) * 0.1,
-          0.26,
-          0.09,
-          0.12,
-        );
+      // REVISI v72 — ISI BRANKAS RAPI & MELIMPAH: piramida batangan emas bertingkat di atas palet cedar, palet batangan
+      //  perak, menara koin, peti terbuka penuh koin, bejana & piala emas, guci minyak — tersusun berbaris (bukan kerucut acak)
+      const pallet = (cu: number, cv: number, wu: number, wv: number) => {
+        R.box("cedar", cu, cv, Y, wu, 0.16, wv, 0x6a4428);
+        R.box("bronze", cu, cv, Y + 0.16, wu + 0.04, 0.03, wv + 0.04);
+      };
+      const ingots = (cu: number, cv: number, nu: number, nv: number, lv: number, col: PK, _tint = 0xffffff) => {
+        pallet(cu, cv, nu * 0.36 + 0.2, nv * 0.2 + 0.2);
+        for (let l = 0; l < lv; l++) {
+          const mu = nu - l,
+            mv = nv - l;
+          if (mu < 1 || mv < 1) break;
+          for (let i = 0; i < mu; i++)
+            for (let j = 0; j < mv; j++)
+              // warna logam polos cerah (tekstur PBR "gold" tampak kusam/cokelat pada batangan kecil)
+              R.lbox(
+                col === "gold" ? [0xf2bc3c, 0xe8b032, 0xf8c84a][(i + j + l) % 3]! : [0xdfe3ea, 0xcfd4dc][(i + j + l) % 2]!,
+                cu + (i - (mu - 1) / 2) * 0.36,
+                cv + (j - (mv - 1) / 2) * 0.2,
+                Y + 0.19 + l * 0.12,
+                0.33,
+                0.115,
+                0.17,
+              );
+        }
+      };
+      // baris belakang: 4 piramida batangan emas
+      for (let k = 0; k < 4; k++) ingots(5.4 + k * 2.2, v0 + 1.0, 5, 5, 5, "gold");
+      // baris tengah: perak, piramida emas besar, menara koin
+      ingots(5.3, v0 + 3.0, 5, 4, 4, "bronze", 0xe4e8f0);
+      ingots(8.6, v0 + 3.0, 7, 5, 5, "gold");
+      pallet(11.8, v0 + 3.0, 2.0, 1.2);
+      for (let i = 0; i < 5; i++)
+        for (let j = 0; j < 3; j++) {
+          const hh = 0.25 + (((i * 7 + j * 3) % 5) * 0.08);
+          R.lgeo((i + j) % 2 ? 0xf6c444 : 0xe4aa30, cyl(0.11, 0.11, hh, 12), 11.05 + i * 0.37, v0 + 2.65 + j * 0.35, Y + 0.19 + hh / 2);
+        }
+      // baris depan: 3 peti terbuka penuh koin + bejana & piala emas
       for (let k = 0; k < 3; k++) {
-        const u = u0 + 6 + k * 2;
-        R.box("cedar", u, v0 + 1.2, Y, 1.2, 0.7, 0.8, 0x6a4428);
-        R.box("bronze", u, v0 + 1.2, Y + 0.3, 1.22, 0.06, 0.82);
-        R.geo("gold", sph(0.55, 12, 6), 0xffffff, u, v0 + 1.2, Y + 0.7, R.ROT, [1, 0.35, 0.6]);
+        const cu = 6.0 + k * 2.6,
+          cv = v0 + 5.0;
+        R.box("cedar", cu, cv, Y, 1.3, 0.62, 0.8, 0x5a3418);
+        for (const y of [0.08, 0.5]) R.box("bronze", cu, cv, Y + y, 1.33, 0.06, 0.83);
+        R.box("gold", cu, cv, Y + 0.62, 1.2, 0.08, 0.7);
+        R.lgeo(0xf4c040, sph(0.55, 14, 8), cu, cv, Y + 0.68, undefined, [1, 0.22, 0.58]);
+        for (let c = 0; c < 9; c++)
+          R.lgeo(c % 2 ? 0xffd45a : 0xe6aa2c, cyl(0.07, 0.07, 0.02, 10), cu - 0.4 + (c % 3) * 0.4, cv - 0.2 + Math.floor(c / 3) * 0.2, Y + 0.79, [0.3 * (c % 3), 0, 0.2]);
+        for (let c = 0; c < 6; c++)
+          R.geo("gold", cyl(0.06, 0.06, 0.015, 10), 0xffffff, cu - 0.45 + c * 0.18, cv + 0.42, Y + 0.02);
+        // tutup peti berdiri di belakang
+        R.box("cedar", cu, cv - 0.44, Y + 0.62, 1.3, 0.7, 0.08, 0x5a3418);
+        R.box("bronze", cu, cv - 0.49, Y + 0.95, 1.33, 0.06, 0.03);
       }
+      for (let k = 0; k < 3; k++) {
+        const cu = 12.2 + (k % 2) * 0.7,
+          cv = v0 + 4.6 + k * 0.55;
+        R.geo("gold", sph(0.24, 14, 10), 0xffffff, cu, cv, Y + 0.3, undefined, [1, 1.25, 1]);
+        R.geo("gold", cyl(0.08, 0.12, 0.22, 12), 0xffffff, cu, cv, Y + 0.68);
+        R.geo("gold", new THREE.TorusGeometry(0.1, 0.02, 6, 14), 0xffffff, cu, cv, Y + 0.8, [PI / 2, 0, 0]);
+      }
+      for (let k = 0; k < 4; k++) {
+        R.geo("gold", cyl(0.1, 0.05, 0.16, 12), 0xffffff, 13.6, v0 + 4.4 + k * 0.42, Y + 0.5);
+        R.geo("gold", cyl(0.02, 0.02, 0.22, 6), 0xffffff, 13.6, v0 + 4.4 + k * 0.42, Y + 0.31);
+        R.geo("gold", cyl(0.08, 0.08, 0.03, 10), 0xffffff, 13.6, v0 + 4.4 + k * 0.42, Y + 0.215);
+      }
+      // guci minyak & dupa berjajar di dinding kanan
       for (let k = 0; k < 5; k++)
-        R.lgeo(
-          0xb8704a,
-          sph(0.38, 12, 10),
-          u1 - 1.4,
-          v0 + 0.9 + k * 0.9,
-          Y + 0.42,
-          undefined,
-          [1, 1.3, 1],
-        );
+        R.lgeo(0xb8704a, sph(0.34, 12, 10), u1 - 1.0, v0 + 0.8 + k * 0.9, Y + 0.38, undefined, [1, 1.3, 1]);
       const gl = glowSprite(0xffd070, 6, 0.22);
       const [x, , z] = R.P((u0 + u1) / 2, v0 + 2.5, 0);
       gl.position.set(x, Y + 1.4, z);
@@ -1497,13 +1579,11 @@ function buildFloor2(G: W.GovRoom, detail: number, anim: ((t: number) => void)[]
   }
   // ---- PINTU TERAS (keluar ke teras 1) + pengawal
   {
-    R.box("bronze", 0, G.hv - 0.06, Y, 3.4, 4.0, 0.1);
-    R.box("gold", 0, G.hv - 0.12, Y + 4.0, 4.0, 0.28, 0.12);
-    for (const s of [-1, 1]) R.box("lime", s * 2.0, G.hv - 0.1, Y, 0.6, 4.4, 0.2);
+    portal(R, G.hv, 3.4, 4.2, 7);
     brazier(R, root, anim, -4.6, 15.4);
     brazier(R, root, anim, 4.6, 15.4);
-    S(-2.7, 15.2, Y, 0.2, -1, "guard", false, "spear");
-    S(2.7, 15.2, Y, -0.2, -1, "guard", false, "spear");
+    S(-3.2, 15.4, Y, 0.15, -1, "guard", false, "spear");
+    S(3.2, 15.4, Y, -0.15, -1, "guard", false, "spear");
   }
   lamps(
     R,
