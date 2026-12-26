@@ -2,7 +2,7 @@
 // REVISI v26 — KEHIDUPAN KOTA URUK (mode Jelajah): emas/shekel, status buronan, hukuman Penjaga → Enkidu → Gilgamesh,
 //  quest kerja harian & rumah pribadi. SIMULASI MURNI (tanpa three.js) → bisa diuji; disimpan 100% offline (localStorage).
 import { DAY_SEC, jobHoursLabel, jobOpen, QUEST_JOB, questOpen, urukWeather } from "./urukSchedule";
-import { residentPose, blankPose, type ResidentPlan, type ResidentPose } from "./urukRoutes";
+import { residentPose, blankPose, routeBetween, type ResidentPlan, type ResidentPose } from "./urukRoutes";
 import {
   BLOCK,
   CANAL,
@@ -17,6 +17,7 @@ import {
   MOAT,
   PALACE,
   RIVER_HALF_W,
+  RING_STREET,
   WALL_R,
   ZIG,
   CY,
@@ -378,14 +379,34 @@ let _squad: ResidentPlan | null = null;
 export function squadPlan(): ResidentPlan {
   if (_squad) return _squad;
   const B = facilities().find((F) => F.id === "barracks")!;
+  const work = settle(...facPoint(B, 8, -8));
+  // REVISI v72: 07.00–14.00 Il Capitano & barisannya PATROLI KELILING LUAR TEMBOK Uruk — keluar lewat gerbang samping
+  //  kanan, menyusuri kaki luar tembok satu putaran penuh (lewat depan Gerbang Ishtar), masuk lagi ke barak.
+  const G = -(3 * PI) / 4,
+    RO = WALL_R + 11;
+  const ring = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
+  const loop: [number, number][] = [work, ring(G, WALL_R - 12), ring(G, WALL_R + 14)];
+  for (let k = 1; k < 32; k++) loop.push(ring(G + (k / 32) * TAU, RO));
+  loop.push(ring(G, WALL_R + 14), ring(G, WALL_R - 12));
   _squad = {
     id: "capitano-squad",
     home: null,
-    work: settle(...facPoint(B, 8, -8)),
-    out: settle(MOAT.o + 9, 6),
+    work,
+    out: null,
     shift: 0.25,
+    patrol: { from: 7, to: 14, loop, speed: 0.9 },
   };
   return _squad;
+}
+/** REVISI v72: rute patroli DALAM KOTA — dari barak ke jalan melingkar, satu putaran penuh (arah dir), kembali ke barak */
+function cityLoop(start: [number, number], dir: 1 | -1, a0: number): [number, number][] {
+  const r = (RING_STREET.r0 + RING_STREET.r1) / 2;
+  const o: [number, number][] = [start];
+  for (let k = 0; k <= 32; k++) {
+    const a = a0 + dir * (k / 32) * TAU;
+    o.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return o;
 }
 /** titik kerja fasilitas (lokal kota) */
 const facAt = (id: "hospital" | "barracks", u: number, t: number): [number, number] =>
@@ -847,8 +868,41 @@ export function civicPlaces() {
       r.plan = squad;
       return;
     }
+    // REVISI v72: JADWAL JAGA — Arthur 14.00–21.00 & Heracles 21.00–07.00 berpatroli keliling DALAM kota
+    const bA = facilities().find((F) => F.id === "barracks")!.a;
+    if (r.id === "arthur") {
+      const h =
+        housesNear(r.at, 6, 0, 10).find(
+          (d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36) && routeBetween(d, r.at) !== null,
+        ) ?? null;
+      if (h) taken.push(h);
+      r.plan = {
+        id: r.id,
+        home: h,
+        work: r.at,
+        out: null,
+        shift: 0.3,
+        offAt: 21,
+        patrol: { from: 14, to: 21, loop: cityLoop(r.at, 1, bA), speed: 0.85 },
+      };
+      return;
+    }
+    if (r.id === "heracles") {
+      r.plan = {
+        id: r.id,
+        home: null,
+        work: r.at,
+        out: j.out,
+        shift: 1.0,
+        patrol: { from: 21, to: 7, loop: cityLoop(r.at, -1, bA), speed: 0.7 },
+      };
+      return;
+    }
+    // REVISI v72: rumah harus TERSAMBUNG rute jalan kaki ke tempat kerja (rumah buntu dilewati)
     const h =
-      housesNear(r.at, 6, 0, 10).find((d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36)) ?? null;
+      housesNear(r.at, 6, 0, 10).find(
+        (d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36) && routeBetween(d, r.at) !== null,
+      ) ?? null;
     if (h) taken.push(h);
     r.plan = { id: r.id, home: h, work: r.at, out: j.out, shift: ((i * 0.37) % 1) * 1.2 };
   });
@@ -1195,7 +1249,12 @@ export function palaceRestricted(x: number, z: number) {
     (Math.abs(s) < ZIG.stair.w + 1.5 && f > 0 && f < ZIG.stair.f0 + 1);
   if (!zone) return false;
   const y = exploreFloor(x, z);
-  return y < BLOCK && y > CY + 3;
+  if (!(y < BLOCK && y > CY + 3)) return false;
+  // REVISI v72: Balai Pemerintahan LANTAI 1 & 2 TERBUKA untuk rakyat — teras 1 (pintu lantai 2, ruang administrasi,
+  //  tangga samping tanah → teras 1) boleh diinjak. Yang tetap DILARANG: TANGGA AGUNG menuju singgasana (seluruh jalurnya)
+  //  & semua yang lebih tinggi dari teras 1 (teras 2, teras 3, aula singgasana).
+  const grand = Math.abs(s) < ZIG.stair.w + 1.5 && f > 0 && f < ZIG.stair.f0 + 1;
+  return grand || y > CY + ZIG.tiers[0]!.top + 1.2;
 }
 /** boleh naik ke istana?
  *  REVISI v28: HANYA warga berreputasi tinggi yang dipanggil resmi oleh Raja (lewat Siduri), atau sedang turun setelah
@@ -1222,7 +1281,7 @@ export function civicPalacePush(c: CivicState | null | undefined, x: number, z: 
   return { to: back, say: c.blockCd <= 0 ? ((c.blockCd = 4), true) : false };
 }
 export const PALACE_BLOCK_TEXT =
-  'PENJAGA ISTANA: "Berhenti! Rakyat biasa dilarang naik ke singgasana. Temui Siduri di kaki tangga."';
+  'PENJAGA ISTANA: "Berhenti! Tangga agung menuju singgasana tertutup untuk rakyat. Balai lantai 1 & 2 boleh dimasuki — temui Siduri untuk menghadap Raja."';
 
 /** cek pandangan: tembok/bangunan di antara dua titik memutus pandangan (pemain bisa SEMBUNYI) */
 function sight(ax: number, az: number, bx: number, bz: number) {
@@ -1733,12 +1792,10 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
       );
     if (at(G.exitAt, 2.8)) {
       if (G.floor === 1) o.push({ id: "gov:out1", label: "KELUAR BALAI PEMERINTAHAN" });
-      else if (palaceAllowed(c)) o.push({ id: "gov:out2", label: "KELUAR KE TERAS ISTANA" });
-      else
-        o.push({
-          id: "none",
-          label: "PENGAWAL: PINTU TERAS KHUSUS PEJABAT — TURUN LEWAT LANTAI 1",
-        });
+      // REVISI v72: pintu teras lantai 2 terbuka untuk semua (kecuali buronan) — tangga agung tetap dijaga
+      else if (c.wanted > 0 || c.chasers.length > 0)
+        o.push({ id: "none", label: "PENGAWAL BALAI: BURONAN DILARANG LEWAT!" });
+      else o.push({ id: "gov:out2", label: "KELUAR KE TERAS ISTANA (LANTAI 2)" });
     }
     return o;
   }
@@ -2187,7 +2244,7 @@ const SAY: Record<string, Resident["say"]> = {
       "Prajurit Uruk tidak boleh lengah sedetik pun.",
       "Mau ikut berlatih? Pedangku tidak akan menahan diri.",
     ],
-    walk: ["Barak menungguku."],
+    walk: ["Barak menungguku.", "Patroli sore. Laporkan apa pun yang mencurigakan.", "Jalanan Uruk aman selama aku berjaga."],
     rest: ["Istirahat juga bagian dari latihan."],
   },
   heracles: {
@@ -2196,7 +2253,7 @@ const SAY: Record<string, Resident["say"]> = {
       "Seratus putaran lagi sebelum makan siang!",
       "Kau kuat, Firman? Buktikan di lapangan latihan.",
     ],
-    walk: ["Aku lapar. Pasar pasti punya daging bakar."],
+    walk: ["Aku lapar. Pasar pasti punya daging bakar.", "Malam ini aku yang menjaga kota. Tidurlah tenang.", "Pencuri? Biar kuangkat dia dengan satu tangan."],
     rest: ["Sedikit kurma dan anggur, lalu kembali latihan."],
   },
   capitano: {
@@ -2205,7 +2262,7 @@ const SAY: Record<string, Resident["say"]> = {
       "Prajurit, periksa tombak dan perisai kalian.",
       "Pasukan Uruk siap menjaga kota siang dan malam.",
     ],
-    walk: ["Barisan, maju! Jaga langkah!", "Patroli menuju istana. Jangan menghalangi jalan."],
+    walk: ["Barisan, maju! Jaga langkah!", "Patroli luar tembok. Periksa ladang dan tepi sungai!", "Jangan menghalangi barisan."],
     rest: ["Prajuritku, tetap waspada."],
   },
   pierro: {
@@ -2225,6 +2282,7 @@ const DOING = [
   "Jalan-jalan",
   "Bersantai",
   "Pulang ke rumah",
+  "Berpatroli keliling kota",
 ];
 function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
   if (c.home) return null;
@@ -2252,7 +2310,13 @@ function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
         role: r.role,
         doing:
           r.id === "capitano" && ps.moving
-            ? "Memimpin patroli prajurit"
+            ? ps.phase === 6
+              ? "Memimpin patroli luar tembok (07.00–14.00)"
+              : "Memimpin patroli prajurit"
+            : r.id === "arthur" && ps.phase === 6
+              ? "Patroli dalam kota (14.00–21.00)"
+              : r.id === "heracles" && ps.phase === 6
+                ? "Patroli malam dalam kota (21.00–07.00)"
             : out && ps.phase === 4
               ? "Bersantai di luar Uruk"
               : DOING[ps.phase]!,
