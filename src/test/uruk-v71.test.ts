@@ -136,9 +136,9 @@ describe("REVISI v71 — Balai Pemerintahan istana", () => {
     tele = null;
     for (let i = 0; i < 40; i++) tele = step(c, sx, sz).tele ?? tele;
     expect(govAt(...tele!)).toBe(G2);
-    // rakyat biasa tidak boleh keluar lewat pintu teras
-    const [ex2, ez2] = govWorld(G2, ...G2.exitAt);
-    expect(civicOptions(c, ex2, ez2).some((o) => o.id === "gov:out2")).toBe(false);
+        const [ex2, ez2] = govWorld(G2, ...G2.exitAt);
+    // REVISI v72: lantai 1 & 2 terbuka untuk rakyat → pintu teras lantai 2 boleh dilewati
+    expect(civicOptions(c, ex2, ez2).some((o) => o.id === "gov:out2")).toBe(true);
     const [s2x, s2z] = govWorld(G2, ...G2.stairAt);
     civicAct(c, "gov:down", s2x, s2z);
     tele = null;
