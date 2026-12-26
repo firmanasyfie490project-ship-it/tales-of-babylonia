@@ -1,14 +1,16 @@
-# Welcome to your Lovable project
+# Tales Of  Babylonia
+
+Impor proyek dari file zip ini (elemental-skyblade-arena-main, aslinya dari https://github.com/furinagoddessofjustice-eng/elemental-skyblade-arena/tree/main). Ini game yang dibuat di Lovable. Aku mau preview dulu gamenya di sini karena di proyek aslinya sudah limit dan tidak bisa di-remix lagi. Jangan tambah fitur dulu, cukup buat gamenya jalan dan bisa di-preview seperti aslinya.
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/1400eae8-d60c-496f-9f46-61562c6ea584).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +22,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
