@@ -7,10 +7,17 @@
 //   berkanopi, permadani besar, meja jamuan berhidangan, kursi empuk, dipan bantal, lemari cedar, tanaman hias dalam pot.
 //  Semua perabot digabung per ruang (1–2 mesh) + api lampu (addFire). Material bercahaya hangat lembut (emissive) →
 //  ruangan tetap terang & hangat siang maupun malam tanpa lampu dinamis tambahan (ringan untuk HP).
+//  REVISI v60 — HD INTERIOR: (1) celah sudut depan dinding ditutup (dinding depan kini menutup tebal dinding samping) →
+//   plafon & sudut rapat tanpa bocor langit; (2) titik tidur tepat di tengah kasur, kepala di bantal (ranjang mewah:
+//   bantal dipindah ke kepala ranjang); (3) sayap KAMAR MANDI (bak batu berisi air + uap) & DAPUR (tungku tannur menyala,
+//   meja masak, batu giling, tempayan, bumbu gantung) di balik sekat berpintu — padat sesuai urukWorld.HOMES.solid;
+//   (4) cahaya hangat menyesuaikan jam: siang lebih lembut + berkas cahaya jendela, malam lebih jingga & terang lampu.
 import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, put } from "./oasisKit";
 import { HOMES, HOME_Y, type HomeRoom } from "../urukWorld";
+import { civicView } from "../urukCivic";
+import { lightsOn } from "../urukSchedule";
 import { mosaicTexture, plankTexture, plasterTexture, tapestryTexture } from "./urukTextures";
 
 const PI = Math.PI,
@@ -52,8 +59,9 @@ function walls(
   for (const sd of [-1, 1]) bx(Lg, H, sd * (hx + t / 2), 0, 0, t, h, hz * 2, o.plaster);
   // depan (+v) dengan bukaan pintu 1.6 × 2.5 m
   const dw = 0.8;
+  // REVISI v60: sampai hx + t (menutup tebal dinding samping) → sudut depan tidak bercelah
   for (const sd of [-1, 1])
-    bx(Lg, H, sd * (dw + (hx - dw) / 2), hz + t / 2, 0, hx - dw, h, t, o.plaster);
+    bx(Lg, H, sd * (dw + (hx + t - dw) / 2), hz + t / 2, 0, hx + t - dw, h, t, o.plaster);
   bx(Lg, H, 0, hz + t / 2, 2.5, dw * 2, h - 2.5, t, o.plaster);
   // pintu cedar tertutup + kusen & palang
   bx(Lg, H, 0, hz + 0.08, 0, dw * 2, 2.5, 0.12, o.door);
@@ -170,6 +178,226 @@ function rug(
   );
 }
 
+/** REVISI v60: sekat dinding pada u tetap, membentang v ∈ [−hz, hz] dengan satu bukaan pintu [d0, d1] (ambang 2.5 m) */
+function partition(Lg: L, H: HomeRoom, u: number, d0: number, d1: number, col: number, dado: number, dadoH: number, trim: number) {
+  const t = 0.3,
+    hz = H.hz,
+    h = H.h,
+    seg = (a: number, b: number) => {
+      if (b - a < 0.02) return;
+      bx(Lg, H, u, (a + b) / 2, 0, t, h, b - a, col);
+      for (const sd of [-1, 1]) bx(Lg, H, u + sd * (t / 2 + 0.02), (a + b) / 2, 0, 0.04, dadoH, b - a, dado);
+    };
+  seg(-hz, d0);
+  seg(d1, hz);
+  bx(Lg, H, u, (d0 + d1) / 2, 2.5, t, h - 2.5, d1 - d0, col);
+  // kusen pintu kayu
+  for (const v of [d0, d1]) bx(Lg, H, u, v, 0, t + 0.12, 2.55, 0.12, trim);
+  bx(Lg, H, u, (d0 + d1) / 2, 2.5, t + 0.12, 0.16, d1 - d0 + 0.12, trim);
+}
+/** bak/kolam berendam: rim 4 sisi + dasar + permukaan air (mesh air terpisah) + tangga & pancuran */
+function tub(
+  Lg: L,
+  Wg: L,
+  H: HomeRoom,
+  u0: number,
+  u1: number,
+  v0: number,
+  v1: number,
+  hgt: number,
+  rim: number,
+  inner: number,
+  band: number,
+  spoutU: number,
+) {
+  const w = u1 - u0,
+    d = v1 - v0,
+    uc = (u0 + u1) / 2,
+    vc = (v0 + v1) / 2,
+    t = 0.22;
+  bx(Lg, H, uc, vc, 0, w, 0.3, d, inner);
+  bx(Lg, H, uc, v0 + t / 2, 0, w, hgt, t, rim);
+  bx(Lg, H, uc, v1 - t / 2, 0, w, hgt, t, rim);
+  for (const u of [u0 + t / 2, u1 - t / 2]) bx(Lg, H, u, vc, 0, t, hgt, d - t * 2, rim);
+  // lis atas & pita hias
+  bx(Lg, H, uc, vc, hgt, w + 0.08, 0.05, 0.1, band);
+  for (const v of [v0, v1]) bx(Lg, H, uc, v + (v === v0 ? 0.05 : -0.05), hgt, w + 0.08, 0.05, 0.1, band);
+  for (const u of [u0, u1]) bx(Lg, H, u + (u === u0 ? 0.05 : -0.05), vc, hgt, 0.1, 0.05, d, band);
+  // dinding dalam berubin (sedikit di dalam rim → tidak berkedip)
+  for (let k = 0; k < Math.round(w / 0.4); k++)
+    for (const v of [v0 + t + 0.005, v1 - t - 0.005])
+      bx(Lg, H, u0 + t + 0.2 + k * ((w - t * 2 - 0.4) / Math.max(1, Math.round(w / 0.4) - 1)), v, 0.32, 0.34, 0.3, 0.01, k % 2 ? inner : band);
+  // permukaan air
+  bx(Wg, H, uc, vc, hgt - 0.16, w - t * 2, 0.02, d - t * 2, 0x4a9ab0);
+  // tangga masuk di sisi depan (+v)
+  bx(Lg, H, uc, v1 + 0.2, 0, Math.min(1.2, w - 0.4), 0.26, 0.4, rim);
+  // pancuran perunggu dari dinding
+  put(Lg, cyl(0.06, 0.08, 0.5, 12), 0xc0903a, at(H, spoutU, hgt + 0.55, v0 + 0.25), [PI / 2.6, 0, 0]);
+  put(Lg, sph(0.12, 14, 10), 0xd8b050, at(H, spoutU, hgt + 0.72, v0 + 0.08));
+}
+/** tungku roti tannur (kubah tanah liat) dengan mulut menghadap arah dirU (−1 / +1 pada sumbu u) */
+function tannur(Lg: L, H: HomeRoom, u: number, v: number, s: number, dirU: number) {
+  put(
+    Lg,
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.92, 0),
+        new THREE.Vector2(0.9, 0.45),
+        new THREE.Vector2(0.78, 0.85),
+        new THREE.Vector2(0.5, 1.12),
+        new THREE.Vector2(0.28, 1.22),
+        new THREE.Vector2(0.26, 1.3),
+      ].map((p) => p.multiplyScalar(s)),
+      24,
+    ),
+    0xa86a40,
+    at(H, u, 0, v),
+  );
+  put(Lg, new THREE.TorusGeometry(0.27 * s, 0.05 * s, 6, 16), 0x7a4a28, at(H, u, 1.3 * s, v), [PI / 2, 0, 0]);
+  // mulut tungku (gelap) + bara
+  put(Lg, cyl(0.32 * s, 0.32 * s, 0.06, 16), 0x2a120a, at(H, u + dirU * 0.86 * s, 0.42 * s, v), [0, 0, PI / 2]);
+  put(Lg, cyl(0.24 * s, 0.24 * s, 0.07, 14), 0xff7a2a, at(H, u + dirU * 0.84 * s, 0.4 * s, v), [0, 0, PI / 2]);
+  // alas bata
+  bx(Lg, H, u, v, 0, 2.0 * s, 0.12, 2.0 * s, 0x8a5a3a);
+}
+function bowl(Lg: L, H: HomeRoom, u: number, y: number, v: number, r: number, col: number, fill?: number) {
+  put(Lg, new THREE.SphereGeometry(r, 16, 8, 0, TAU, PI / 2, PI / 2), col, at(H, u, y + r, v));
+  if (fill !== undefined) put(Lg, cyl(r * 0.9, r * 0.9, 0.01, 14), fill, at(H, u, y + r * 0.7, v));
+}
+function steam(root: THREE.Group, anim: ((t: number) => void)[], H: HomeRoom, u: number, v: number, w: number, d: number, y: number) {
+  const N = 28,
+    pos = new Float32Array(N * 3),
+    seed = Array.from({ length: N }, (_, i) => [((i * 37) % 97) / 97, ((i * 61) % 89) / 89, ((i * 13) % 31) / 31] as const);
+  const g = new THREE.BufferGeometry();
+  const attr = new THREE.BufferAttribute(pos, 3);
+  g.setAttribute("position", attr);
+  const p = new THREE.Points(
+    g,
+    new THREE.PointsMaterial({ color: 0xf4ece0, size: 0.55, transparent: true, opacity: 0.18, depthWrite: false }),
+  );
+  p.frustumCulled = false;
+  root.add(p);
+  anim.push((t) => {
+    if (!root.visible) return;
+    for (let i = 0; i < N; i++) {
+      const [a, b, c] = seed[i]!,
+        k = (t * 0.18 + c) % 1;
+      pos[i * 3] = H.x + u + (a - 0.5) * w + Math.sin(t * 0.7 + i) * 0.12;
+      pos[i * 3 + 1] = HOME_Y + y + k * 1.6;
+      pos[i * 3 + 2] = H.z + v + (b - 0.5) * d;
+    }
+    attr.needsUpdate = true;
+  });
+}
+
+/** REVISI v60: sayap kamar mandi & dapur rumah biasa */
+function basicWings(Lg: L, Wg: L, H: HomeRoom, root: THREE.Group, anim: ((t: number) => void)[]) {
+  const ST = 0xcdb48a,
+    ST2 = 0xb89e74,
+    LP = 0x2a56a8,
+    WD = 0x8a5a30,
+    WD2 = 0x5a3a1c;
+  partition(Lg, H, -6.65, -1.4, 1.2, 0xe2caa2, 0xb88a5a, 0.95, 0x6a4422);
+  partition(Lg, H, 6.65, -3.4, -1.5, 0xe2caa2, 0xb88a5a, 0.95, 0x6a4422);
+  // ---- KAMAR MANDI: lantai ubin batu (di atas lantai papan), bak batu berair, tempayan, bangku handuk, rak kain
+  for (let i = 0; i < 9; i++)
+    for (let j = 0; j < 27; j++)
+      bx(Lg, H, -10.3 + i * 0.41 + 0.2, -5.3 + j * 0.405 + 0.2, 0.006, 0.38, 0.02, 0.375, (i + j) % 2 ? ST : ST2);
+  tub(Lg, Wg, H, -10.3, -7.6, -5.3, -2.9, 0.75, ST2, 0x2a5a7a, LP, -8.95);
+  steam(root, anim, H, -8.95, -4.1, 2.0, 1.8, 0.62);
+  jar(Lg, H, -10.0, -1.8, 1.25, 0xb06a3a);
+  put(Lg, cyl(0.03, 0.03, 0.8, 8), 0x6a4422, at(H, -9.75, 1.1, -1.8), [0, 0, 0.5]);
+  bowl(Lg, H, -9.55, 0.72, -1.8, 0.1, 0xb06a3a);
+  // bangku kayu + handuk linen terlipat
+  bx(Lg, H, -10.05, 1.25, 0.42, 0.8, 0.08, 2.0, WD);
+  for (const v of [0.4, 2.1]) bx(Lg, H, -10.05, v, 0, 0.7, 0.42, 0.1, WD2);
+  for (let k = 0; k < 3; k++) bx(Lg, H, -10.05, 0.7 + k * 0.5, 0.5, 0.55, 0.12, 0.4, [0xece4d2, 0xe0b048, 0xece4d2][k]!);
+  // rak kain (gantungan) dekat dinding depan
+  for (const u of [-9.2, -8.0]) put(Lg, cyl(0.04, 0.05, 1.6, 8), WD2, at(H, u, 0.8, 5.15));
+  put(Lg, cyl(0.03, 0.03, 1.3, 8), WD2, at(H, -8.6, 1.55, 5.15), [0, 0, PI / 2]);
+  bx(Lg, H, -8.6, 5.15, 0.8, 1.0, 0.74, 0.04, 0x7aa0c8);
+  // jendela kisi tinggi di dinding luar + saluran buang
+  bx(Lg, H, -10.47, 0.0, 2.7, 0.04, 0.8, 1.2, 0x9ac0e0);
+  for (let k = 0; k < 4; k++) bx(Lg, H, -10.44, -0.45 + k * 0.3, 2.7, 0.04, 0.8, 0.05, 0x5a3a20);
+  bx(Lg, H, -8.95, -2.55, 0.03, 0.18, 0.01, 0.3, 0x3a2a1a);
+  // ---- DAPUR: tungku tannur menyala, meja masak + hidangan, rak tembikar, bumbu gantung, batu giling, tempayan
+  tannur(Lg, H, 9.45, -4.4, 1.0, -1);
+  addFire(root, anim, ...at(H, 8.55, 0.42, -4.4), 0.3, true);
+  bx(Lg, H, 9.95, 0.4, 0, 1.1, 0.86, 3.6, 0xb08a60);
+  bx(Lg, H, 9.92, 0.4, 0.86, 1.2, 0.08, 3.7, 0x9a6a3a);
+  bx(Lg, H, 9.4, 0.4, 0.2, 0.02, 0.5, 3.4, 0x8a6a48);
+  bx(Lg, H, 9.8, -0.5, 0.94, 0.5, 0.03, 0.7, 0x7a4a28); // talenan
+  for (let k = 0; k < 3; k++) put(Lg, sph(0.07, 12, 8), 0xe8d8b0, at(H, 9.8, 1.0, -0.75 + k * 0.17), Z, [1, 0.7, 1]); // bawang
+  for (let k = 0; k < 3; k++) put(Lg, sph(0.17, 16, 10), 0xc8903a, at(H, 9.85, 1.02, 0.4 + k * 0.4), Z, [1, 0.45, 1]); // roti pipih
+  bowl(Lg, H, 9.8, 0.94, 1.75, 0.18, LP, 0xe8c070);
+  bowl(Lg, H, 9.75, 0.94, -1.1, 0.12, 0xb06a3a, 0x8a2a14);
+  for (const y of [1.6, 2.2]) {
+    bx(Lg, H, 10.25, 0.4, y, 0.42, 0.05, 3.2, 0x7a4a28);
+    for (let k = 0; k < 5; k++)
+      put(Lg, sph(0.13, 14, 10), [0xb06a3a, LP, 0xa8803a, 0xc8b088, 0xa05a30][(k + (y > 2 ? 2 : 0)) % 5]!, at(H, 10.25, y + 0.16, -0.9 + k * 0.65), Z, [1, 1.25, 1]);
+  }
+  for (let k = 0; k < 6; k++) {
+    const v = -1.0 + k * 0.6;
+    put(Lg, cyl(0.008, 0.008, 0.6, 3), 0xc8b088, at(H, 8.7, H.h - 0.45, v));
+    put(Lg, sph(0.09, 10, 8), k % 2 ? 0x6a8a3a : 0xe8dcc0, at(H, 8.7, H.h - 0.8, v), Z, [1, 1.4, 1]);
+  }
+  put(Lg, cyl(0.42, 0.46, 0.3, 18), 0x8a7a62, at(H, 7.9, 0.15, 4.5));
+  put(Lg, cyl(0.3, 0.32, 0.12, 16), 0x9a8a72, at(H, 7.9, 0.36, 4.5));
+  put(Lg, cyl(0.03, 0.03, 0.3, 6), 0x5a3a1c, at(H, 8.1, 0.55, 4.5));
+  jar(Lg, H, 10.0, 4.65, 1.2, 0xa05a30);
+  jar(Lg, H, 9.45, 5.05, 0.8, 0xb06a3a, 0xe0b048);
+}
+
+/** REVISI v60: sayap pemandian & dapur rumah mewah */
+function luxWings(Lg: L, Wg: L, H: HomeRoom, root: THREE.Group, anim: ((t: number) => void)[]) {
+  const GD = 0xe0b048,
+    LP = 0x2a4a9a,
+    MB = 0xf0e6d4,
+    WD = 0x8a5a30;
+  partition(Lg, H, -10.15, -3.7, -1.6, 0xf2e6cc, LP, 1.15, 0xc0903a);
+  partition(Lg, H, 10.15, -5.2, -2.2, 0xf2e6cc, LP, 1.15, 0xc0903a);
+  // ---- PEMANDIAN: lantai pualam bercatur, kolam berendam lazuardi bertepi emas + uap, bangku pualam, anglo dupa
+  for (let i = 0; i < 9; i++)
+    for (let j = 0; j < 42; j++)
+      bx(Lg, H, -13.8 + i * 0.41 + 0.2, -8.3 + j * 0.405 + 0.2, 0.034, 0.38, 0.02, 0.375, (i + j) % 2 ? MB : 0xd8ccb0);
+  tub(Lg, Wg, H, -13.6, -10.9, -8.3, -3.5, 0.7, MB, LP, GD, -12.25);
+  steam(root, anim, H, -12.25, -5.9, 2.2, 4.0, 0.56);
+  bx(Lg, H, -13.25, 2.25, 0, 0.7, 0.45, 3.2, MB);
+  bx(Lg, H, -13.25, 2.25, 0.45, 0.76, 0.05, 3.26, GD);
+  for (let k = 0; k < 3; k++) bx(Lg, H, -13.25, 1.2 + k * 1.05, 0.5, 0.55, 0.14, 0.7, [0xf4ece0, 0xa8302a, 0xf4ece0][k]!);
+  put(Lg, cyl(0.42, 0.26, 0.4, 16), 0xc0903a, at(H, -13.3, 0.9, 5.5));
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * TAU;
+    put(Lg, cyl(0.04, 0.04, 0.9, 6), 0x8a6a3a, at(H, -13.3 + Math.cos(a) * 0.28, 0.45, 5.5 + Math.sin(a) * 0.28));
+  }
+  addFire(root, anim, ...at(H, -13.3, 1.15, 5.5), 0.35, true);
+  plant(Lg, H, -11.0, 7.6);
+  // ---- DAPUR ISTANA KECIL: 2 tungku, meja masak panjang, rak panci tembaga, amfora, keranjang roti & buah
+  for (let i = 0; i < 9; i++)
+    for (let j = 0; j < 42; j++)
+      bx(Lg, H, 10.4 + i * 0.41 + 0.2, -8.3 + j * 0.405 + 0.2, 0.034, 0.38, 0.02, 0.375, (i + j) % 2 ? 0xc8a878 : 0xb89868);
+  for (const v of [-7.25, -5.0]) {
+    tannur(Lg, H, 13.0, v, 1.0, -1);
+    addFire(root, anim, ...at(H, 12.1, 0.42, v), 0.3, true);
+  }
+  bx(Lg, H, 13.27, 0.5, 0, 0.75, 0.9, 6.2, 0xd8c8a0);
+  bx(Lg, H, 13.22, 0.5, 0.9, 0.9, 0.08, 6.3, WD);
+  bx(Lg, H, 13.22, 0.5, 0.98, 0.92, 0.02, 6.3, GD);
+  for (let k = 0; k < 4; k++) put(Lg, sph(0.18, 16, 10), 0xc8903a, at(H, 13.2, 1.08, -2.0 + k * 0.42), Z, [1, 0.45, 1]);
+  bowl(Lg, H, 13.2, 1.0, 0.6, 0.24, GD);
+  for (let q = 0; q < 6; q++)
+    put(Lg, sph(0.07, 12, 8), [0xd8402a, 0x8ac040, 0xe8b020, 0x9a2a6a, 0xc8843a, 0xd8402a][q]!, at(H, 13.1 + (q % 3) * 0.1, 1.2, 0.5 + (q >> 1) * 0.08));
+  bowl(Lg, H, 13.2, 1.0, 1.6, 0.16, LP, 0xe8c070);
+  bx(Lg, H, 13.2, 2.6, 0.99, 0.6, 0.03, 0.9, 0x7a4a28);
+  put(Lg, cyl(0.03, 0.03, 6.0, 8), 0xc0903a, at(H, 13.3, 2.6, 0.5), [PI / 2, 0, 0]);
+  for (let k = 0; k < 6; k++) {
+    const v = -2.0 + k * 1.0;
+    put(Lg, cyl(0.008, 0.008, 0.4, 3), 0x5a3a1c, at(H, 13.3, 2.4, v));
+    put(Lg, new THREE.SphereGeometry(0.2, 14, 8, 0, TAU, PI / 2, PI / 2), 0xc8783a, at(H, 13.3, 2.18, v), [PI, 0, 0]);
+  }
+  for (let k = 0; k < 4; k++) jar(Lg, H, 13.3 - (k % 2) * 0.6, 6.0 + k * 0.6, 1.15 - (k % 2) * 0.25, k % 2 ? 0xb06a3a : 0xa05a30, GD);
+}
+
 function buildBasic(
   H: HomeRoom,
   root: THREE.Group,
@@ -248,8 +476,11 @@ function buildBasic(
     );
   for (let k = 0; k < 5; k++)
     bx(Lg, H, 6.05, -0.8 + k * 0.45, 1.36, 0.06, 0.28, 0.2, 0xb88a58, [0, 0, 0.15]);
+  const Wg: L = [];
+  basicWings(Lg, Wg, H, root, anim);
   const m = new THREE.Mesh(merge(Lg), mat);
   m.name = "home-basic";
+  root.add(waterMesh(Wg, anim));
   root.add(m);
   addFire(root, anim, ...at(H, tu + 0.22, 0.84, tv + 0.35), 0.28, true);
   addFire(root, anim, ...at(H, 5.9, 1.6, 4.5), 0.42, true);
@@ -288,16 +519,16 @@ function buildLux(
     bx(Lg, H, u, -H.hz + 0.16, 0, 0.5, H.h, 0.3, LP);
     bx(Lg, H, u, -H.hz + 0.18, H.h - 0.5, 0.62, 0.25, 0.36, GD);
   }
-  for (let k = 0; k < 14; k++) {
-    const u = -H.hx + 0.7 + k * ((H.hx * 2 - 1.4) / 13);
+  for (let k = 0; k < 20; k++) {
+    const u = -H.hx + 0.7 + k * ((H.hx * 2 - 1.4) / 19);
     put(Lg, cyl(0.16, 0.16, 0.04, 16), GD, at(H, u, H.h - 1.1, -H.hz + 0.05), [PI / 2, 0, 0]);
   }
   bx(Lg, H, 0, -H.hz + 0.06, H.h - 1.45, H.hx * 2, 0.7, 0.04, LP);
   // plafon berkaset cedar + roset emas
   bx(Lg, H, 0, 0, H.h, H.hx * 2 + 0.6, 0.2, H.hz * 2 + 0.6, 0x3a5aa8);
-  for (let k = -4; k <= 4; k++) bx(Lg, H, k * 2.5, 0, H.h - 0.32, 0.28, 0.3, H.hz * 2, 0x9a6a44);
+  for (let k = -5; k <= 5; k++) bx(Lg, H, k * 2.5, 0, H.h - 0.32, 0.28, 0.3, H.hz * 2, 0x9a6a44);
   for (let k = -3; k <= 3; k++) bx(Lg, H, 0, k * 2.5, H.h - 0.3, H.hx * 2, 0.26, 0.26, 0x8a5a3a);
-  for (let i = -4; i < 4; i++)
+  for (let i = -5; i < 5; i++)
     for (let j = -3; j < 3; j++)
       put(Lg, cyl(0.28, 0.28, 0.03, 16), GD, at(H, (i + 0.5) * 2.5, H.h - 0.05, (j + 0.5) * 2.5));
   // RANJANG BERKANOPI
@@ -309,7 +540,7 @@ function buildLux(
   bx(Lg, H, bu, bv + 0.6, 0.7, 3.06, 0.06, 2.7, 0x7a1c4a);
   bx(Lg, H, bu, bv + 0.6, 0.72, 3.08, 0.03, 0.25, GD);
   for (const a of [-0.7, 0.7])
-    put(Lg, sph(0.36, 20, 12), 0xf8f0e4, at(H, bu + a, 0.8, bv - 0.1), Z, [1.5, 0.5, 0.85]);
+    put(Lg, sph(0.36, 20, 12), 0xf8f0e4, at(H, bu + a * 0.75, 0.8, bv - 1.45), Z, [1.3, 0.5, 0.85]);
   for (const a of [-1, 1])
     for (const b of [-1, 1]) {
       put(Lg, cyl(0.07, 0.08, 2.9, 20), 0x7a4a28, at(H, bu + a * 1.55, 1.45, bv + b * 2.05));
@@ -400,14 +631,35 @@ function buildLux(
     0,
     0,
   ]);
+  const Wg: L = [];
+  luxWings(Lg, Wg, H, root, anim);
   const m = new THREE.Mesh(merge(Lg), mat);
   m.name = "home-lux";
+  root.add(waterMesh(Wg, anim));
   root.add(m);
   for (const [u, v] of lamps) addFire(root, anim, ...at(H, u, 1.98, v), 0.45, true);
   addFire(root, anim, ...at(H, -0.8, H.h - 2.1, 2.2), 0.6, true);
   const g = glowSprite(0xffc070, 11, 0.2);
   g.position.set(...at(H, 0, 3.6, 0));
   root.add(g);
+}
+
+/** REVISI v60: permukaan air bak (transparan, riak cahaya lembut) */
+function waterMesh(Wg: L, anim: ((t: number) => void)[]) {
+  const mat = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.82,
+    emissive: 0x0e3440,
+    depthWrite: false,
+  });
+  const m = new THREE.Mesh(merge(Wg), mat);
+  m.name = "home-water";
+  m.renderOrder = 2;
+  anim.push((t) => {
+    mat.emissiveIntensity = 0.85 + Math.sin(t * 1.7) * 0.15;
+  });
+  return m;
 }
 
 /** bangun kedua interior rumah (dipanggil sekali saat Jelajah Uruk dimulai) */
@@ -417,6 +669,31 @@ export function buildHomeInteriors(anim: ((t: number) => void)[]) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1a0c });
   buildBasic(HOMES[0]!, root, anim, mat);
   buildLux(HOMES[1]!, root, anim, mat);
+  // REVISI v60: cahaya hangat mengikuti jam kota — siang lembut + berkas cahaya jendela, malam jingga lampu minyak
+  const DAY = new THREE.Color(0x2a1a0c),
+    NIGHT = new THREE.Color(0x46280e);
+  const shafts: THREE.Sprite[] = [];
+  for (const [hi, u] of [
+    [0, -1.5],
+    [0, -10.2],
+    [1, -1.0],
+  ] as const) {
+    const R = HOMES[hi]!;
+    const g = glowSprite(0xfff0c8, hi ? 6 : 4, 0.16);
+    if (u < -10) g.position.set(R.x + u + 0.9, HOME_Y + 2.6, R.z);
+    else g.position.set(R.x + u, HOME_Y + 2.4, R.z - R.hz + 1.2);
+    root.add(g);
+    shafts.push(g);
+  }
+  let lastNight: boolean | null = null;
+  anim.push(() => {
+    const hr = civicView.hour,
+      night = hr >= 0 ? lightsOn(hr) : false;
+    if (night === lastNight) return;
+    lastNight = night;
+    mat.emissive.copy(night ? NIGHT : DAY);
+    for (const g of shafts) g.visible = !night;
+  });
   // REVISI v29: INTERIOR HD — plester dinding bertekstur (sapuan kapi, noda usia) di atas dado, lantai papan cedar
   //  berserat di rumah biasa, mozaik batu kapur di rumah mewah. Lapis 1–3 cm di depan permukaan + polygonOffset → tak berkedip.
   for (const [hi, base, dadoH] of [
