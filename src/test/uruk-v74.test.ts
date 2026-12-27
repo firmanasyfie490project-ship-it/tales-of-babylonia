@@ -145,7 +145,7 @@ describe("REVISI v74 — rumah sakit tertutup", () => {
 });
 
 describe("REVISI v74 — gerbang besi, tembok, tangga", () => {
-  it("malam: gerbang utama tertutup penuh, gerbang samping separuh (jalur nelayan tetap terbuka)", () => {
+  it("malam: gerbang utama & gerbang samping biasa tertutup, gerbang nelayan terangkat separuh", () => {
     expect(W.gateNightAt(22)).toBe(true);
     expect(W.gateNightAt(3)).toBe(true);
     expect(W.gateNightAt(12)).toBe(false);
@@ -160,10 +160,11 @@ describe("REVISI v74 — gerbang besi, tembok, tangga", () => {
     for (const lat of [-6, 0, 6]) expect(W.exploreFloor(...pt(main, lat))).toBeLessThan(W.BLOCK);
     W.setGatesShut(true);
     for (const lat of [-6, 0, 6]) expect(W.exploreFloor(...pt(main, lat))).toBe(W.BLOCK);
-    for (const g of sides) {
-      expect(W.exploreFloor(...pt(g, W.SIDE_GATE_SHUT * 3))).toBe(W.BLOCK);
-      expect(W.exploreFloor(...pt(g, -W.SIDE_GATE_SHUT * 3))).toBeLessThan(W.BLOCK);
-    }
+    // REVISI v75: gerbang nelayan terangkat separuh (bisa dilewati), gerbang samping lainnya tertutup penuh
+    for (const g of sides)
+      for (const lat of [-3, 3])
+        if (W.isFishGate(g)) expect(W.exploreFloor(...pt(g, lat))).toBeLessThan(W.BLOCK);
+        else expect(W.exploreFloor(...pt(g, lat))).toBe(W.BLOCK);
     // rute nelayan yang melewati gerbang samping memakai separuh yang terbuka? (jalur ≥ 1 titik melintas tembok terbuka)
     const fish = urukRoutes().fish;
     let blocked = 0;
@@ -221,7 +222,7 @@ describe("REVISI v74 — gerbang besi, tembok, tangga", () => {
     expect(W.exploreFloor(ox, oz)).toBe(W.BLOCK);
   });
   it(
-    "scene kota: jeruji besi di semua gerbang turun malam & naik siang",
+    "scene kota: jeruji besi turun malam (gerbang nelayan separuh) & naik siang",
     { timeout: 120000 },
     async () => {
       stubCanvas();
@@ -231,15 +232,18 @@ describe("REVISI v74 — gerbang besi, tembok, tangga", () => {
       buildUrukCity(root, anim, 1, () => new THREE.MeshBasicMaterial());
       const leaves: THREE.Object3D[] = [];
       root.traverse((o) => o.name.startsWith("uruk-gate-iron") && leaves.push(o));
-      expect(leaves.length).toBe(1 + 2 * (W.GATES.length - 1));
+      // REVISI v75: satu jeruji selebar gerbang di tiap gerbang
+      expect(leaves.length).toBe(W.GATES.length);
       civicView.hour = 12;
       for (let k = 0; k < 3; k++) for (const a of anim) a(k * 0.05);
       const up = leaves.map((l) => l.position.y);
       civicView.hour = 23;
       for (let k = 0; k < 120; k++) for (const a of anim) a(1 + k * 0.1);
       const down = leaves.map((l) => l.position.y);
-      const lowered = up.filter((y, i) => y - down[i]! > 5).length;
-      expect(lowered).toBe(1 + (W.GATES.length - 1));
+      const drop = up.map((y, i) => y - down[i]!);
+      // gerbang utama & gerbang samping biasa turun penuh; gerbang nelayan hanya turun separuh (masih bisa dilewati)
+      expect(drop.filter((d) => d > 8).length).toBe(W.GATES.length - 1);
+      expect(drop.filter((d) => d > 3 && d < 6).length).toBe(1);
       civicView.hour = -1;
     },
   );
