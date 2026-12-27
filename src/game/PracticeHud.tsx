@@ -962,7 +962,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
                       <path d={`M${mx - 2},${mz - 2} L${mx + 2},${mz + 2} M${mx + 2},${mz - 2} L${mx - 2},${mz + 2}`} stroke="#ffb0a0" strokeWidth={1} />
                     </g>
                   );
-                const col = p.k === "hospital" ? "#6ee7a0" : p.k === "barracks" ? "#ff7060" : p.k === "admin" ? "#7fc0ff" : "#f0d8ff";
+                const col = p.k === "hospital" ? "#6ee7a0" : p.k === "barracks" ? "#ff7060" : p.k === "granary" ? "#e8d070" : p.k === "tavern" ? "#ff9ad0" : p.k === "crafts" ? "#ffb070" : p.k === "admin" ? "#7fc0ff" : "#f0d8ff";
                 return <circle key={`poi${i}`} cx={mx} cy={mz} r={2.6} fill={col} stroke="#000" strokeWidth={0.6} />;
               })}
               <circle cx={kx} cy={kz} r={2.5} fill="#ff6060" />
