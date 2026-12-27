@@ -1,5 +1,6 @@
 // REVISI v70 — FASILITAS UMUM URUK & JALAN PERBATASAN (ditambahkan pada open world Arena Enkidu / Uruk)
-//  · RUMAH SAKIT URUK  : bangsal beratap (6 ranjang linen, rak guci obat, meja tabib Rukkhadevata), kebun herbal & sumur
+//  · RUMAH SAKIT URUK  : REVISI v74 gedung TERTUTUP beratap tinggi (kubah lazuardi, clerestory, serambi bertiang);
+//                        ruang dalam (IGD, apotek, rawat jalan/inap, administrasi, ruang istirahat) di urukHospital.ts
 //  · BARAK MILITER     : lapangan latihan (boneka jerami, sasaran panah), 3 tenda prajurit, pondok komandan, rak senjata,
 //                        tiang panji — tempat kerja Arthur & Heracles, markas barisan Il Capitano
 //  · BARISAN CAPITANO  : 24 prajurit dalam SATU InstancedMesh, mengikuti rencana jalan Capitano (squadPlan) — siang berbaris
@@ -97,71 +98,22 @@ function facStaff(
 }
 
 /** rak kayu bertingkat berisi guci / tablet di sepanjang sumbu terpanjang kotak b */
-function shelfRack(
-  B: ReturnType<typeof frameWriter>,
-  b: W.FacSolid,
-  y0: number,
-  front: 1 | -1,
-  jar: number[],
-) {
-  const alongT = b.ht > b.hu,
-    len = (alongT ? b.ht : b.hu) * 2,
-    dep = (alongT ? b.hu : b.ht) * 2;
-  const P = (a: number, d: number): [number, number] =>
-    alongT ? [b.u + d, b.t + a] : [b.u + a, b.t + d];
-  const BX = (a: number, d: number, y: number, wl: number, h: number, wd: number, col: number) => {
-    const [u, t] = P(a, d);
-    if (alongT) B.box(u, t, y, wl, h, wd, col);
-    else B.box(u, t, y, wd, h, wl, col);
-  };
-  // punggung, sisi, 4 papan
-  BX(0, -front * (dep / 2 - 0.04), y0 + b.h / 2, len, b.h, 0.06, 0x5e3e22);
-  for (const e of [-1, 1]) BX(e * (len / 2 - 0.05), 0, y0 + b.h / 2, 0.08, b.h, dep, 0x6a4428);
-  const nS = 4;
-  for (let k = 0; k < nS; k++) {
-    const yy = y0 + 0.12 + (k * (b.h - 0.3)) / (nS - 1);
-    BX(0, 0, yy, len - 0.1, 0.05, dep, 0x8a5a32);
-    if (k === nS - 1) continue;
-    const n = Math.floor((len - 0.4) / 0.34);
-    for (let i = 0; i < n; i++) {
-      const a = -len / 2 + 0.3 + i * 0.34;
-      const [u, t] = P(a, front * 0.02);
-      const c = jar[(i + k * 3) % jar.length]!;
-      if ((i + k) % 4 === 3) B.box(u, t, yy + 0.12, 0.22, 0.2, 0.22, 0xd8c8a0);
-      else B.geo(cyl(0.09, 0.11, 0.24 + ((i * 7 + k) % 3) * 0.05, 8), u, t, yy + 0.16, c);
-    }
-  }
-}
-
-function buildHospital(
-  F: W.Facility,
-  L: THREE.BufferGeometry[],
-  Lroof: THREE.BufferGeometry[],
-  fires: V3[],
-) {
+function buildHospital(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
   const yaw = CITY_ROT - F.a,
     at = (u: number, t: number) => W.toWorld(...W.facPoint(F, u, t));
-  const B = frameWriter(L, at, yaw),
-    RF = frameWriter(Lroof, at, yaw);
+  const B = frameWriter(L, at, yaw);
   const WASH = 0xf2e8d4,
-    WASH2 = 0xf6f0e2,
-    DADO = 0x8aa88a,
+    WASH2 = 0xfaf4e8,
     WOOD = 0x7a5432,
     WOOD2 = 0x5e3e22,
-    LINEN = 0xf6f2e8,
     LAPIS = 0x2a5aa0,
     GREEN = 0x4a8a4a,
-    GOLD = 0xe0b048;
-  const JAR = [0xb8704a, 0x8a5a3a, 0x5a8a5a, 0xd8c8a0, 0x2a5aa0, 0xa8643a];
-  // halaman berpaving (top CY+0.02) & lantai gedung (top CY+0.035) — bidang bertingkat, tidak berkedip
+    GOLD = 0xe0b048,
+    STONE = 0xd8c8a8;
+  // halaman berpaving (top CY+0.02) + jalan setapak gerbang → pintu (keramik krem bergaris lazuardi)
   B.box(0, 0, CY + 0.005, 60.4, 0.03, 30.6, 0xd8c4a0);
-  B.box(3, 0, CY + 0.02, 53.2, 0.03, 22.2, 0xe8dcc4);
-  // jalan setapak gerbang → pintu
   B.box(-11.8, 0, CY + 0.012, 3.4, 0.03, 6.8, 0xeadcc0);
-  // permadani hijau di ruang konsultasi & jalur bangsal
-  for (const c of [-2.6, 8.6]) B.box(c, 21, CY + 0.045, 3.2, 0.02, 5.4, 0x3e6a4a);
-  B.box(3, -17.8, CY + 0.045, 9.4, 0.02, 19, 0xd8ccb0);
-  const y0 = CY + 0.035;
+  for (const e of [-1, 1]) B.box(-11.8, e * 1.6, CY + 0.016, 3.4, 0.02, 0.14, LAPIS);
   for (const b of F.solids) {
     const wt = b.ht * 2,
       du = b.hu * 2;
@@ -174,102 +126,14 @@ function buildHospital(
       B.box(b.u, b.t, CY + b.h + 0.12, wt + 0.2, 0.24, du + 0.2, GOLD);
       B.geo(cyl(0.36, 0.22, 0.5, 10), b.u, b.t, CY + b.h + 0.5, 0x8a6a3a);
       fires.push(B.Q(b.u, b.t, CY + b.h + 0.78));
-    } else if (b.kind === "wall" || b.kind === "inwall") {
-      const ext = b.kind === "wall";
-      B.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, ext ? WASH : WASH2);
-      B.box(b.u, b.t, CY + 0.6, wt + 0.05, 1.2, du + 0.05, ext ? 0xc8a070 : DADO);
-      B.box(b.u, b.t, CY + 3.8, wt + 0.04, 0.22, du + 0.04, ext ? LAPIS : GREEN);
-      if (ext) B.box(b.u, b.t, CY + b.h + 0.1, wt + 0.2, 0.2, du + 0.2, 0xf6eedc);
-      // jendela: relung gelap + kisi cedar di kedua muka dinding luar, tiap 4 m
-      if (ext) {
-        const alongT = b.ht > b.hu,
-          len = alongT ? wt : du;
-        for (let a = -len / 2 + 2; a <= len / 2 - 2; a += 4) {
-          // tak ada jendela di pertemuan dinding sekat
-          const ta = alongT ? b.t + a : 0,
-            ua = alongT ? 0 : b.u + a;
-          if (
-            alongT
-              ? Math.abs(Math.abs(ta) - 9) < 1.3
-              : Math.abs(ua - 1) < 1.3 || Math.abs(ua - 3) < 1.3
-          )
-            continue;
-          for (const e of [-1, 1]) {
-            const off = (alongT ? b.hu : b.ht) + 0.03;
-            const u = alongT ? b.u + e * off : b.u + a,
-              t = alongT ? b.t + a : b.t + e * off;
-            if (alongT) {
-              B.box(u, t, CY + 2.7, 1.3, 1.2, 0.03, 0x2a1e14);
-              B.box(u + e * 0.02, t, CY + 3.34, 1.5, 0.1, 0.04, WOOD);
-              B.box(u + e * 0.02, t, CY + 2.06, 1.5, 0.1, 0.06, 0xf6eedc);
-              for (const k of [-0.4, 0, 0.4])
-                B.box(u + e * 0.02, t + k, CY + 2.7, 0.06, 1.2, 0.04, WOOD);
-            } else {
-              B.box(u, t, CY + 2.7, 0.03, 1.2, 1.3, 0x2a1e14);
-              B.box(u, t + e * 0.02, CY + 3.34, 0.04, 0.1, 1.5, WOOD);
-              B.box(u, t + e * 0.02, CY + 2.06, 0.06, 0.1, 1.5, 0xf6eedc);
-              for (const k of [-0.4, 0, 0.4])
-                B.box(u + k, t + e * 0.02, CY + 2.7, 0.04, 1.2, 0.06, WOOD);
-            }
-          }
-        }
-      }
-    } else if (b.kind === "counter") {
-      B.box(b.u, b.t, y0 + b.h / 2, wt, b.h, du, WOOD);
-      B.box(b.u, b.t, y0 + b.h + 0.03, wt + 0.12, 0.06, du + 0.12, 0xb88a5a);
-      B.box(b.u, b.t - b.ht - 0.02, y0 + 0.55, 0.03, 0.4, du - 0.4, LAPIS);
-      for (let k = 0; k < 4; k++)
-        B.box(b.u - 1.8 + k * 1.2, b.t, y0 + b.h + 0.09, 0.3, 0.06, 0.42, 0xc89a6a);
-    } else if (b.kind === "rack") {
-      shelfRack(
-        B,
-        b,
-        y0,
-        b.u > 12 ? -1 : b.t > 25 ? -1 : b.u < -7 ? 1 : b.u < 1 && b.u > 0 ? -1 : 1,
-        JAR,
-      );
-    } else if (b.kind === "bench") {
-      B.box(b.u, b.t, y0 + 0.42, wt, 0.08, du, 0x8a5a32);
-      for (const e of [-1, 1])
-        B.box(b.u + e * (b.hu - 0.25), b.t, y0 + 0.19, wt - 0.1, 0.38, 0.12, WOOD2);
-    } else if (b.kind === "desk") {
-      B.box(b.u, b.t, y0 + b.h - 0.04, wt, 0.08, du, 0x9a6a42);
-      for (const eu of [-1, 1])
-        for (const et of [-1, 1])
-          B.box(
-            b.u + eu * (b.hu - 0.1),
-            b.t + et * (b.ht - 0.1),
-            y0 + (b.h - 0.08) / 2,
-            0.1,
-            b.h - 0.08,
-            0.1,
-            WOOD2,
-          );
-      // alat medis: lumpang, mangkuk ramuan, guci, gulungan resep
-      B.geo(cyl(0.12, 0.09, 0.14, 10), b.u, b.t - b.ht * 0.4, y0 + b.h + 0.07, 0x8a7a6a);
-      B.geo(cyl(0.015, 0.02, 0.22, 5), b.u + 0.05, b.t - b.ht * 0.4, y0 + b.h + 0.18, WOOD, 0.5);
-      B.geo(sph(0.11, 10, 6), b.u - 0.25, b.t + b.ht * 0.3, y0 + b.h + 0.05, GREEN);
-      B.geo(cyl(0.08, 0.1, 0.22, 8), b.u + 0.3, b.t + b.ht * 0.35, y0 + b.h + 0.11, 0xb8704a);
-      B.geo(cyl(0.04, 0.04, 0.45, 8), b.u, b.t + b.ht * 0.6, y0 + b.h + 0.04, 0xeadcc0, 0, PI / 2);
-    } else if (b.kind === "bed") {
-      const headLow = b.t < -17.75; // deret A: kepala di dinding sisi (t kecil)
-      const hT = headLow ? b.t - b.ht + 0.3 : b.t + b.ht - 0.3;
-      for (const eu of [-1, 1])
-        for (const et of [-1, 1])
-          B.box(
-            b.u + eu * (b.hu - 0.06),
-            b.t + et * (b.ht - 0.06),
-            y0 + 0.22,
-            0.08,
-            0.44,
-            0.08,
-            WOOD2,
-          );
-      B.box(b.u, b.t, y0 + 0.4, wt, 0.1, du, WOOD);
-      B.box(b.u, b.t, y0 + 0.52, wt - 0.08, 0.14, du - 0.08, LINEN);
-      B.box(b.u, hT, y0 + 0.64, 0.5, 0.1, du - 0.2, 0xffffff);
-      B.box(b.u, headLow ? b.t - b.ht + 0.04 : b.t + b.ht - 0.04, y0 + 0.55, 0.08, 0.9, du, WOOD);
-    } else if (b.kind === "herb") {
+    } else if (b.kind === "pillar") {
+      // tiang serambi: alas batu, batang lazuardi bergelang emas, kepala tiang roset
+      B.box(b.u, b.t, CY + 0.3, wt + 0.2, 0.6, du + 0.2, STONE);
+      B.geo(cyl(0.34, 0.38, b.h - 1.1, 16), b.u, b.t, CY + 0.6 + (b.h - 1.1) / 2, LAPIS);
+      for (const k of [1.4, 2.8, 4.0]) B.geo(cyl(0.4, 0.4, 0.08, 16), b.u, b.t, CY + k, GOLD);
+      B.box(b.u, b.t, CY + b.h - 0.25, wt + 0.3, 0.5, du + 0.3, WASH2);
+    } else if (b.kind === "hosp") hospBody(B, b, fires);
+    else if (b.kind === "herb") {
       B.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, 0x9a6a42);
       B.box(b.u, b.t, CY + b.h - 0.02, wt - 0.2, 0.06, du - 0.2, 0x5a3e22);
       for (let a = -b.ht + 0.5; a < b.ht - 0.3; a += 0.7)
@@ -288,108 +152,183 @@ function buildHospital(
       B.box(b.u, b.t, CY + 2.4, 1.8, 0.12, 0.14, WOOD);
     }
   }
-  // selimut pasien (ranjang terisi) — hijau herbal pucat menutupi badan
-  for (const [u, t, low] of HOSP_PATIENTS) {
-    const fT = low ? -24.3 : -11.35,
-      dir = low ? -1 : 1;
-    B.box(u, fT + dir * 0.78, y0 + 0.66, 1.4, 0.16, 0.86, 0xb8d0b0);
-    void t;
-  }
-  // lampu minyak dinding (api kecil) di tiap ruang
-  for (const [u, t] of [
-    [-4, 8.2],
-    [-4, -8.2],
-    [7.6, -0.0],
-    [-7.4, -12.5],
-    [13.4, -18],
-    [-2.6, 26],
-    [8.6, 26],
-  ] as const) {
-    B.geo(cyl(0.12, 0.08, 0.14, 8), u, t, CY + 2.1, 0x8a6a3a);
-    fires.push(B.Q(u, t, CY + 2.18));
-  }
-  // kursi (tabib, pasien konsultasi, perawat jaga)
-  for (const [u, t] of [
-    [-6.35, -17.5],
-    [-2.6, 24.35],
-    [8.6, 24.35],
-    [-2.6, 21.85],
-    [8.6, 21.85],
-  ] as const) {
-    B.box(u, t, y0 + 0.21, 0.46, 0.42, 0.46, WOOD2);
-    B.box(u, t, y0 + 0.45, 0.5, 0.06, 0.5, 0x3e6a4a);
-  }
-  // papan nama di atas pintu depan: lazuardi berbingkai emas + lambang daun hijau
-  B.box(-8.85, 0, CY + 4.6, 4.2, 0.9, 0.08, LAPIS);
-  B.box(-8.9, 0, CY + 4.6, 4.4, 0.12, 0.06, GOLD);
-  B.geo(sph(0.28, 10, 6), -8.92, 0, CY + 4.6, GREEN);
-  // ATAP datar gedung (disembunyikan saat pemain di dalam) + tembok pembatas atap & ujung balok kayu
-  RF.box(3, 0, CY + 5.55, 54.6, 0.3, 23.6, 0xd8c8a8);
+  // atap serambi (kanopi cedar di atas 2 tiang) + papan nama besar + obor kiri-kanan pintu
+  B.box(-9.6, 0, CY + 5.35, 9.4, 0.3, 2.6, 0x8a5a32);
+  B.box(-9.6, 0, CY + 5.55, 9.6, 0.12, 2.8, GOLD);
+  for (let t = -4.4; t <= 4.4; t += 0.8)
+    B.geo(cyl(0.07, 0.07, 2.6, 6), -9.6, t, CY + 5.2, WOOD2, PI / 2);
+  B.box(-8.62, 0, CY + 6.5, 6.2, 1.5, 0.1, LAPIS);
+  B.box(-8.66, 0, CY + 6.5, 6.5, 0.12, 0.06, GOLD);
+  B.box(-8.66, 0, CY + 7.28, 6.5, 0.08, 0.06, GOLD);
+  B.box(-8.66, 0, CY + 5.72, 6.5, 0.08, 0.06, GOLD);
+  B.geo(sph(0.42, 12, 8), -8.7, -2.2, CY + 6.5, GREEN);
+  B.geo(sph(0.42, 12, 8), -8.7, 2.2, CY + 6.5, GREEN);
+  // tulisan simbolik (garis-garis emas) di papan
+  for (let k = -1.2; k <= 1.2; k += 0.4) B.box(-8.7, k, CY + 6.5, 0.22, 0.6, 0.04, 0xf6e6b8);
   for (const e of [-1, 1]) {
-    RF.box(3, e * 27.05, CY + 5.95, 0.4, 0.5, 23.6, 0xe8dcc0);
-    RF.box(3 + e * 11.55, 0, CY + 5.95, 54.6, 0.5, 0.4, 0xe8dcc0);
+    B.geo(cyl(0.12, 0.08, 0.22, 8), -8.75, e * 2.4, CY + 3.0, 0x8a6a3a);
+    fires.push(B.Q(-8.85, e * 2.4, CY + 3.18));
   }
-  for (let t = -26; t <= 26; t += 1.6)
-    RF.geo(cyl(0.11, 0.11, 0.7, 6), -8.75, t, CY + 5.2, WOOD2, PI / 2);
-}
-/** ranjang yang ditempati pasien (u, t, deret A?) — dipakai selimut & staf */
-const HOSP_PATIENTS: [number, number, boolean][] = [
-  [-6, -25.3, true],
-  [0, -25.3, true],
-  [3, -25.3, true],
-  [6, -25.3, true],
-  [12, -25.3, true],
-  [-3, -10.3, false],
-  [0, -10.3, false],
-  [10, -10.3, false],
-  [13, -10.3, false],
-];
-/** staf rumah sakit: always (pasien rawat inap, pengawal gerbang), day (06–18), night (18–06) */
-function hospitalStaff(F: W.Facility) {
-  const always: StaffSpec[] = [],
-    day: StaffSpec[] = [],
-    night: StaffSpec[] = [];
-  const Y = CY + 0.035,
-    BED = Y + 0.6,
-    SEAT = Y + 0.12;
-  for (const [u, , low] of HOSP_PATIENTS)
-    facStaff(
-      F,
-      always,
-      u,
-      low ? -24.45 : -11.2,
-      BED,
+  // pintu ganda cedar berpaku perunggu (tertutup; tombol MASUK membuka ruang dalam)
+  B.box(-8.55, 0, CY + 1.9, 3.6, 3.8, 0.12, WOOD);
+  for (const e of [-1, 1]) {
+    B.box(-8.6, e * 0.82, CY + 1.85, 1.56, 3.5, 0.08, 0x6a4428);
+    for (let k = 0; k < 5; k++)
+      for (const q of [-0.45, 0, 0.45])
+        B.geo(sph(0.045, 6, 4), -8.66, e * 0.82 + q, CY + 0.5 + k * 0.7, 0xc89a4a);
+    B.geo(
+      new THREE.TorusGeometry(0.12, 0.025, 5, 12),
+      -8.68,
+      e * 0.18,
+      CY + 1.7,
+      0xc89a4a,
       0,
-      low ? 1 : -1,
-      "patient",
-      false,
-      "idle",
-      true,
+      PI / 2,
     );
-  // 1 PRAJURIT menjaga gerbang rumah sakit (menghadap jalan melingkar)
-  facStaff(F, always, -14.3, 3.1, CY + 0.02, -1, 0, "guard", false, "spear");
-  // --- SIANG: perawat bangsal (merawat pasien dengan mangkuk ramuan), meja jaga, pendaftaran, peracik obat,
-  //     2 tabib konsultasi + pasiennya, pasien antre di bangku
-  facStaff(F, day, 3.95, -23.7, Y, -0.6, -1, "nurse", false, "hold");
-  facStaff(F, day, -6, -12.25, Y, 0, 1, "nurse", false, "hold");
-  facStaff(F, day, 10.9, -12.3, Y, -0.7, 1, "nurse", false, "gesture");
-  facStaff(F, day, -6.35, -17.5, SEAT, -1, 0, "nurse", true, "write");
-  facStaff(F, day, -3, 6.3, Y, 0, -1, "nurse", false, "write");
-  facStaff(F, day, 6.35, 0, Y, 1, 0, "nurse", false, "count");
-  for (const c of [-2.6, 8.6]) {
-    facStaff(F, day, c, 24.35, SEAT, 0, -1, "doctor", true, c < 0 ? "write" : "gesture");
-    facStaff(F, day, c, 21.85, SEAT, 0, 1, "patient", true, "listen");
   }
-  for (const u of [-6, -4.4, -2.6]) facStaff(F, day, u, -8.3, SEAT, 0, 1, "patient", true, "idle");
-  facStaff(F, day, -4.5, -5.3, SEAT, 0, 1, "patient", true, "listen");
-  // --- MALAM (shift malam): perawat jaga di meja bangsal & berkeliling ranjang, tabib jaga di ruang konsultasi 1,
-  //     perawat pendaftaran
-  facStaff(F, night, -6.35, -17.5, SEAT, -1, 0, "nurse", true, "write");
-  facStaff(F, night, 6.9, -23.6, Y, -0.6, -1, "nurse", false, "hold");
-  facStaff(F, night, -2.6, 24.35, SEAT, 0, -1, "doctor", true, "read");
-  facStaff(F, night, -3, 6.3, Y, 0, -1, "nurse", false, "read");
-  facStaff(F, night, -6, -8.3, SEAT, 0, 1, "patient", true, "idle");
-  return { always, day, night };
+  B.box(-8.58, 0, CY + 3.95, 4.0, 0.3, 0.2, GOLD);
+}
+/** badan gedung rumah sakit (tertutup): alas batu, dinding plester bertiang semu, jendela kisi, parapet bergerigi,
+ *  ATAP lebih tinggi: atap datar CY+8.6 + bangunan clerestory tengah CY+11 + kubah lazuardi ber-ujung emas di depan */
+function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]) {
+  const WASH = 0xf2e8d4,
+    LAPIS = 0x2a5aa0,
+    GOLD = 0xe0b048,
+    WOOD = 0x7a5432,
+    TERRA = 0xc8a070,
+    u0 = b.u - b.hu,
+    u1 = b.u + b.hu,
+    t0 = b.t - b.ht,
+    t1 = b.t + b.ht,
+    H = b.h;
+  const wt = b.ht * 2,
+    du = b.hu * 2;
+  // alas batu & badan
+  B.box(b.u, b.t, CY + 0.35, wt + 0.5, 0.7, du + 0.5, 0xc8b490);
+  B.box(b.u, b.t, CY + H / 2, wt, H, du, WASH);
+  // pita dado tanah liat, pita lazuardi, pita emas tipis, kornis
+  B.box(b.u, b.t, CY + 1.0, wt + 0.06, 0.6, du + 0.06, TERRA);
+  B.box(b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, LAPIS);
+  B.box(b.u, b.t, CY + 4.82, wt + 0.07, 0.06, du + 0.07, GOLD);
+  B.box(b.u, b.t, CY + H - 0.2, wt + 0.4, 0.4, du + 0.4, 0xfaf4e8);
+  // tiang semu (relung khas Mesopotamia) di semua sisi + jendela kisi di antaranya
+  const sides: [number, number, number, number][] = [
+    // [titik tengah u, t, arah normal u, t]
+    [u0, 0, -1, 0],
+    [u1, 0, 1, 0],
+    [0, t0, 0, -1],
+    [0, t1, 0, 1],
+  ];
+  for (const [su, st, nu, nt] of sides) {
+    const alongT = nu !== 0,
+      len = alongT ? wt : du;
+    for (let a = -len / 2 + 1.5; a <= len / 2 - 1.4; a += 4.5) {
+      const u = alongT ? su + nu * 0.18 : b.u + a,
+        t = alongT ? b.t + a : st + nt * 0.18;
+      B.box(u, t, CY + H / 2, alongT ? 0.8 : 0.36, H - 0.4, alongT ? 0.36 : 0.8, 0xf8f0e0);
+      // jendela di tengah relung berikutnya
+      const a2 = a + 2.25;
+      if (a2 > len / 2 - 1.5) continue;
+      if (alongT && nu < 0 && Math.abs(a2) < 4.6) continue; // serambi pintu
+      const wu = alongT ? su + nu * 0.04 : b.u + a2,
+        wtt = alongT ? b.t + a2 : st + nt * 0.04;
+      for (const yy of [2.7, 6.4]) {
+        const hh = yy < 4 ? 1.9 : 1.3;
+        B.box(wu, wtt, CY + yy, alongT ? 1.4 : 0.04, hh, alongT ? 0.04 : 1.4, 0x22303c);
+        B.box(
+          wu + nu * 0.03,
+          wtt + nt * 0.03,
+          CY + yy + hh / 2 + 0.08,
+          alongT ? 1.7 : 0.1,
+          0.16,
+          alongT ? 0.1 : 1.7,
+          WOOD,
+        );
+        B.box(
+          wu + nu * 0.05,
+          wtt + nt * 0.05,
+          CY + yy - hh / 2 - 0.08,
+          alongT ? 1.7 : 0.16,
+          0.12,
+          alongT ? 0.16 : 1.7,
+          0xfaf4e8,
+        );
+        for (const k of [-0.45, 0, 0.45])
+          B.box(
+            wu + nu * 0.04 + (alongT ? 0 : k),
+            wtt + nt * 0.04 + (alongT ? k : 0),
+            CY + yy,
+            alongT ? 0.06 : 0.05,
+            hh,
+            alongT ? 0.05 : 0.06,
+            WOOD,
+          );
+        B.box(
+          wu + nu * 0.04,
+          wtt + nt * 0.04,
+          CY + yy,
+          alongT ? 1.4 : 0.05,
+          0.06,
+          alongT ? 0.05 : 1.4,
+          WOOD,
+        );
+      }
+    }
+  }
+  // parapet bergerigi bertingkat di keliling atap
+  const mer = (u: number, t: number, alongT: boolean) => {
+    B.box(u, t, CY + H + 0.35, alongT ? 0.8 : 0.5, 0.7, alongT ? 0.5 : 0.8, 0xf6eedc);
+    B.box(u, t, CY + H + 0.85, alongT ? 0.5 : 0.5, 0.3, alongT ? 0.5 : 0.5, 0xf6eedc);
+  };
+  for (let t = t0 + 0.6; t <= t1 - 0.5; t += 1.5) {
+    mer(u0 + 0.25, t, true);
+    mer(u1 - 0.25, t, true);
+  }
+  for (let u = u0 + 1.8; u <= u1 - 1.6; u += 1.5) {
+    mer(u, t0 + 0.25, false);
+    mer(u, t1 - 0.25, false);
+  }
+  // bangunan atas (clerestory) — atap lebih tinggi & berlapis
+  const cu = b.u + 0.5,
+    cH = 2.6;
+  B.box(cu, 0, CY + H + cH / 2, 36, cH, 13, 0xf6ecdc);
+  B.box(cu, 0, CY + H + cH - 0.12, 36.6, 0.24, 13.6, 0xfaf4e8);
+  B.box(cu, 0, CY + H + 0.9, 36.1, 0.2, 13.1, LAPIS);
+  for (let t = -16.5; t <= 16.5; t += 3)
+    for (const e of [-1, 1]) B.box(cu + e * 6.53, t, CY + H + 1.6, 0.04, 0.9, 1.4, 0x22303c);
+  for (let t = -17.6; t <= 17.6; t += 1.6)
+    for (const e of [-1, 1]) B.box(cu + e * 6.3, t, CY + H + cH + 0.3, 0.45, 0.6, 0.6, 0xf6eedc);
+  // kubah lazuardi berujung emas + lambang daun di menara kecil depan
+  const du0 = u0 + 4.2;
+  B.geo(cyl(2.2, 2.4, 2.2, 20), du0, 0, CY + H + cH + 1.1, 0xf6ecdc);
+  B.geo(cyl(2.45, 2.45, 0.2, 20), du0, 0, CY + H + cH + 2.25, GOLD);
+  B.geo(
+    new THREE.SphereGeometry(2.15, 20, 12, 0, PI * 2, 0, PI / 2),
+    du0,
+    0,
+    CY + H + cH + 2.3,
+    LAPIS,
+  );
+  B.geo(cyl(0.06, 0.12, 1.4, 8), du0, 0, CY + H + cH + 5.1, GOLD);
+  B.geo(sph(0.3, 10, 8), du0, 0, CY + H + cH + 5.9, GOLD);
+  B.geo(sph(0.35, 10, 8), du0 - 2.42, 0, CY + H + cH + 1.2, 0x4a8a4a);
+  // lampu minyak di sudut atap
+  for (const [u, t] of [
+    [u0 + 0.3, t0 + 0.3],
+    [u0 + 0.3, t1 - 0.3],
+    [u1 - 0.3, t0 + 0.3],
+    [u1 - 0.3, t1 - 0.3],
+  ] as const) {
+    B.geo(cyl(0.2, 0.14, 0.3, 8), u, t, CY + H + 1.2, 0x8a6a3a);
+    fires.push(B.Q(u, t, CY + H + 1.42));
+  }
+  void du;
+}
+/** staf luar rumah sakit: 1 prajurit di gerbang halaman (staf medis kini di ruang dalam) */
+function hospitalStaff(F: W.Facility) {
+  const always: StaffSpec[] = [];
+  facStaff(F, always, -14.3, 3.1, CY + 0.02, -1, 0, "guard", false, "spear");
+  return { always };
 }
 
 function buildBarracks(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
@@ -488,6 +427,20 @@ function buildBarracks(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
       if (b.kind === "hut") {
         B.box(fu - 0.05, b.t, y0 + 3.05, 2.4, 0.5, 0.08, GOLD);
       }
+      // REVISI v74 HD: parapet bergerigi bertingkat di atap, pilaster semu di muka depan, obor dinding di pintu
+      for (let a = -b.ht + 0.4; a <= b.ht - 0.3; a += 1.1)
+        for (const e of [-1, 1])
+          B.box(b.u + e * (b.hu - 0.15), b.t + a, CY + b.h + 0.75, 0.6, 0.5, 0.3, 0xb89a72);
+      for (let a = -b.hu + 0.9; a <= b.hu - 0.6; a += 1.1)
+        for (const e of [-1, 1])
+          B.box(b.u + a, b.t + e * (b.ht - 0.15), CY + b.h + 0.75, 0.3, 0.5, 0.6, 0xb89a72);
+      for (let a = -b.ht + 0.3; a < b.ht; a += 2.6)
+        B.box(fu - 0.08, b.t + a, CY + b.h / 2, 0.36, b.h - 0.4, 0.14, 0xd4b48a);
+      for (const d of doors)
+        for (const e of [-1, 1]) {
+          B.geo(cyl(0.1, 0.06, 0.18, 8), fu - 0.2, b.t + d + e * 1.25, y0 + 2.3, 0x8a6a3a);
+          fires.push(B.Q(fu - 0.24, b.t + d + e * 1.25, y0 + 2.45));
+        }
       if (b.kind === "armory") {
         // perisai tergantung & tombak bersandar di muka gudang senjata
         for (let k = 0; k < 4; k++)
@@ -559,11 +512,101 @@ function buildBarracks(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
       B.geo(cyl(0.8, 0.8, 0.22, 18), b.u, b.t, y0 + 1.4, STRAW, PI / 2);
       B.geo(cyl(0.55, 0.55, 0.24, 16), b.u, b.t, y0 + 1.4, RED, PI / 2);
       B.geo(cyl(0.28, 0.28, 0.26, 14), b.u, b.t, y0 + 1.4, GOLD, PI / 2);
+    } else if (b.kind === "barrel") {
+      // REVISI v74 HD: tong kayu berpita perunggu (air & gandum), tersusun 2 baris + 1 di atas
+      const n = Math.max(2, Math.round(wt / 0.8));
+      for (let k = 0; k < n; k++)
+        for (const e of [-1, 1]) {
+          const t = b.t - b.ht + 0.4 + (k * (wt - 0.8)) / (n - 1),
+            u = b.u + e * (b.hu - 0.4);
+          B.geo(cyl(0.36, 0.33, 0.95, 12), u, t, y0 + 0.48, k % 2 ? 0x8a5a32 : 0x7a4e2c);
+          for (const hy of [0.18, 0.78]) B.geo(cyl(0.375, 0.375, 0.06, 12), u, t, y0 + hy, BRONZE);
+          B.geo(cyl(0.3, 0.3, 0.02, 12), u, t, y0 + 0.96, e > 0 ? 0x3a6a8a : 0xd8b868);
+        }
+    } else if (b.kind === "crate") {
+      // peti perbekalan kayu berpalang, ditumpuk
+      for (let k = 0; k < 3; k++) {
+        const t = b.t - b.ht + 0.55 + k * ((wt - 1.1) / 2);
+        const hh = k === 1 ? 1.2 : 0.75;
+        B.box(b.u, t, y0 + hh / 2, 1.0, hh, 1.0, k === 1 ? 0x9a6a3a : 0x8a5a32);
+        for (const e of [-1, 1])
+          B.box(b.u - 0.51, t, y0 + hh / 2, 1.2, 0.1, 0.06, WOOD2, 0, e * 0.6);
+        B.box(b.u, t, y0 + hh + 0.02, 1.04, 0.05, 1.04, WOOD2);
+      }
+    } else if (b.kind === "shield") {
+      // rak perisai: 2 tiang + palang, 5 perisai bundar perunggu/merah berlambang singa emas
+      for (const e of [-1, 1])
+        B.box(b.u + e * (b.hu - 0.1), b.t, y0 + b.h / 2, 0.16, b.h, 0.16, WOOD2);
+      B.box(b.u, b.t, y0 + b.h - 0.15, 0.16, 0.14, du, WOOD);
+      for (let k = 0; k < 5; k++) {
+        const u = b.u - b.hu + 0.35 + k * ((du - 0.7) / 4);
+        B.geo(cyl(0.34, 0.34, 0.07, 16), u, b.t, y0 + 1.25, k % 2 ? RED : BRONZE, 0, PI / 2);
+        B.geo(sph(0.1, 8, 6), u, b.t + (b.t > 0 ? -0.06 : 0.06), y0 + 1.25, GOLD);
+      }
     } else if (b.kind === "banner") {
       B.geo(cyl(0.1, 0.12, b.h, 8), b.u, b.t, y0 + b.h / 2, WOOD2);
       B.box(b.u - 0.06, b.t, y0 + b.h - 1.3, 1.5, 2.4, 0.04, RED);
       B.box(b.u - 0.07, b.t, y0 + b.h - 1.0, 0.7, 0.7, 0.05, GOLD);
       B.geo(sph(0.16, 8, 6), b.u, b.t, y0 + b.h + 0.1, GOLD);
+    }
+  }
+  // REVISI v74 HD: tanah lapangan berpetak warna (tanah padat bervariasi + bekas langkah), jalan batu gerbang → aula,
+  //  kanopi kain merah-putih di serambi aula, panji di menara jaga, api unggun berbatu di tepi lapangan
+  {
+    let sd = 97;
+    const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let u = -14; u <= 14; u += 2.8)
+      for (let t = -28.6; t <= 28.6; t += 2.8) {
+        if (rnd() < 0.45) continue;
+        const c = [0xa08260, 0xae9068, 0x9a7c58, 0xb49870][Math.floor(rnd() * 4)]!;
+        B.box(
+          u + rnd() - 0.5,
+          t + rnd() - 0.5,
+          CY + 0.012,
+          1.6 + rnd() * 1.6,
+          0.014,
+          1.6 + rnd() * 1.6,
+          c,
+        );
+      }
+    // jalan batu: gerbang depan (u −15) → serambi aula (u 7.4), petak batu bergantian
+    for (let u = -14.6; u < 7.2; u += 0.9)
+      for (let t = -1.2; t <= 1.21; t += 0.8)
+        B.box(
+          u,
+          t + ((Math.round(u / 0.9) & 1) * 0.4 - 0.2),
+          CY + 0.03,
+          0.74,
+          0.03,
+          0.84,
+          Math.round(u * 3 + t * 5) & 1 ? 0xc8b48e : 0xbaa47e,
+        );
+    // kanopi serambi aula (tiang tipis di luar rak senjata)
+    for (const t of [-24, -20, -16, -12, -8.6]) {
+      B.geo(cyl(0.08, 0.09, 3.2, 6), 6.9, t, y0 + 1.6, WOOD2);
+      B.geo(sph(0.11, 6, 4), 6.9, t, y0 + 3.25, GOLD);
+    }
+    for (let k = 0; k < 8; k++)
+      B.box(7.55, -24.2 + k * 2, y0 + 3.15, 2.0, 0.05, 1.5, k % 2 ? 0xf2e8d8 : RED, 0.32);
+    // panji di puncak menara jaga
+    for (const b of F.solids)
+      if (b.kind === "tower") {
+        B.geo(cyl(0.05, 0.05, 2.2, 5), b.u, b.t, CY + b.h + 2.2, WOOD2);
+        B.box(b.u, b.t + 0.6, CY + b.h + 2.75, 0.04, 0.8, 1.1, RED);
+        B.box(b.u - 0.01, b.t + 0.6, CY + b.h + 2.75, 0.03, 0.34, 0.34, GOLD);
+      }
+    // api unggun berlingkar batu & kayu bakar (sisi pagar, di luar jalur barisan)
+    for (const [u, t] of [
+      [0, -28.2],
+      [0, 28.2],
+    ] as const) {
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * PI * 2;
+        B.geo(sph(0.16, 6, 4), u + Math.cos(a) * 0.55, t + Math.sin(a) * 0.55, y0 + 0.08, 0x8a8478);
+      }
+      B.geo(cyl(0.06, 0.06, 0.8, 5), u, t, y0 + 0.14, 0x5a3a20, PI / 2);
+      B.geo(cyl(0.06, 0.06, 0.8, 5), u, t, y0 + 0.2, 0x6a4428, 0, PI / 2);
+      fires.push(B.Q(u, t, y0 + 0.25));
     }
   }
   // palang gerbang & papan nama barak di atas gerbang depan
@@ -982,23 +1025,19 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
 
 /** bangun semua fasilitas v70 ke `group` (dipanggil sekali bersama detail kota) */
 export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[]) {
-  const L: THREE.BufferGeometry[] = [],
-    Lroof: THREE.BufferGeometry[] = [];
+  const L: THREE.BufferGeometry[] = [];
   const fires: V3[] = [];
   let hospF: W.Facility | null = null;
   for (const F of W.facilities()) {
     if (F.id === "hospital") {
       hospF = F;
-      buildHospital(F, L, Lroof, fires);
+      buildHospital(F, L, fires);
     } else buildBarracks(F, L, fires);
   }
   const roads = buildBorderRoads(L, fires);
   const m = new THREE.Mesh(merge(L), lam());
   m.name = "uruk-facilities";
   group.add(m);
-  const roof = new THREE.Mesh(merge(Lroof), lam());
-  roof.name = "uruk-hospital-roof";
-  group.add(roof);
   const rm = new THREE.Mesh(
     roads,
     new THREE.MeshLambertMaterial({
@@ -1013,47 +1052,30 @@ export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[
   // REVISI v73: api tanpa pendar (halo) — lingkaran cahaya tampak seperti penghalang
   for (const [x, y, z] of fires) addFire(group, anim, x, y, z, 0.9, false);
   buildSquad(group, anim);
-  // ---- STAF statis: rumah sakit (siang / shift malam / selalu) & penjaga gerbang barak
+  // ---- STAF statis luar: penjaga gerbang rumah sakit & gerbang barak
+  //  REVISI v74: dokter, perawat & pasien kini di RUANG DALAM rumah sakit (urukHospital.ts)
   const Bk = W.facilities().find((F) => F.id === "barracks")!;
   const H = hospitalStaff(hospF!);
   for (const sd of [-1, 1])
     facStaff(Bk, H.always, -14.1, sd * 3.7, CY + 0.02, -1, 0, "guard", false, "spear");
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const gA = buildStaff(H.always, mat),
-    gD = buildStaff(H.day, mat),
-    gN = buildStaff(H.night, mat);
+  const gA = buildStaff(H.always, mat);
   gA.group.name = "uruk-fac-staff-always";
-  gD.group.name = "uruk-hospital-day";
-  gN.group.name = "uruk-hospital-night";
-  group.add(gA.group, gD.group, gN.group);
+  group.add(gA.group);
   const [hx, hz] = W.toWorld(...W.facPoint(hospF!, 0, 0));
-  // REVISI v74 (PERFORMA): staf "selalu" (staf rumah sakit + penjaga gerbang barak) kini hanya tampil bila pemain cukup
-  //  dekat dengan RUMAH SAKIT atau BARAK — dulu tergambar dari mana saja di Uruk
   const [gx, gz] = W.toWorld(...W.facPoint(Bk, 0, 0));
   const STAFF_R2 = 170 * 170;
   let acc = -1;
   anim.push((t) => {
     const hr = civicView.hour,
       me = civicView.me;
-    const on = hr >= 0 && civicView.home === 0;
-    const nearH = (hx - me[0]) ** 2 + (hz - me[1]) ** 2 < 150 * 150;
-    const nearA = (hx - me[0]) ** 2 + (hz - me[1]) ** 2 < STAFF_R2 || (gx - me[0]) ** 2 + (gz - me[1]) ** 2 < STAFF_R2;
-    const dayShift = hr >= 6 && hr < 18;
+    const on = hr >= 0 && civicView.home === 0 && me[0] < 1400;
+    const nearA =
+      (hx - me[0]) ** 2 + (hz - me[1]) ** 2 < STAFF_R2 ||
+      (gx - me[0]) ** 2 + (gz - me[1]) ** 2 < STAFF_R2;
     gA.group.visible = on && nearA;
-    gD.group.visible = on && nearH && dayShift;
-    gN.group.visible = on && nearH && !dayShift;
-    // atap rumah sakit disembunyikan saat pemain di dalam gedung (ruang terlihat jelas)
-    const [pf, ps] = W.toLocal(me[0], me[1]);
-    const c = Math.cos(hospF!.a),
-      sn = Math.sin(hospF!.a),
-      rc = (hospF!.r0 + hospF!.r1) / 2;
-    const u = pf * c + ps * sn - rc,
-      tt = -pf * sn + ps * c;
-    roof.visible = !(u > -8.6 && u < 14.6 && Math.abs(tt) < 27.1);
-    if (!on || t - acc < 0.1) return;
+    if (!gA.group.visible || t - acc < 0.1) return;
     acc = t;
-    if (gA.group.visible) gA.update(t);
-    if (gD.group.visible) gD.update(t);
-    if (gN.group.visible) gN.update(t);
+    gA.update(t);
   });
 }
