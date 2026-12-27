@@ -712,7 +712,7 @@ export function buildPalaceComplex(
     }
     // permadani merah-lazuardi di lorong (bidang sendiri, 3 cm di atas paving → tak berkedip)
     B.box("glaze", cf, A.s1 - 1.7, T1 + 0.08, 1.8, 0.03, L - 2, 0x8a2a22);
-    B.box("glaze", cf, A.s1 - 1.7, T1 + 0.08, 0.9, 0.035, L - 2.6, 0x2456b8);
+    B.box("glaze", cf, A.s1 - 1.7, T1 + 0.08, 0.9, 0.05, L - 2.6, 0x2456b8); // REVISI v73: 2 cm lebih tinggi (tak berkedip)
     // meja juru tulis panjang (papan + kaki) + tablet tanah liat & stylus buluh
     {
       const t = A.table,
