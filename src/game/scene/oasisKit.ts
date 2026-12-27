@@ -263,5 +263,6 @@ export function addFire(parent: THREE.Object3D, anim: ((t: number) => void)[], x
   const ph = Math.random() * 100;
   pushFire(B.flame, x, y, z, size, ph, 0);
   pushFire(B.flame, x, y, z, size, ph, 1);
-  if (halo) pushFire(B.halo, x, y + size * 0.45, z, size, ph, 2);
+  // REVISI v73: pendar (halo) api DIHAPUS — lingkaran cahaya besar tampak seperti penghalang di jalan & istana
+  void halo;
 }
