@@ -16,9 +16,10 @@ describe("Uruk v32", () => {
     // REVISI v70: Anastasya & Pierro bekerja di Ruang Administrasi (teras istana) & Il Capitano memimpin barisan
     //  prajurit — sengaja tanpa rumah di peta rute (pulang = tidak tampil di luar jam kerja)
     // REVISI v72: Heracles jaga malam 21.00–07.00 → siang tinggal & melatih di barak (tanpa rumah sendiri)
-    const NO_HOME = ["anastasya", "pierro", "capitano", "heracles"];
+    // REVISI v73: Arthur (barak) & Rukkhadevata (rumah sakit) juga tinggal di tempat kerjanya
+    const NO_HOME = ["anastasya", "pierro", "capitano", "heracles", "arthur", "rukkha"];
     const heroes = P.residents.filter((r) => r.hero !== null && !NO_HOME.includes(r.id));
-    expect(heroes.length).toBeGreaterThan(5);
+    expect(heroes.length).toBeGreaterThan(3);
     const homes = new Set<string>();
     let outside = 0;
     for (const r of heroes) {
