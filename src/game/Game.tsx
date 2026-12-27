@@ -617,6 +617,8 @@ function Scene({
   const xcam = useRef(0);
   /** REVISI v38: kamera Azure Atomic (mundur jauh agar kubah & ledakan seluas Uruk terlihat utuh) */
   const shCam = useRef(0);
+  /** REVISI v74: tanda mode (fase · Arena/Jelajah · dummy/duel) — berganti → sisa langit gelap ulti Shadow dipulihkan seketika */
+  const shModeSig = useRef("");
   const shYaw = useRef<number | null>(null);
   const shRoll = useRef(0); // REVISI v57: Dutch tilt saat ledakan
   const shWarm = useRef(false);
@@ -852,6 +854,16 @@ function Scene({
         game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
       // REVISI v50: kembali ke Shadow lebih pelan & lembut (2,4 → 1,5) — awan jamur memudar bersamaan
       // REVISI v53: masuk ke kamera ulti lebih lembut (1,8 → 1,25) → transisi saat barier mulai keluar tidak tersentak
+      // REVISI v74 (ANTI ARENA HITAM): ganti mode (Arena Enkidu ↔ Duel ↔ Jelajah Uruk / menu) saat ulti atau wujud bayangan
+      //  masih memudar → langit gelap, kamera ulti & kilat langsung kembali 0 (dulu memudar perlahan dari sisa nilai lama)
+      const sig = `${game.phase}|${game.explore ? 1 : 0}|${game.practice?.mode ?? "-"}`;
+      if (sig !== shModeSig.current) {
+        shModeSig.current = sig;
+        if (!at) {
+          shCam.current = 0;
+          shadowSky.dark = shadowSky.flash = shadowSky.ult = 0;
+        }
+      }
       shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.25 : 1.5) * dt));
       const moonOn =
         game.phase === "playing" && game.active === SHADOW_HERO && !!game.firman.shadow?.on;
