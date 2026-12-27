@@ -45,7 +45,10 @@ import {
   GOV_ROOMS,
   HOSP_ROOM,
   hospDoor,
+  hospErDoor,
+  HOSP_ER,
   gateNightAt,
+  isFishGate,
   setGatesShut,
   GATE_NIGHT,
   govAt,
@@ -1833,6 +1836,8 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     // REVISI v74: di dalam RUMAH SAKIT — pintu keluar
     if (G === HOSP_ROOM) {
       if (at(G.exitAt, 2.8)) o.push({ id: "hosp:out", label: "KELUAR RUMAH SAKIT" });
+      // REVISI v75: pintu IGD → serambi Gawat Darurat di luar gedung
+      if (at(HOSP_ER.exitAt, 2.4)) o.push({ id: "hosp:erout", label: "KELUAR LEWAT PINTU IGD" });
       return o;
     }
     if (at(G.stairAt, 2.8))
@@ -1855,6 +1860,9 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
   {
     const D = hospDoor();
     if (near(D.at, x, z, D.r)) o.push({ id: "hosp:in", label: "MASUK RUMAH SAKIT URUK" });
+    // REVISI v75: serambi IGD terbuka di luar gedung — masuk langsung ke ruang Gawat Darurat
+    const E = hospErDoor();
+    if (near(E.at, x, z, E.r)) o.push({ id: "hosp:erin", label: "MASUK IGD (GAWAT DARURAT)" });
   }
   // REVISI v74: gerbang kota ditutup malam — beri tahu pemain di depan gerbang utama
   if (gateNightAt(civicHour(c))) {
@@ -1863,8 +1871,21 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (f > 0 && Math.abs(s) < 12 && r > WALL_R - 16 && r < WALL_R + 16)
       o.push({
         id: "none",
-        label: `GERBANG UTAMA DITUTUP MALAM (${GATE_NIGHT[0]}.00–0${GATE_NIGHT[1]}.00) — LEWAT GERBANG SAMPING`,
+        label: `GERBANG UTAMA DITUTUP MALAM (${GATE_NIGHT[0]}.00–0${GATE_NIGHT[1]}.00) — LEWAT GERBANG NELAYAN DEKAT PELABUHAN`,
       });
+    // REVISI v75: gerbang samping biasa juga ditutup penuh — hanya gerbang nelayan yang terangkat separuh
+    for (const g of GATES) {
+      if (g.main || isFishGate(g)) continue;
+      const ca = Math.cos(g.a),
+        sa = Math.sin(g.a);
+      const ru = f * ca + s * sa,
+        lat = -f * sa + s * ca;
+      if (Math.abs(lat) < 9 && Math.abs(ru - WALL_R) < 16)
+        o.push({
+          id: "none",
+          label: `GERBANG SAMPING DITUTUP MALAM — LEWAT GERBANG NELAYAN DEKAT PELABUHAN`,
+        });
+    }
   }
   // REVISI v71: pintu Balai Pemerintahan — lantai 1 (serambi kaki istana, terbuka untuk rakyat) & lantai 2 (teras 1)
   {
@@ -2042,6 +2063,35 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
     return null;
   }
   // REVISI v74: masuk / keluar RUMAH SAKIT (layar transisi sama dengan rumah & balai)
+  // REVISI v75: masuk / keluar lewat pintu IGD (layar transisi juga)
+  if (id === "hosp:erin") {
+    const sp = HOSP_ER.spawn;
+    c.trans = {
+      t: 0,
+      home: 0,
+      to: govWorld(HOSP_ROOM, sp.u, sp.v),
+      yaw: govYaw(sp.du, sp.dv),
+      moved: false,
+      fade: "Memasuki IGD Rumah Sakit Uruk…",
+      banner: "GAWAT DARURAT (IGD) — RUMAH SAKIT URUK",
+    };
+    return null;
+  }
+  if (id === "hosp:erout") {
+    const E = hospErDoor();
+    const [ax, az] = W2(E.out),
+      [bx, bz] = W2(E.away);
+    c.trans = {
+      t: 0,
+      home: 0,
+      to: [ax, az],
+      yaw: Math.atan2(bx - ax, bz - az),
+      moved: false,
+      fade: "Keluar lewat pintu IGD…",
+      banner: "SERAMBI IGD — RUMAH SAKIT URUK",
+    };
+    return null;
+  }
   if (id === "hosp:in" || id === "hosp:out") {
     if (id === "hosp:in") {
       const sp = HOSP_ROOM.spawn;
