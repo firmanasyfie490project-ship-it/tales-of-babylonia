@@ -31,13 +31,16 @@ describe("REVISI v70 — fasilitas Uruk", () => {
       for (const b of F.solids) {
         const [f, s] = W.facPoint(F, b.u, b.t);
         const y = fl(f, s);
-        if (b.kind === "herb") expect(y).toBeCloseTo(W.CY + b.h, 2);
+        if (W.STEP_KINDS.has(b.kind)) expect(y).toBeCloseTo(W.CY + b.h, 2);
         else expect(y).toBeGreaterThanOrEqual(W.BLOCK);
       }
       let bad = 0;
       for (let u = -(F.r1 - F.r0) / 2; u <= (F.r1 - F.r0) / 2; u += 1)
         for (let t = -F.hw; t <= F.hw; t += 1) {
-          if (F.solids.some((b) => Math.abs(u - b.u) <= b.hu + 0.6 && Math.abs(t - b.t) <= b.ht + 0.6)) continue;
+          if (
+            F.solids.some((b) => Math.abs(u - b.u) <= b.hu + 0.6 && Math.abs(t - b.t) <= b.ht + 0.6)
+          )
+            continue;
           if (Math.abs(fl(...W.facPoint(F, u, t)) - W.CY) > 0.05) bad++;
         }
       expect(bad).toBe(0);
@@ -65,7 +68,12 @@ describe("REVISI v70 — fasilitas Uruk", () => {
     while (q.length && !ok) {
       const [i, j, y] = q.shift()!;
       if (Math.hypot(i * st, j * st + 42.5) < 1) ok = true;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
         const ni = i + di,
           nj = j + dj,
           k = ni * 10000 + nj;
@@ -109,7 +117,16 @@ describe("REVISI v70 — fasilitas Uruk", () => {
     expect(Math.hypot(rn[0] - W.TEMPLE.f, rn[1] - W.TEMPLE.s)).toBeLessThan(25);
     expect(get("rukkha").role).toContain("Rumah Sakit");
     expect(get("capitano").plan).toBe(squadPlan());
-    for (const id of ["anastasya", "rinnedottir", "rukkha", "arthur", "heracles", "capitano", "pierro"]) expect(get(id).say?.work.length).toBeGreaterThan(0);
+    for (const id of [
+      "anastasya",
+      "rinnedottir",
+      "rukkha",
+      "arthur",
+      "heracles",
+      "capitano",
+      "pierro",
+    ])
+      expect(get(id).say?.work.length).toBeGreaterThan(0);
     // tidak ada penghuni yang memakai hero pemain (Firman)
     expect(P.residents.some((r) => r.hero === civicView.playerHero)).toBe(false);
   });
