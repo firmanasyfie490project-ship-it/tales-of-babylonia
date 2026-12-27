@@ -26,10 +26,12 @@
 import * as THREE from "three";
 import { buildHomeInteriors } from "./urukHome";
 import { buildGovDoorGuards, buildGovInteriors } from "./urukGov";
+import { buildHospitalInterior } from "./urukHospital";
 import { buildCityWaterworks } from "./urukWater";
 import { cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, put, rng, triGeo } from "./oasisKit";
 import * as W from "../urukWorld";
+import { civicView } from "../urukCivic";
 import { createUrukLife, type UrukLife } from "./urukLife";
 import { buildCityDetail, houseDetail, stallDetail, SWAY, SwayPalms } from "./urukDetail";
 import { buildPalaceComplex, buildThroneHallInterior, buildThroneHallShell } from "./urukPalace";
@@ -527,15 +529,85 @@ export function buildUrukCity(
         const a2 = th + ((k - 1) / 3) * (segL / W.WALL_R);
         rbox(a2, W.WALL_R + W.WALL_T / 2 - 0.5, CY + W.WALL_H, 1.35, 1.8, 1.0, 0xba9266);
       }
-      // pagar pembatas rendah di tepi dalam (jalur patroli)
-      rbox(th, W.WALL_R - W.WALL_T / 2 + 0.4, CY + W.WALL_H, segL, 0.9, 0.6, 0xa47e54);
+      // pagar pembatas rendah di tepi dalam (jalur patroli) — REVISI v74: dibuka di bordes tangga tembok
+      const rIn = W.WALL_R - W.WALL_T / 2 + 0.4;
+      let cuts: [number, number][] = [];
+      for (const st of W.WALL_STAIRS) {
+        const xl = ((((st.aLand - th + PI * 3) % TAU) - PI) * rIn) as number;
+        if (Math.abs(xl) < segL / 2 + W.WALL_STAIR.land)
+          cuts.push([xl - W.WALL_STAIR.land / 2 - 0.05, xl + W.WALL_STAIR.land / 2 + 0.05]);
+      }
+      let x0 = -segL / 2;
+      cuts = cuts.sort((a, b) => a[0] - b[0]);
+      for (const [c0, c1] of [...cuts, [segL / 2, segL / 2] as [number, number]]) {
+        const a = Math.max(x0, -segL / 2),
+          b = Math.min(c0, segL / 2);
+        if (b - a > 0.05)
+          rbox(th + (a + b) / 2 / rIn, rIn, CY + W.WALL_H, b - a, 0.9, 0.6, 0xa47e54);
+        x0 = Math.max(x0, c1);
+      }
+    }
+    // REVISI v74 — TANGGA KECIL NAIK KE TEMBOK (menempel muka dalam tembok, 60 anak tangga + bordes, pagar bata bertingkat)
+    {
+      const S = W.WALL_STAIR,
+        rc = (S.r0 + S.r1) / 2,
+        rw = S.r1 - S.r0,
+        stepL = S.len / S.n;
+      for (const st of W.WALL_STAIRS) {
+        for (let k = 0; k < S.n; k++) {
+          const a = st.a0 + (st.dir * (k + 0.5) * stepL) / rc,
+            top = CY + (W.WALL_H * (k + 1)) / S.n;
+          rbox(a, rc, CY - 0.3, stepL + 0.02, top - (CY - 0.3), rw, k % 2 ? 0xb89064 : 0xb08a5e);
+          // bibir anak tangga (batu kapur terang)
+          rbox(a + (st.dir * (stepL * 0.42)) / rc, rc, top - 0.06, 0.1, 0.07, rw + 0.02, 0xe4d4b4);
+          // pagar bata bertingkat di sisi jalan (mulai setinggi 2 m)
+          if (top - CY > 2 && k % 2 === 0)
+            rbox(
+              a + (st.dir * stepL * 0.5) / rc,
+              S.r0 + 0.12,
+              top,
+              stepL * 2 + 0.02,
+              0.85,
+              0.22,
+              0x9a764e,
+            );
+        }
+        rbox(st.aLand, rc, CY - 0.3, S.land + 0.1, W.WALL_H + 0.3, rw, 0xb89064);
+        // obor di bordes atas
+        const [x, y, z] = P(
+          Math.cos(st.aLand) * (S.r0 + 0.25),
+          Math.sin(st.aLand) * (S.r0 + 0.25),
+          CY + W.WALL_H + 1.3,
+        );
+        put(L, cyl(0.06, 0.06, 1.3, 6), 0x5a4024, [x, y - 0.65, z]);
+        put(L, cyl(0.26, 0.14, 0.3, 8), 0xe0b048, [x, y, z]);
+        addFire(group, anim, x, y + 0.25, z, 1.1, false);
+      }
     }
     // menara tembok: 52 menara persegi beratap panggung + obor anglo
     let torch = 0;
     for (const th of W.WALL_TOWERS) {
-      const rr = W.WALL_R + 1.6,
+      const rr = W.TOWER_R,
         H = W.WALL_H + 6.5;
-      rbox(th, rr, CY - 0.5, 9.4, H + 0.5, 11, 0xb08758);
+      // REVISI v74: LORONG TEMBUS di tiap menara setinggi jalan patroli → prajurit berpatroli keliling di atas tembok
+      const WK = W.WALL_WALK,
+        rA = W.WALL_R + WK.tunIn,
+        rB = W.WALL_R + WK.tunOut,
+        rT0 = rr - 5.5,
+        rT1 = rr + 5.5,
+        yW = CY + W.WALL_H;
+      rbox(th, rr, CY - 0.5, 9.4, W.WALL_H + 0.5, 11, 0xb08758);
+      rbox(th, (rT0 + rA) / 2, yW, 9.4, WK.tunH, rA - rT0, 0xb08758);
+      rbox(th, (rB + rT1) / 2, yW, 9.4, WK.tunH, rT1 - rB, 0xb08758);
+      rbox(th, rr, yW + WK.tunH, 9.4, H - W.WALL_H - WK.tunH, 11, 0xb08758);
+      // bingkai lorong: ambang lazuardi + lis emas di kedua mulut lorong, lantai bata gelap
+      for (const e of [-1, 1]) {
+        const ae = th + (e * 4.72) / ((rA + rB) / 2);
+        rbox(ae, (rA + rB) / 2, yW + WK.tunH - 0.4, 0.12, 0.4, rB - rA + 0.4, 0x2456b8);
+        rbox(ae, (rA + rB) / 2, yW + WK.tunH - 0.48, 0.13, 0.08, rB - rA + 0.5, 0xe0b048);
+        for (const rq of [rA - 0.1, rB + 0.1]) rbox(ae, rq, yW, 0.14, WK.tunH, 0.3, 0x926e48);
+      }
+      rbox(th, (rA + rB) / 2, yW - 0.02, 9.4, 0.04, rB - rA, 0x8a6844);
       rbox(th, rr, CY + H - 2.4, 9.8, 0.8, 11.4, 0x2456b8); // pita lazuardi
       rbox(th, rr, CY + H - 1.4, 10.0, 0.3, 11.6, 0xe0b048); // lis emas
       // 4 gerigi sudut & 4 gerigi tengah
@@ -647,6 +719,90 @@ export function buildUrukCity(
       rbox(g.a, W.WALL_R, CY + 13, g.w * 2 + 1, 7, 9, 0xa88058);
       rbox(g.a, W.WALL_R + 4.55, CY + 14.2, g.w * 2 - 1, 1.1, 0.2, 0x2456b8);
     }
+  }
+
+  // ================================================================ REVISI v74: GERBANG BESI (jeruji angkat) di SEMUA gerbang kota
+  //  Gerbang utama (Ishtar): satu jeruji selebar gerbang — DITURUNKAN penuh saat malam (19.00–05.00).
+  //  Gerbang samping: dua jeruji setengah lebar — malam hanya SATU yang turun (separuh jalan tetap terbuka untuk nelayan).
+  //  Bidang jeruji = garis tabrakan urukWorld (GATE_LEAF_T di pusat tembok). Siang jeruji ditarik naik ke dalam ambang.
+  {
+    const iron = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      metalness: 0.55,
+      roughness: 0.42,
+      emissive: 0x0a0806,
+    });
+    const leafGeo = (w: number, h: number) => {
+      const Lg: THREE.BufferGeometry[] = [];
+      const IR = 0x34363c,
+        IR2 = 0x24262a,
+        BR = 0xb8863a;
+      const nb = Math.max(4, Math.round(w / 0.62));
+      for (let i = 0; i <= nb; i++) {
+        const x = -w / 2 + (i * w) / nb;
+        put(
+          Lg,
+          new THREE.BoxGeometry(i === 0 || i === nb ? 0.32 : 0.16, h, 0.18),
+          i === 0 || i === nb ? IR2 : IR,
+          [x, h / 2, 0],
+        );
+        put(Lg, new THREE.ConeGeometry(0.12, 0.55, 6), IR2, [x, -0.25, 0], [PI, 0, 0]);
+      }
+      for (let y = 0.9; y < h; y += 1.55) {
+        put(Lg, new THREE.BoxGeometry(w, 0.2, 0.26), IR2, [0, y, 0]);
+        for (let i = 0; i <= nb; i += 2)
+          put(Lg, new THREE.SphereGeometry(0.07, 6, 4), BR, [-w / 2 + (i * w) / nb, y, 0.14]);
+      }
+      put(Lg, new THREE.BoxGeometry(w + 0.2, 0.36, 0.34), IR2, [0, h - 0.18, 0]);
+      // diagonal penguat berbentuk X (khas gerbang kerajaan)
+      const dl = Math.hypot(w, h * 0.5);
+      for (const sg of [-1, 1])
+        put(
+          Lg,
+          new THREE.BoxGeometry(0.14, dl, 0.12),
+          IR2,
+          [0, h * 0.3, -0.12],
+          [0, 0, sg * Math.atan2(w, h * 0.5)],
+        );
+      return merge(Lg);
+    };
+    type Leaf = { m: THREE.Mesh; y0: number; up: number; shutAtNight: boolean; cur: number };
+    const leaves: Leaf[] = [];
+    for (const g of W.GATES) {
+      const ca = Math.cos(g.a),
+        sa = Math.sin(g.a);
+      const parts: [number, number][] = g.main
+        ? [[0, g.w * 2 - 0.3]]
+        : [
+            [-g.w / 2, g.w - 0.2],
+            [g.w / 2, g.w - 0.2],
+          ];
+      const h = g.main ? 17.2 : 12.8,
+        up = g.main ? 12 : 7.2;
+      for (const [lat, w] of parts) {
+        const m = new THREE.Mesh(leafGeo(w, h), iron);
+        const [x, y, z] = P(ca * W.WALL_R - sa * lat, sa * W.WALL_R + ca * lat, CY);
+        m.position.set(x, y + up, z);
+        m.rotation.set(0, yawL(g.a), 0);
+        m.name = g.main ? "uruk-gate-iron-main" : "uruk-gate-iron-side";
+        group.add(m);
+        leaves.push({ m, y0: y, up, shutAtNight: g.main || lat * W.SIDE_GATE_SHUT > 0, cur: 1 });
+      }
+    }
+    let lt = -1;
+    anim.push((t) => {
+      const dt = lt < 0 ? 0 : Math.min(0.1, t - lt);
+      lt = t;
+      const shut = W.gateNightAt(civicView.hour);
+      for (const L of leaves) {
+        const want = shut && L.shutAtNight ? 0 : 1;
+        if (L.cur === want) continue;
+        // jeruji besi turun/naik perlahan (± 4 detik)
+        L.cur =
+          want > L.cur ? Math.min(want, L.cur + dt * 0.25) : Math.max(want, L.cur - dt * 0.25);
+        L.m.position.y = L.y0 + L.up * L.cur;
+      }
+    });
   }
 
   // ================================================================ AIR KOTA: KANAL, PARIT ISTANA, KOLAM CERMIN
@@ -1419,6 +1575,8 @@ export function buildUrukCity(
         explore.add(buildHomeInteriors(anim));
         // REVISI v71: Balai Pemerintahan istana 2 lantai (pengadilan & perpustakaan · administrasi & perbendaharaan)
         explore.add(buildGovInteriors(anim, detail));
+        // REVISI v74: ruang dalam rumah sakit (kantong terpisah, tampil hanya saat pemain di dalam)
+        explore.add(buildHospitalInterior(anim, detail).group);
         explore.add(buildGovDoorGuards(anim));
         group.add(explore);
       }
