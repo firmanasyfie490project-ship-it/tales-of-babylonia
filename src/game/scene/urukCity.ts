@@ -34,6 +34,7 @@ import * as W from "../urukWorld";
 import { civicView } from "../urukCivic";
 import { createUrukLife, type UrukLife } from "./urukLife";
 import { buildCityDetail, houseDetail, stallDetail, SWAY, SwayPalms } from "./urukDetail";
+import { buildPlotMarkers } from "./urukPlots";
 import { buildPalaceComplex, buildThroneHallInterior, buildThroneHallShell } from "./urukPalace";
 import { splitForCulling, updateLodCells, type LodCells } from "./cullSplit";
 import {
@@ -162,6 +163,7 @@ export function buildUrukCity(
       cBarley = new THREE.Color(0xdcbc7c),
       cWater = new THREE.Color(0x284a56),
       cSand = new THREE.Color(0xc8985c),
+      cPlot = new THREE.Color(0xc29a64),
       tmp = new THREE.Color();
     const kindCol = [cWheat, cBarley, cWater, cGrass, cSoil, cDitch, cSoil];
     const colorAt = (f: number, s: number) => {
@@ -178,6 +180,16 @@ export function buildUrukCity(
         return tmp.copy(cPlaza).multiplyScalar(0.97 + n * 0.03);
       }
       if (rr < W.WALL_R + 3) {
+        // REVISI TAHAP 1: KAVLING KOSONG lapis 3 — tanah liat padat yang diratakan (lebih terang & halus dari tanah halaman
+        //  rumah), dibingkai lempeng batu kapur selebar ±1.4 m (lapis pelataran) → batas tiap kavling jelas dari jalan
+        const pl = W.plotAt(f, s, 0);
+        if (pl) {
+          if (!W.plotAt(f, s, -1.4)) {
+            cat = 2;
+            return tmp.copy(cPlaza).multiplyScalar(0.92 + n * 0.03);
+          }
+          return tmp.copy(cPlot).multiplyScalar(0.97 + n * 0.025);
+        }
         const st = W.inStreet(f, s, 0.4);
         cat = st ? 1 : 0;
         return tmp.copy(st ? cStreet : cEarth).multiplyScalar(0.93 + n * 0.06);
@@ -470,11 +482,12 @@ export function buildUrukCity(
     }
   }
 
-  // ================================================================ TEMBOK KOTA bermenara & bergerigi (r 230)
+  // ================================================================ TEMBOK KOTA bermenara & bergerigi (REVISI TAHAP 1: r 230 → 290)
   const inGate = (th: number, pad: number) =>
     W.GATES.some((g) => Math.abs(((th - g.a + PI * 3) % TAU) - PI) * W.WALL_R < g.w + pad);
   {
-    const NS = 190,
+    // REVISI TAHAP 1: 190 → 240 ruas (tembok r 290 → panjang ruas & jarak gerigi tetap ±7.6 m)
+    const NS = 240,
       segL = (TAU * W.WALL_R) / NS;
     for (let i = 0; i < NS; i++) {
       const th = (i / NS) * TAU;
@@ -1567,6 +1580,8 @@ export function buildUrukCity(
       uNight: (U["uNight"] as { value: number }) ?? { value: 1 },
     };
     buildCityDetail(group, anim, detail, { L, palms: swayP, waterU });
+    // REVISI TAHAP 1: bingkai kerb, batu sudut & tugu zona kavling kosong lapis 3 (digabung ke L)
+    buildPlotMarkers(L, group, detail);
     swayP.build(group);
     anim.push((t) => {
       SWAY.uT.value = t;
