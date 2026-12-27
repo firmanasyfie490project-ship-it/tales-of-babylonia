@@ -759,43 +759,98 @@ let _fac: Facility[] | null = null;
  *  di belakang istana (sisi kiri & kanan jalan radial belakang), menggantikan beberapa rumah warga */
 export function facilities(): Facility[] {
   if (_fac) return _fac;
-  // --- RUMAH SAKIT: bangsal beratap (dinding belakang & samping, depan berkolom), 6 ranjang, rak obat, meja tabib,
-  //     kebun herbal berpagar rendah & sumur.
-  const hs: FacSolid[] = [
-    _box(-10.4, -10, -14.4, 6.4, 5, "wall"),
-    _box(-10.4, 2, -14.4, -14, 5, "wall"),
-    _box(-10.4, 2, 6, 6.4, 5, "wall"),
-  ];
-  for (let t = -12; t <= 4.01; t += 4) hs.push(_box(1.7, 2.3, t - 0.3, t + 0.3, 5, "col"));
-  for (let k = 0; k < 6; k++) {
-    const t = -12 + k * 3.1;
-    hs.push(_box(-9.8, -7.6, t - 0.5, t + 0.5, 0.55, "bed"));
+  // REVISI v73 — RUMAH SAKIT DIROMBAK & DIPERBESAR (31 × 60 m, sabuk rumah luar r 187.5–218.5 → rumah warga dikorbankan),
+  //  pintu gerbang menghadap JALAN MELINGKAR (jalur strategis, dekat jalan radial belakang). Kerangka lokal: u radial
+  //  (−u = depan / jalan melingkar), t menyamping. Pagar tembok halaman, gedung batu kapur 23 × 54 m:
+  //   · RUANG DEPAN ADMINISTRASI (u −8…1, |t|<8.8): meja pendaftaran, rak catatan, bangku tunggu
+  //   · RUANG OBAT (u 1…14, |t|<8.8): rak guci obat di dinding belakang + meja racik
+  //   · BANGSAL RAWAT INAP (t −26.5…−9): 13 ranjang pasien, meja jaga perawat & lemari obat
+  //   · 2 RUANG KONSULTASI (t 9…26.5): meja dokter, kursi pasien, ranjang periksa & lemari — hanya dokter & pasien
+  const hs: FacSolid[] = [];
+  // pagar tembok halaman (gerbang depan |t| < 4)
+  hs.push(_box(-15.5, -15.1, -30, -4, 2.4, "cwall"), _box(-15.5, -15.1, 4, 30, 2.4, "cwall"));
+  hs.push(_box(15.1, 15.5, -30, 30, 2.4, "cwall"));
+  hs.push(_box(-15.1, 15.1, -30, -29.6, 2.4, "cwall"), _box(-15.1, 15.1, 29.6, 30, 2.4, "cwall"));
+  for (const sd of [-1, 1])
+    hs.push(_box(-15.7, -14.9, sd > 0 ? 4 : -4.8, sd > 0 ? 4.8 : -4, 3.4, "post"));
+  // dinding luar gedung (pintu depan |t| < 2)
+  hs.push(_box(-8.5, -8, -27, -2, 5.4, "wall"), _box(-8.5, -8, 2, 27, 5.4, "wall"));
+  hs.push(_box(14, 14.5, -27, 27, 5.4, "wall"));
+  hs.push(_box(-8, 14, -27, -26.5, 5.4, "wall"), _box(-8, 14, 26.5, 27, 5.4, "wall"));
+  // dinding dalam
+  hs.push(_box(-8, 2, -9.2, -8.8, 5.4, "inwall"), _box(4.4, 14, -9.2, -8.8, 5.4, "inwall")); // ke bangsal (pintu u 2…4.4)
+  hs.push(
+    _box(-8, -5.2, 8.8, 9.2, 5.4, "inwall"),
+    _box(-2.8, 8, 8.8, 9.2, 5.4, "inwall"),
+    _box(10.4, 14, 8.8, 9.2, 5.4, "inwall"),
+  );
+  hs.push(_box(0.8, 1.2, -8.8, -1.6, 5.4, "inwall"), _box(0.8, 1.2, 1.6, 8.8, 5.4, "inwall")); // depan ↔ ruang obat
+  hs.push(_box(2.8, 3.2, 9.2, 26.5, 5.4, "inwall")); // sekat 2 ruang konsultasi
+  // ruang depan administrasi
+  hs.push(_box(-5.5, -0.5, 4.6, 5.4, 1.1, "counter"));
+  hs.push(_box(0.2, 0.8, 3, 8.4, 2.2, "rack"));
+  hs.push(_box(-7, -1, -8.6, -8, 0.45, "bench"), _box(-6.5, -2.5, -5.6, -5, 0.45, "bench"));
+  // ruang obat
+  hs.push(_box(13.3, 14, -8, 8, 2.4, "rack"));
+  hs.push(_box(7, 8.2, -3, 3, 0.9, "desk"));
+  // bangsal: 2 deret ranjang (kepala ranjang menempel dinding)
+  for (const u of [-6, -3, 0, 3, 6, 9, 12])
+    hs.push(_box(u - 0.5, u + 0.5, -26.4, -24.3, 0.62, "bed"));
+  for (const u of [-6, -3, 0, 7, 10, 13])
+    hs.push(_box(u - 0.5, u + 0.5, -11.35, -9.25, 0.62, "bed"));
+  hs.push(_box(-7.9, -7.2, -23, -20.6, 2.0, "rack"));
+  hs.push(_box(-7.9, -6.9, -19.6, -15.4, 0.95, "desk"));
+  // ruang konsultasi 1 (u −8…2.8) & 2 (u 3.2…14)
+  for (const [c, eb] of [
+    [-2.6, -7.4],
+    [8.6, 13.4],
+  ] as const) {
+    hs.push(_box(c - 1.3, c + 1.3, 22.6, 23.8, 0.8, "desk"));
+    hs.push(_box(eb - 0.5, eb + 0.5, 14, 16.1, 0.62, "bed"));
+    hs.push(_box(c - 1.6, c + 1.6, 25.9, 26.5, 2.0, "rack"));
   }
-  hs.push(_box(-8.6, -2.4, -13.95, -13.3, 2.3, "rack"));
-  hs.push(_box(-1.3, 0.1, 2.4, 4.6, 0.95, "desk"));
-  // kebun herbal: 4 bedeng rendah (bisa dilangkahi) + sumur
-  for (let k = 0; k < 4; k++) hs.push(_box(-8 + k * 4.4, -5.2 + k * 4.4, 8.6, 13.6, 0.38, "herb"));
-  hs.push(_box(6.4, 8.6, -12.2, -10, 1.0, "well"));
-  // --- BARAK MILITER: 3 tenda prajurit, pondok komandan, 2 rak senjata, 5 boneka jerami, 4 sasaran panah, 2 tiang panji
+  // halaman depan: bedeng herbal (bisa dilangkahi) & sumur
+  for (const [t0, t1] of [
+    [-26, -20],
+    [-18, -12],
+    [12, 18],
+    [20, 26],
+  ] as const)
+    hs.push(_box(-13.6, -10.2, t0, t1, 0.38, "herb"));
+  hs.push(_box(-12.6, -11, 6.6, 8.2, 1.0, "well"));
+  // REVISI v73 — BARAK MILITER HD: pagar kayu runcing keliling (membatasi keramaian warga, gerbang depan |t| < 4.5),
+  //  2 menara jaga, asrama prajurit, rumah komandan, gudang senjata, lumbung, tenda, rak tombak, palung air,
+  //  boneka jerami, sasaran panah & tiang panji.
   const bs: FacSolid[] = [];
-  for (const t of [-25, -18, -11]) bs.push(_box(-12.6, -7.4, t - 2.2, t + 2.2, 2.6, "tent"));
-  bs.push(_box(6, 14, -28.5, -20, 4.2, "hut"));
-  for (const t of [-24, -16]) bs.push(_box(1.8, 2.6, t - 2, t + 2, 2.1, "rack"));
-  for (let k = 0; k < 5; k++)
-    bs.push(_box(-4.4, -3.6, 2 + k * 5 - 0.4, 2 + k * 5 + 0.4, 1.9, "dummy"));
-  for (let k = 0; k < 4; k++)
-    bs.push(_box(12.8, 13.3, 3 + k * 6 - 0.8, 3 + k * 6 + 0.8, 2.2, "target"));
-  for (const t of [-6, 27]) bs.push(_box(-14.3, -13.7, t - 0.3, t + 0.3, 7, "banner"));
+  bs.push(_box(-15.5, -15.1, -30, -4.5, 2.6, "fence"), _box(-15.5, -15.1, 4.5, 30, 2.6, "fence"));
+  bs.push(_box(15.1, 15.5, -30, 30, 2.6, "fence"));
+  bs.push(_box(-15.1, 15.1, -30, -29.6, 2.6, "fence"), _box(-15.1, 15.1, 29.6, 30, 2.6, "fence"));
+  for (const sd of [-1, 1])
+    bs.push(_box(-15.9, -14.7, sd > 0 ? 4.5 : -5.7, sd > 0 ? 5.7 : -4.5, 4.4, "post"));
+  for (const sd of [-1, 1])
+    bs.push(_box(-15, -12.6, sd > 0 ? 27 : -29.4, sd > 0 ? 29.4 : -27, 7, "tower"));
+  bs.push(_box(8, 14.6, -28.6, -8, 4.6, "hall"));
+  bs.push(_box(8.4, 14.6, -1, 9, 4.2, "hut"));
+  bs.push(_box(8.4, 14.6, 12, 20, 4.0, "armory"));
+  bs.push(_box(8.4, 14.6, 22, 28.6, 3.6, "store"));
+  bs.push(_box(10.2, 11.2, -6, -3, 0.9, "trough"));
+  for (const t of [-23.8, -17.2, -10.6]) bs.push(_box(-13.6, -8.6, t - 2.2, t + 2.2, 2.6, "tent"));
+  for (const t of [-26.8, -5.4]) bs.push(_box(6.6, 7.4, t - 1.6, t + 1.6, 2.1, "rack"));
+  for (let k = 0; k < 5; k++) bs.push(_box(-5.4, -4.6, k * 4 - 0.4, k * 4 + 0.4, 1.9, "dummy"));
+  for (const t of [10, 16, 22]) bs.push(_box(-14.3, -13.8, t - 0.8, t + 0.8, 2.2, "target"));
+  for (const sd of [-1, 1])
+    bs.push(_box(-14.4, -13.8, sd * 7.2 - 0.3, sd * 7.2 + 0.3, 7, "banner"));
   _fac = [
     {
       id: "hospital",
       name: "Rumah Sakit Uruk",
       // REVISI v72: DIPINDAH KE DALAM TEMBOK, di belakang istana (sektor antara jalan radial 7π/8 & π, sabuk rumah dalam
       //  r 145–167 melintasi gang 156) — beberapa rumah warga di sektor ini dikorbankan (buildLayout melewatinya).
+      // REVISI v73: diperbesar & dipindah ke sabuk rumah luar (r 187.5–218.5) — gerbang menghadap jalan melingkar
       a: (15 * PI) / 16,
-      r0: 145,
-      r1: 167,
-      hw: 15,
+      r0: 187.5,
+      r1: 218.5,
+      hw: 30,
       solids: hs,
     },
     {
@@ -830,6 +885,32 @@ export function facilityAt(f: number, s: number, pad = 0): Facility | null {
     if (Math.abs(u) <= (F.r1 - F.r0) / 2 + pad && Math.abs(t) <= F.hw + pad) return F;
   }
   return null;
+}
+/** REVISI v73: titik (f, s) terlalu dekat pagar / dinding fasilitas untuk peta rute 3 m (pagar tipis tak tertembus rute) */
+const ROUTE_WALL = new Set([
+  "cwall",
+  "fence",
+  "wall",
+  "inwall",
+  "post",
+  "tower",
+  "hall",
+  "hut",
+  "armory",
+  "store",
+]);
+export function facilityRouteBlocked(f: number, s: number, pad = 2.2): boolean {
+  const F = facilityAt(f, s, pad + 0.5);
+  if (!F) return false;
+  const c = Math.cos(F.a),
+    sn = Math.sin(F.a),
+    rc = (F.r0 + F.r1) / 2;
+  const u = f * c + s * sn - rc,
+    t = -f * sn + s * c;
+  for (const b of F.solids)
+    if (ROUTE_WALL.has(b.kind) && Math.abs(u - b.u) < b.hu + pad && Math.abs(t - b.t) < b.ht + pad)
+      return true;
+  return false;
 }
 /** RUANG ADMINISTRASI ISTANA — aula panjang beratap di teras 1 sisi kiri (s < 0) istana, di antara dinding teras 2
  *  (|s| = 40) & pagar tepi teras 1. Ujung timur/barat terbuka (masuk dari teras depan lewat celah paviliun sudut). */
