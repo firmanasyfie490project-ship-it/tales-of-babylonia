@@ -5,6 +5,8 @@
 //  (alas bata, tiang, panji berwarna zona, papan nama). Data posisi & tabrakan berasal dari urukWorld (PLOTS,
 //  plotCorners, plotMarker) → yang digambar = yang ditabrak. Semua geometri digabung ke daftar L kota (satu material
 //  bata kota, tanpa draw call baru); papan nama memakai SATU atlas kanvas → +1 draw call untuk 16 papan.
+// REVISI v77: kavling yang sudah ditempati Rumah Sakit & Barak (W.PLOTS[].facility) tidak lagi diberi kerb, batu sudut,
+//  tugu & papan "KAVLING KOSONG" — hanya W.FREE_PLOTS (fasilitas lain menyusul).
 import * as THREE from "three";
 import * as W from "../urukWorld";
 import { put } from "./oasisKit";
@@ -37,7 +39,7 @@ export function buildPlotMarkers(L: THREE.BufferGeometry[], group: THREE.Group, 
   };
   const SEG = detail > 0.7 ? 3 : 4.5;
   const IN = 0.35; // kerb sedikit masuk dari garis batas
-  for (const pl of W.PLOTS) {
+  for (const pl of W.FREE_PLOTS) {
     // ---- bingkai kerb: busur dalam, busur luar, 2 sisi lurus sejajar jalan pembatas
     const rI = W.PLOT_R.r0 + IN,
       rO = W.PLOT_R.r1 - IN;
@@ -88,7 +90,7 @@ export function buildPlotMarkers(L: THREE.BufferGeometry[], group: THREE.Group, 
   cv.height = CH * NROW;
   const g = cv.getContext("2d");
   if (g) {
-    W.PLOTS.forEach((pl, i) => {
+    W.FREE_PLOTS.forEach((pl, i) => {
       const x0 = (i % NCOL) * CW,
         y0 = Math.floor(i / NCOL) * CH;
       g.fillStyle = "#e6d3a8";
@@ -121,7 +123,7 @@ export function buildPlotMarkers(L: THREE.BufferGeometry[], group: THREE.Group, 
     nrm: number[] = [];
   const PW = 2.1,
     PH = 0.52;
-  W.PLOTS.forEach((pl, i) => {
+  W.FREE_PLOTS.forEach((pl, i) => {
     const m = W.plotMarker(pl);
     // papan di muka DALAM tugu (menghadap jalan lingkar luar / pusat kota)
     const rr = Math.hypot(m.f, m.s) - W.PLOT_MARKER.hu * 0.66 - 0.03,
