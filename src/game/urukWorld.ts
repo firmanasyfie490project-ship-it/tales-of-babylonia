@@ -637,17 +637,38 @@ export const LANES: [number, number][] = [
   [156, 3],
   [203, 3],
 ];
-/** deret rumah: r = garis muka (tepi jalan), dir = arah muka rumah (+1 keluar / −1 ke pusat) */
-export const HOUSE_ROWS: { r: number; dir: number }[] = [
-  { r: 130 + 6.4, dir: -1 }, // menghadap dermaga kanal
-  { r: 153, dir: 1 }, // menghadap gang 156
-  { r: 159, dir: -1 },
-  { r: 176, dir: 1 }, // menghadap jalan melingkar
-  { r: 184, dir: -1 },
-  { r: 200, dir: 1 }, // menghadap gang 203
-  { r: 206, dir: -1 },
-  { r: 222, dir: 1 }, // menghadap JALAN LINGKAR LUAR (REVISI TAHAP 1; dulu jalan kaki tembok)
+/** deret rumah: r = garis muka (tepi jalan), dir = arah muka rumah (+1 keluar / −1 ke pusat)
+ *  REVISI v77 (TATA RUMAH RAPI): tiap deret punya `tier` 0..3 (dalam → luar). Pasangan punggung-ke-punggung memakai
+ *  dalam rumah yang SAMA → celah belakang konsisten ±3.7–4.9 m (dulu acak 1.6–2.6 m, terjepit). */
+export const HOUSE_ROWS: { r: number; dir: number; tier: number }[] = [
+  { r: 130 + 6.4, dir: -1, tier: 0 }, // menghadap dermaga kanal
+  { r: 153, dir: 1, tier: 0 }, // menghadap gang 156
+  { r: 159, dir: -1, tier: 1 },
+  { r: 176, dir: 1, tier: 1 }, // menghadap jalan melingkar
+  { r: 184, dir: -1, tier: 2 },
+  { r: 200, dir: 1, tier: 2 }, // menghadap gang 203
+  { r: 206, dir: -1, tier: 3 },
+  { r: 222, dir: 1, tier: 3 }, // menghadap JALAN LINGKAR LUAR (REVISI TAHAP 1; dulu jalan kaki tembok)
 ];
+/** REVISI v77: GRADASI RUMAH dari dekat kanal (besar, bertingkat, terang) ke jalan lingkar luar (kecil, rendah, polos)
+ *  → dari kejauhan kota menurun rapi ke arah tembok & Istana di tengah tampak menonjol.
+ *  w lebar muka · d dalam · gap jarak samping antar rumah · h tinggi dasar · col palet warna (indeks HC scene). */
+export const HOUSE_TIERS = [
+  { w: 7.0, d: 6.2, gap: 1.3, h: 5.6, col: [2, 5] },
+  { w: 6.6, d: 6.0, gap: 1.3, h: 5.0, col: [5, 0] },
+  { w: 6.2, d: 5.8, gap: 1.2, h: 4.4, col: [0, 4] },
+  { w: 5.6, d: 5.6, gap: 1.2, h: 3.8, col: [4, 1] },
+] as const;
+/** blok rumah berisi ≥ YARD_MIN rumah menyisakan HALAMAN BERSAMA di tengah blok (ditanami kurma oleh scene) */
+export const YARD_MIN = 7;
+/** halaman bersama (taman kurma) di tengah blok rumah: pusat lokal, sumbu muka (yaw), lebar tangensial & dalam */
+export interface Yard {
+  f: number;
+  s: number;
+  yaw: number;
+  w: number;
+  d: number;
+}
 
 export const MARKET_AVE = { f0: 138, f1: 174, w: 28 };
 export const MARKET_GATE = { f0: 190, f1: 222, w: 34 };
@@ -678,6 +699,8 @@ export interface UrukPlot {
   w1: number;
   /** warna panji penanda zona */
   color: number;
+  /** REVISI v77: kavling yang SUDAH dibangun fasilitas (tanpa tugu, batu sudut & papan "kavling kosong") */
+  facility?: "hospital" | "barracks";
 }
 /** setengah lebar badan jalan yang melintasi lapis 3 pada sudut a (radial, cabang kanal, gerbang samping, koridor pasar) */
 function beltStreetHalf(a: number): number {
@@ -687,6 +710,13 @@ function beltStreetHalf(a: number): number {
   if (CANAL.spokes.some((x) => angDiff(x, a) < 1e-6)) return CANAL.spokeW + 2.5;
   return 3.6;
 }
+/** REVISI v77: RUMAH SAKIT & BARAK pindah dari sabuk rumah warga ke kavling lapis 3 yang berhadapan dengan jalan
+ *  lingkar luar — RS di Kavling Cadangan Barat (sisi tenang, dekat gerbang samping kiri), Barak di Kavling Cadangan
+ *  Belakang Timur (belakang, menempel gerbang belakang 3π/4 → cepat keluar tembok untuk pertahanan). */
+const PLOT_FACILITY: Record<string, "hospital" | "barracks"> = {
+  "cadangan-barat": "hospital",
+  "cadangan-belakang": "barracks",
+};
 /** 16 kavling kosong rata. Kanan = arah pelabuhan/sungai (+s, HARBOR_A), kiri = arah tenang (−s, sisi Barak). */
 export const PLOTS: UrukPlot[] = (
   [
@@ -721,7 +751,10 @@ export const PLOTS: UrukPlot[] = (
   w0: beltStreetHalf(a0),
   w1: beltStreetHalf(a1),
   color,
+  ...(PLOT_FACILITY[id] ? { facility: PLOT_FACILITY[id] } : {}),
 }));
+/** REVISI v77: kavling yang terpakai fasilitas & kavling yang masih kosong (fasilitas lain menyusul) */
+export const FREE_PLOTS = PLOTS.filter((P) => !P.facility);
 /** jarak bebas tepi kavling dari tepi jalan pembatas (m) */
 export const PLOT_MARGIN = 3;
 /** kavling lapis 3 yang memuat titik lokal (f, s); pad > 0 memperbesar, pad < 0 = bagian dalam saja */
@@ -900,6 +933,29 @@ const _box = (
   h,
   kind,
 });
+/** REVISI v77: kerangka fasilitas di kavling lapis 3 — muka (pagar depan, −u) di r = FAC_FRONT_R menghadap jalan lingkar
+ *  luar; sudut pusat dicari supaya jarak bebas ke jalan pembatas kiri & kanan SAMA (tak menabrak jalan radial/gerbang). */
+export const FAC_FRONT_R = PLOT_R.r0 + 2;
+/** setengah dalam radial kerangka fasilitas (pagar depan u −15.5 … pagar belakang u +15.5) */
+export const FAC_HALF_U = 15.5;
+export function plotFacilityFrame(plotId: string, hw: number) {
+  const P = PLOTS.find((q) => q.id === plotId)!;
+  const R = FAC_FRONT_R,
+    clr = (a: number): [number, number] => [
+      R * Math.sin(a - P.a0) - hw * Math.cos(a - P.a0) - P.w0,
+      R * Math.sin(P.a1 - a) - hw * Math.cos(P.a1 - a) - P.w1,
+    ];
+  let lo = P.a0,
+    hi = P.a1;
+  for (let k = 0; k < 60; k++) {
+    const m = (lo + hi) / 2,
+      [c0, c1] = clr(m);
+    if (c0 < c1) lo = m;
+    else hi = m;
+  }
+  const a = (lo + hi) / 2;
+  return { a, r0: R, r1: R + FAC_HALF_U * 2, clear: Math.min(...clr(a)) };
+}
 let _fac: Facility[] | null = null;
 /** RUMAH SAKIT (tabib Rukkhadevata) & BARAK MILITER (Arthur, Heracles, Il Capitano) — REVISI v72: keduanya di DALAM tembok,
  *  di belakang istana (sisi kiri & kanan jalan radial belakang), menggantikan beberapa rumah warga */
@@ -943,7 +999,9 @@ export function facilities(): Facility[] {
   hs.push(_box(-1.6, 0.85, -25.8, -24.6, 1.0, "erbed"));
   hs.push(_box(-1.6, 0.85, -17.4, -16.2, 1.0, "erbed"));
   hs.push(_box(-4.2, -3.0, -18.2, -17.0, 0.9, "erbed"));
-  hs.push(_box(-8.5, -6.0, -27, -26.6, 6.4, "erwall"));
+  // REVISI v77: dinding samping serambi IGD kini utuh (u −8.5 … 1) — dulu hanya sepotong di depan, sisanya bolong
+  //  sehingga dado hijau & rak obat tampak menempel di udara
+  hs.push(_box(-8.5, 1, -27, -26.6, 6.4, "erwall"));
   for (const t of [-24, -18]) hs.push(_box(-8.75, -8.05, t - 0.35, t + 0.35, 6.4, "erpillar"));
   // serambi pintu depan: 2 tiang lazuardi (pintu di t = 0, lebar bebas |t| < 3.2)
   for (const e of [-1, 1])
@@ -986,27 +1044,29 @@ export function facilities(): Facility[] {
   }
   for (const sd of [-1, 1])
     bs.push(_box(-14.4, -13.8, sd * 7.2 - 0.3, sd * 7.2 + 0.3, 7, "banner"));
+  const { clear: _c0, ...hosF } = plotFacilityFrame("cadangan-barat", 30),
+    { clear: _c1, ...barF } = plotFacilityFrame("cadangan-belakang", 30);
+  void _c0;
+  void _c1;
   _fac = [
     {
       id: "hospital",
       name: "Rumah Sakit Uruk",
-      // REVISI v72: DIPINDAH KE DALAM TEMBOK, di belakang istana (sektor antara jalan radial 7π/8 & π, sabuk rumah dalam
-      //  r 145–167 melintasi gang 156) — beberapa rumah warga di sektor ini dikorbankan (buildLayout melewatinya).
-      // REVISI v73: diperbesar & dipindah ke sabuk rumah luar (r 187.5–218.5) — gerbang menghadap jalan melingkar
-      a: (15 * PI) / 16,
-      r0: 187.5,
-      r1: 218.5,
+      // REVISI v72: dipindah ke dalam tembok, belakang istana · REVISI v73: diperbesar di sabuk rumah luar r 187.5–218.5
+      // REVISI v77: PINDAH KE KAVLING CADANGAN BARAT (lapis 3, sisi tenang −s, dekat gerbang samping kiri) — gerbang &
+      //  serambi IGD menghadap JALAN LINGKAR LUAR (r 222–230) → mudah dijangkau warga dari seluruh kota; bekas lahannya
+      //  di sabuk rumah kembali jadi deret rumah warga.
+      ...hosF,
       hw: 30,
       solids: hs,
     },
     {
       id: "barracks",
       name: "Barak Militer Uruk",
-      // REVISI v72: DIPINDAH KE DALAM TEMBOK, belakang istana sisi kanan (sektor −π … −7π/8, sabuk rumah luar r 187.5–218.5
-      //  di antara jalan melingkar & jalan kaki tembok) — rumah warga di lahan ini dikorbankan.
-      a: -(15 * PI) / 16,
-      r0: 187.5,
-      r1: 218.5,
+      // REVISI v72/v73: dulu di sabuk rumah luar belakang istana (r 187.5–218.5)
+      // REVISI v77: PINDAH KE KAVLING CADANGAN BELAKANG TIMUR (lapis 3) — menempel GERBANG BELAKANG 3π/4 & tembok kota
+      //  (pertahanan: regu cepat keluar-masuk tembok), gerbang barak menghadap jalan lingkar luar.
+      ...barF,
       hw: 30,
       solids: bs,
     },
@@ -1458,49 +1518,93 @@ function buildLayout() {
   // REVISI v23 (TATA RUMAH MENGHADAP JALAN): rumah berderet PUNGGUNG-KE-PUNGGUNG di antara jalan/gang melingkar.
   //  Muka (pintu) tiap rumah rata di tepi jalan/gang yang dihadapinya → tak ada lagi rumah tanpa akses jalan atau
   //  rumah yang membelakangi jalan. Sumbu "d" rumah (yaw) = arah muka; dalam rumah ke belakang bervariasi.
+  // REVISI v77 (TATA RUMAH RAPI & SIMETRIS): tanpa titik mulai acak per deret. Tiap deret dipindai sepanjang busurnya →
+  //  potongan busur yang bebas jalan/gang/kanal/fasilitas = satu BLOK. Rumah dideret rata di tengah blok dengan lebar &
+  //  jarak samping tetap per lapis, jadi ujung blok sejajar rapi menghadap jalan radial & gang (jalan kota simetris
+  //  terhadap sumbu gerbang → blok kiri & kanan cermin). Blok panjang menyisakan HALAMAN BERSAMA di tengahnya (kurma).
+  //  Bekas lahan Rumah Sakit & Barak (sabuk r 187.5–218.5) otomatis kembali terisi deret rumah warga.
+  const yards: Yard[] = [];
+  const STEP = 0.25;
   for (const row of HOUSE_ROWS) {
-    const n = Math.floor((TAU * row.r) / 8.6);
-    const off = r() * TAU;
-    for (let i = 0; i < n; i++) {
-      const a = off + (i / n) * TAU;
-      const w = 5.4 + r() * 1.6,
-        d = 5.4 + r() * 1.6;
-      const rc = row.r - row.dir * (d / 2 + 0.25); // muka rumah 0.25 m dari tepi jalan
-      const jf = Math.cos(a) * rc,
-        js = Math.sin(a) * rc;
-      const inner = row.r < RING_STREET.r0;
-      const h = 3.8 + r() * 3.2 + (inner ? 1.4 : 0),
-        c = Math.floor(r() * 6),
-        up = r(),
-        pool = r() < 0.07,
-        v = r();
-      if (inStreet(jf, js, Math.max(w, d) * 0.5 - 0.6)) continue;
-      // REVISI v72: lahan RUMAH SAKIT & BARAK di dalam tembok → rumah warga di atasnya tidak dibangun
-      //  (dicek SETELAH undian r() terakhir supaya urutan acak & posisi rumah lain di seluruh kota tetap sama)
-      const onFacility = facilityAt(jf, js, Math.max(w, d) * 0.5 + 1.2) !== null;
-      // sudut-sudut rumah juga tidak boleh masuk jalan radial/kanal cabang
-      const ta = -Math.sin(a),
-        tb = Math.cos(a);
-      if (
-        [-1, 1].some((e) =>
-          inStreet(jf + ta * e * (w / 2 + 0.3), js + tb * e * (w / 2 + 0.3), -0.2),
-        )
-      )
-        continue;
-      if (r() < 0.05) continue; // halaman kecil (diisi kurma oleh scene)
-      if (onFacility) continue;
-      houses.push({
-        f: jf,
-        s: js,
-        w,
-        d,
-        h,
-        c,
-        up: up < 0.34 ? 2.6 + up * 4 : 0,
-        pool,
-        yaw: row.dir > 0 ? a : a + PI,
-        v,
+    const T = HOUSE_TIERS[row.tier]!;
+    const w = T.w,
+      d = T.d;
+    const rc = row.r - row.dir * (d / 2 + 0.25); // muka rumah 0.25 m dari tepi jalan
+    const rf = row.r - row.dir * 0.45,
+      rb = row.r - row.dir * (d + 0.45);
+    const free = (a: number) =>
+      [rf, rc, rb].every((q) => {
+        const f = Math.cos(a) * q,
+          s = Math.sin(a) * q;
+        return !inStreet(f, s, 0.35) && facilityAt(f, s, 1.2) === null;
       });
+    // titik mulai pindai = tepat di tengah jalan raya gerbang (selalu jalan) → blok tidak terpotong di sudut ±π
+    const nS = Math.ceil((TAU * rc) / STEP),
+      da = TAU / nS;
+    const runs: [number, number][] = [];
+    let st = -1;
+    for (let i = 0; i <= nS; i++) {
+      const ok = i < nS && free(i * da);
+      if (ok && st < 0) st = i;
+      if (!ok && st >= 0) {
+        runs.push([st * da, (i - 1) * da]);
+        st = -1;
+      }
+    }
+    for (const [a0, a1] of runs) {
+      const len = (a1 - a0) * rc - 0.6;
+      const n = Math.floor((len + T.gap) / (w + T.gap));
+      if (n < 1) continue;
+      const am = (a0 + a1) / 2,
+        stepA = (w + T.gap) / rc;
+      // halaman bersama di tengah blok: 1 petak (n ganjil) / 2 petak (n genap)
+      const yardK = n >= YARD_MIN ? (n % 2 ? [(n - 1) / 2] : [n / 2 - 1, n / 2]) : [];
+      if (yardK.length) {
+        const [fy, sy] = [Math.cos(am) * rc, Math.sin(am) * rc];
+        yards.push({
+          f: fy,
+          s: sy,
+          yaw: row.dir > 0 ? am : am + PI,
+          w: yardK.length * w + (yardK.length - 1) * T.gap,
+          d,
+        });
+      }
+      for (let k = 0; k < n; k++) {
+        if (yardK.includes(k)) continue;
+        const a = am + (k - (n - 1) / 2) * stepA;
+        const jf = Math.cos(a) * rc,
+          js = Math.sin(a) * rc;
+        // variasi kecil yang SIMETRIS di dalam blok (k dari ujung terdekat) → blok tetap rapi & cermin
+        const e = Math.min(k, n - 1 - k);
+        const tall = e % 3 === 1 ? 0.45 : e % 3 === 2 ? -0.2 : 0;
+        const up =
+          row.tier === 0 ? (e % 2 === 0 ? 2.6 : 0) : row.tier === 1 ? (e % 3 === 0 ? 2.2 : 0) : 0;
+        const v =
+          row.tier === 0
+            ? 0.7
+            : row.tier === 1
+              ? e % 3 === 1
+                ? 0.3
+                : 0.5
+              : row.tier === 2
+                ? e % 4 === 1
+                  ? 0.3
+                  : 0.8
+                : 0.9;
+        r(); // satu undian per rumah (sisa urutan acak kios & ladang tetap terpakai)
+        houses.push({
+          f: jf,
+          s: js,
+          w,
+          d,
+          h: T.h + tall,
+          c: T.col[e % 2]!,
+          up,
+          pool: false,
+          yaw: row.dir > 0 ? a : a + PI,
+          v,
+        });
+      }
     }
   }
   // kios pasar (atap kain)
@@ -1698,7 +1802,8 @@ function buildLayout() {
     }
   }
   // REVISI TAHAP 1: tugu penanda zona kavling lapis 3 (padat, sama dengan yang digambar di scene/urukPlots.ts)
-  for (const pl of PLOTS) {
+  // REVISI v77: kavling yang sudah dibangun RS/Barak tanpa tugu & batu sudut (tak menghalangi gerbang fasilitas)
+  for (const pl of FREE_PLOTS) {
     const m = plotMarker(pl);
     ob(m.f, m.s, PLOT_MARKER.hu, PLOT_MARKER.hv, m.a, CY + PLOT_MARKER.h);
     for (const [cf, cs] of plotCorners(pl))
@@ -1724,7 +1829,7 @@ function buildLayout() {
       )
         if (gi >= 0 && gj >= 0 && gi < N && gj < N) grid[gi * N + gj]!.push(i);
   });
-  return { houses, stalls, parcels, kindMap, boxes, grid, CELL, N, O };
+  return { houses, yards, stalls, parcels, kindMap, boxes, grid, CELL, N, O };
 }
 export function urukLayout() {
   return (_layout ??= buildLayout());
