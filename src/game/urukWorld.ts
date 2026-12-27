@@ -773,42 +773,12 @@ export function facilities(): Facility[] {
   hs.push(_box(-15.1, 15.1, -30, -29.6, 2.4, "cwall"), _box(-15.1, 15.1, 29.6, 30, 2.4, "cwall"));
   for (const sd of [-1, 1])
     hs.push(_box(-15.7, -14.9, sd > 0 ? 4 : -4.8, sd > 0 ? 4.8 : -4, 3.4, "post"));
-  // dinding luar gedung (pintu depan |t| < 2)
-  hs.push(_box(-8.5, -8, -27, -2, 5.4, "wall"), _box(-8.5, -8, 2, 27, 5.4, "wall"));
-  hs.push(_box(14, 14.5, -27, 27, 5.4, "wall"));
-  hs.push(_box(-8, 14, -27, -26.5, 5.4, "wall"), _box(-8, 14, 26.5, 27, 5.4, "wall"));
-  // dinding dalam
-  hs.push(_box(-8, 2, -9.2, -8.8, 5.4, "inwall"), _box(4.4, 14, -9.2, -8.8, 5.4, "inwall")); // ke bangsal (pintu u 2…4.4)
-  hs.push(
-    _box(-8, -5.2, 8.8, 9.2, 5.4, "inwall"),
-    _box(-2.8, 8, 8.8, 9.2, 5.4, "inwall"),
-    _box(10.4, 14, 8.8, 9.2, 5.4, "inwall"),
-  );
-  hs.push(_box(0.8, 1.2, -8.8, -1.6, 5.4, "inwall"), _box(0.8, 1.2, 1.6, 8.8, 5.4, "inwall")); // depan ↔ ruang obat
-  hs.push(_box(2.8, 3.2, 9.2, 26.5, 5.4, "inwall")); // sekat 2 ruang konsultasi
-  // ruang depan administrasi
-  hs.push(_box(-5.5, -0.5, 4.6, 5.4, 1.1, "counter"));
-  hs.push(_box(0.2, 0.8, 3, 8.4, 2.2, "rack"));
-  hs.push(_box(-7, -1, -8.6, -8, 0.45, "bench"), _box(-6.5, -2.5, -5.6, -5, 0.45, "bench"));
-  // ruang obat
-  hs.push(_box(13.3, 14, -8, 8, 2.4, "rack"));
-  hs.push(_box(7, 8.2, -3, 3, 0.9, "desk"));
-  // bangsal: 2 deret ranjang (kepala ranjang menempel dinding)
-  for (const u of [-6, -3, 0, 3, 6, 9, 12])
-    hs.push(_box(u - 0.5, u + 0.5, -26.4, -24.3, 0.62, "bed"));
-  for (const u of [-6, -3, 0, 7, 10, 13])
-    hs.push(_box(u - 0.5, u + 0.5, -11.35, -9.25, 0.62, "bed"));
-  hs.push(_box(-7.9, -7.2, -23, -20.6, 2.0, "rack"));
-  hs.push(_box(-7.9, -6.9, -19.6, -15.4, 0.95, "desk"));
-  // ruang konsultasi 1 (u −8…2.8) & 2 (u 3.2…14)
-  for (const [c, eb] of [
-    [-2.6, -7.4],
-    [8.6, 13.4],
-  ] as const) {
-    hs.push(_box(c - 1.3, c + 1.3, 22.6, 23.8, 0.8, "desk"));
-    hs.push(_box(eb - 0.5, eb + 0.5, 14, 16.1, 0.62, "bed"));
-    hs.push(_box(c - 1.6, c + 1.6, 25.9, 26.5, 2.0, "rack"));
-  }
+  // REVISI v74 — GEDUNG RUMAH SAKIT kini BANGUNAN TERTUTUP beratap tinggi (masuk lewat pintu depan → ruang dalam HOSP_ROOM,
+  //  seperti rumah pribadi & balai istana). Dari luar = satu badan bangunan padat (atap tidak lagi bolong/tembus pandang).
+  hs.push(_box(-8.5, 14.5, -27, 27, 8.6, "hosp"));
+  // serambi pintu depan: 2 tiang lazuardi (pintu di t = 0, lebar bebas |t| < 3.2)
+  for (const e of [-1, 1])
+    hs.push(_box(-10.5, -9.6, e > 0 ? 3.2 : -4.1, e > 0 ? 4.1 : -3.2, 5.2, "pillar"));
   // halaman depan: bedeng herbal (bisa dilangkahi) & sumur
   for (const [t0, t1] of [
     [-26, -20],
@@ -838,6 +808,14 @@ export function facilities(): Facility[] {
   for (const t of [-26.8, -5.4]) bs.push(_box(6.6, 7.4, t - 1.6, t + 1.6, 2.1, "rack"));
   for (let k = 0; k < 5; k++) bs.push(_box(-5.4, -4.6, k * 4 - 0.4, k * 4 + 0.4, 1.9, "dummy"));
   for (const t of [10, 16, 22]) bs.push(_box(-14.3, -13.8, t - 0.8, t + 0.8, 2.2, "target"));
+  // REVISI v74 — BARAK HD: tong air & gandum, peti perbekalan, rak perisai di sepanjang pagar samping (padat)
+  for (const sd of [-1, 1]) {
+    const t0 = sd > 0 ? 27.4 : -29.2,
+      t1 = sd > 0 ? 29.2 : -27.4;
+    bs.push(_box(-6, -3.6, t0, t1, 1.05, "barrel"));
+    bs.push(_box(-11.2, -8.6, t0, t1, 1.25, "crate"));
+    bs.push(_box(2.6, 5.8, sd > 0 ? 28.6 : -29.4, sd > 0 ? 29.4 : -28.6, 2.1, "shield"));
+  }
   for (const sd of [-1, 1])
     bs.push(_box(-14.4, -13.8, sd * 7.2 - 0.3, sd * 7.2 + 0.3, 7, "banner"));
   _fac = [
@@ -888,6 +866,7 @@ export function facilityAt(f: number, s: number, pad = 0): Facility | null {
 }
 /** REVISI v73: titik (f, s) terlalu dekat pagar / dinding fasilitas untuk peta rute 3 m (pagar tipis tak tertembus rute) */
 const ROUTE_WALL = new Set([
+  "hosp",
   "cwall",
   "fence",
   "wall",
@@ -1602,6 +1581,139 @@ function inGateGap(th: number) {
   for (const g of GATES) if (angDiff(th, g.a) * WALL_R < g.w) return true;
   return false;
 }
+
+// ---------------------------------------------------------------- REVISI v74: GERBANG BESI · JALAN PATROLI TEMBOK · TANGGA TEMBOK
+/** jam gerbang kota DITUTUP (malam): 19.00 – 05.00 kota */
+export const GATE_NIGHT = [19, 5] as const;
+export function gateNightAt(hour: number) {
+  if (!Number.isFinite(hour) || hour < 0) return false;
+  const x = ((hour % 24) + 24) % 24;
+  return x >= GATE_NIGHT[0] || x < GATE_NIGHT[1];
+}
+let _gatesShut = false;
+/** dipanggil simulasi kota tiap langkah (jam kota) — tabrakan daun gerbang ikut status ini */
+export function setGatesShut(on: boolean) {
+  _gatesShut = on;
+}
+export const gatesShut = () => _gatesShut;
+/** setengah tebal (radial) jalur daun gerbang besi di pusat tembok */
+export const GATE_LEAF_T = 0.9;
+/** gerbang samping saat malam: hanya SATU daun (sisi lateral +) yang ditutup → separuh jalan tetap terbuka untuk nelayan */
+export const SIDE_GATE_SHUT = 1;
+/** lateral (m) titik lokal terhadap sumbu gerbang g (+ = berlawanan jarum jam) */
+export function gateLat(g: { a: number }, f: number, s: number) {
+  return -f * Math.sin(g.a) + s * Math.cos(g.a);
+}
+function gateLeafBlock(f: number, s: number, r: number) {
+  if (!_gatesShut || Math.abs(r - WALL_R) > GATE_LEAF_T) return false;
+  for (const g of GATES) {
+    if (f * Math.cos(g.a) + s * Math.sin(g.a) < WALL_R - 6) continue;
+    const lat = gateLat(g, f, s);
+    if (Math.abs(lat) >= g.w) continue;
+    if (g.main) return true;
+    return lat * SIDE_GATE_SHUT > -0.15;
+  }
+  return false;
+}
+/** jalan patroli di puncak tembok (offset radial dari pusat tembok): jalur bebas & lorong tembus menara */
+export const WALL_WALK = { in: -3.2, out: 2.4, tunIn: -2.4, tunOut: 1.6, tunH: 3.4 };
+/** setengah lebar tangensial menara tembok (m) & jari-jari pusat menara */
+export const TOWER_HALF = 4.7;
+export const TOWER_R = WALL_R + 1.6;
+const _NT = 52;
+const _towerOn = (() => {
+  const on = new Uint8Array(_NT);
+  for (const th of WALL_TOWERS) on[Math.round((th - PI / _NT) / (TAU / _NT)) % _NT] = 1;
+  return on;
+})();
+/** sudut θ berada di tapak tangensial menara tembok? */
+export function inWallTower(th: number) {
+  const k = (((Math.round((th - PI / _NT) / (TAU / _NT)) % _NT) + _NT) % _NT) | 0;
+  if (!_towerOn[k]) return false;
+  const tc = (k / _NT) * TAU + PI / _NT;
+  return angDiff(th, tc) * TOWER_R < TOWER_HALF;
+}
+/** ujung jalan patroli berhenti di menara gerbang (tidak menembus menara Gerbang Ishtar / gerbang samping) */
+function nearGateTower(th: number) {
+  for (const g of GATES) if (angDiff(th, g.a) * WALL_R < g.w + (g.main ? 14 : 10)) return true;
+  return false;
+}
+/** TANGGA KECIL naik ke puncak tembok: menempel muka dalam tembok, naik menyusuri tembok (tangensial) */
+export const WALL_STAIR = {
+  r0: WALL_R - WALL_T / 2 - 1.85,
+  r1: WALL_R - WALL_T / 2,
+  len: 30,
+  n: 60,
+  /** bordes puncak (panjang tangensial) — pagar dalam tembok dibuka di sini */
+  land: 2.6,
+};
+export interface WallStair {
+  /** sudut kaki tangga */
+  a0: number;
+  /** arah naik (+1 = θ bertambah) */
+  dir: 1 | -1;
+  /** sudut tengah bordes puncak */
+  aLand: number;
+}
+const _stairRc = (WALL_STAIR.r0 + WALL_STAIR.r1) / 2;
+export const WALL_STAIRS: WallStair[] = (() => {
+  const out: WallStair[] = [];
+  const step = TAU / _NT;
+  // bordes tepat di TENGAH celah dua menara (pagar dalam dibuka di sana), tangga turun menjauhi celah
+  for (const [want, dir] of [
+    [0.78, 1],
+    [-0.78, -1],
+    [1.62, 1],
+    [-1.62, -1],
+    [2.86, -1],
+    [-2.86, 1],
+  ] as const) {
+    const k = Math.round((want - PI / _NT) / step);
+    const mid = k * step + PI / _NT + step / 2;
+    const span = (WALL_STAIR.len + WALL_STAIR.land / 2) / _stairRc;
+    out.push({ a0: mid - dir * span, dir, aLand: mid });
+  }
+  return out;
+})();
+const _sgn = (a: number) => ((a + PI * 3) % TAU) - PI;
+/** tinggi anak tangga tembok yang diinjak (NaN bila bukan tangga) — puncak anak tangga, persis yang digambar */
+export function wallStairY(r: number, th: number): number {
+  const S = WALL_STAIR;
+  if (r < S.r0 || r > S.r1 + 0.02) return NaN;
+  for (const st of WALL_STAIRS) {
+    const x = _sgn(th - st.a0) * st.dir * _stairRc;
+    if (x < 0 || x >= S.len + S.land) continue;
+    if (x >= S.len) return CY + WALL_H;
+    const k = Math.min(S.n - 1, Math.floor((x / S.len) * S.n));
+    return CY + (WALL_H * (k + 1)) / S.n;
+  }
+  return NaN;
+}
+/** kemiringan visual tangga tembok (garis menerus, tidak pernah di bawah anak tangga) */
+function wallStairRamp(r: number, th: number): number {
+  const S = WALL_STAIR;
+  if (r < S.r0 || r > S.r1 + 0.02) return NaN;
+  for (const st of WALL_STAIRS) {
+    const x = _sgn(th - st.a0) * st.dir * _stairRc;
+    if (x < 0 || x >= S.len) continue;
+    return CY + WALL_H * Math.min(1, ((x / S.len) * S.n + 1) / S.n);
+  }
+  return NaN;
+}
+function onStairLanding(th: number) {
+  for (const st of WALL_STAIRS)
+    if (angDiff(th, st.aLand) * WALL_R < WALL_STAIR.land / 2 + 0.05) return true;
+  return false;
+}
+/** lantai di pita tembok (d = r − WALL_R): puncak tembok bisa dijalani, gerigi & pagar padat, lorong tembus menara */
+function wallTopY(d: number, th: number): number {
+  if (nearGateTower(th)) return BLOCK;
+  const top = CY + WALL_H;
+  if (inWallTower(th)) return d > WALL_WALK.tunIn && d < WALL_WALK.tunOut ? top : BLOCK;
+  if (d > WALL_WALK.in && d < WALL_WALK.out) return top;
+  if (d <= WALL_WALK.in && onStairLanding(th)) return top;
+  return BLOCK;
+}
 export function inPalaceHall(f: number, s: number) {
   const P = PALACE;
   return f > P.f0 && f < P.f1 && s > P.s0 && s < P.s1;
@@ -1731,8 +1843,15 @@ export function cityFloor(f: number, s: number): number {
   const r = Math.hypot(f, s);
   if (r > WALL_R + 60) return -Infinity;
   const th = Math.atan2(s, f);
-  // tembok kota
-  if (Math.abs(r - WALL_R) < WALL_T / 2 && !inGateGap(th)) return BLOCK;
+  // tembok kota — REVISI v74: puncak tembok = jalan patroli (naik lewat tangga tembok), gerigi & menara tetap padat
+  if (Math.abs(r - WALL_R) < WALL_T / 2 && !inGateGap(th)) return wallTopY(r - WALL_R, th);
+  // REVISI v74: daun gerbang besi yang ditutup malam hari (gerbang utama penuh, gerbang samping separuh)
+  if (_gatesShut && gateLeafBlock(f, s, r)) return BLOCK;
+  // REVISI v74: tangga kecil naik ke tembok
+  if (r >= WALL_STAIR.r0 && r <= WALL_STAIR.r1 + 0.02) {
+    const sy = wallStairY(r, th);
+    if (!Number.isNaN(sy)) return sy;
+  }
   let y = CY;
   // air kota & jembatan
   const by = cityBridgeY(f, s);
@@ -2040,7 +2159,8 @@ export interface GovRing {
   gap: number;
 }
 export interface GovRoom {
-  floor: 1 | 2;
+  /** 1 / 2 = lantai Balai Pemerintahan · 0 = ruang dalam RUMAH SAKIT (REVISI v74) */
+  floor: 0 | 1 | 2;
   name: string;
   x: number;
   z: number;
@@ -2182,6 +2302,151 @@ export const GOV_ROOMS: readonly GovRoom[] = [
     decks: [{ u0: -21.6, u1: -14.4, v0: -15.6, v1: -9.4, y: 0.3 }],
   },
 ];
+// ---------------------------------------------------------------- REVISI v74: RUANG DALAM RUMAH SAKIT URUK
+/** Rumah sakit = BANGUNAN TERTUTUP: dari luar gedung beratap tinggi, masuk lewat pintu depan (tombol MASUK) ke "kantong"
+ *  ruang dalam 60 × 40 m (x ≈ 1500, z ≈ 200, y = GOV_Y) — kerangka & tabrakan sama dengan Balai Pemerintahan (u, v).
+ *  Pintu masuk di +v. Tata ruang terstruktur:
+ *   · DEPAN (v 4…20): APOTEK (kiri, loket ke lobi) · LOBI & ADMINISTRASI (tengah, meja pendaftaran, bangku tunggu)
+ *     · GAWAT DARURAT / IGD (kanan, 4 ranjang bertirai, troli obat)
+ *   · KORIDOR (v 0…4) melintang
+ *   · BELAKANG (v −20…0): RAWAT JALAN 1 & 2 (kiri, ruang periksa dokter) · RUANG ISTIRAHAT staf · RAWAT INAP (bangsal
+ *     14 ranjang + meja jaga perawat) */
+const W4 = 0.2;
+const wU = (u0: number, u1: number, v: number) => gb(u0, u1, v - W4, v + W4);
+const wV = (u: number, v0: number, v1: number) => gb(u - W4, u + W4, v0, v1);
+/** zona ruang (untuk lantai, papan nama & HUD) */
+export interface HospZone {
+  id: "admin" | "pharmacy" | "er" | "hall" | "rj1" | "rj2" | "rest" | "ward";
+  name: string;
+  u0: number;
+  u1: number;
+  v0: number;
+  v1: number;
+}
+export const HOSP_ZONES: readonly HospZone[] = [
+  { id: "admin", name: "Lobi & Administrasi", u0: -10, u1: 10, v0: 4, v1: 20 },
+  { id: "pharmacy", name: "Apotek", u0: -30, u1: -10, v0: 4, v1: 20 },
+  { id: "er", name: "Gawat Darurat (IGD)", u0: 10, u1: 30, v0: 4, v1: 20 },
+  { id: "hall", name: "Koridor", u0: -30, u1: 30, v0: 0, v1: 4 },
+  { id: "rj1", name: "Rawat Jalan 1", u0: -30, u1: -21, v0: -20, v1: 0 },
+  { id: "rj2", name: "Rawat Jalan 2", u0: -21, u1: -12, v0: -20, v1: 0 },
+  { id: "rest", name: "Ruang Istirahat", u0: -12, u1: -2, v0: -20, v1: 0 },
+  { id: "ward", name: "Rawat Inap", u0: -2, u1: 30, v0: -20, v1: 0 },
+];
+/** ranjang (u tengah, v tengah, arah kepala: −1 = kepala di −v / +1 = di +v / 2 = kepala di +u) */
+export const HOSP_BEDS: readonly {
+  u: number;
+  v: number;
+  head: -1 | 1 | 2;
+  zone: HospZone["id"];
+}[] = [
+  ...[0.5, 3.7, 6.9, 10.1, 13.3, 16.5, 19.7, 22.9, 26.1].map((u) => ({
+    u,
+    v: -18.7,
+    head: -1 as const,
+    zone: "ward" as const,
+  })),
+  ...[0.5, 10.1, 13.3, 16.5, 26.6].map((u) => ({
+    u,
+    v: -1.3,
+    head: 1 as const,
+    zone: "ward" as const,
+  })),
+  ...[6.5, 10.2, 13.9, 17.6].map((v) => ({ u: 28.85, v, head: 2 as const, zone: "er" as const })),
+  { u: -22.6, v: -18.7, head: -1 as const, zone: "rj1" as const },
+  { u: -13.4, v: -18.7, head: -1 as const, zone: "rj2" as const },
+  ...[-10, -7, -4].map((u) => ({ u, v: -18.7, head: -1 as const, zone: "rest" as const })),
+];
+const _bedBox = (b: (typeof HOSP_BEDS)[number]) =>
+  b.head === 2
+    ? gb(b.u - 1.15, b.u + 1.15, b.v - 0.55, b.v + 0.55)
+    : gb(b.u - 0.55, b.u + 0.55, b.v - 1.1, b.v + 1.1);
+export const HOSP_ROOM: GovRoom = {
+  floor: 0,
+  name: "Rumah Sakit Uruk",
+  x: 1500,
+  z: 205,
+  hu: 30,
+  hv: 20,
+  h: 7.2,
+  spawn: { u: 0, v: 17.4, du: 0, dv: -1 },
+  exitAt: [0, 19],
+  // tak ada tangga dalam (satu lantai)
+  stairAt: [999, 999],
+  stairSpawn: { u: 0, v: 17.4, du: 0, dv: -1 },
+  solid: [
+    // dinding depan-zona (v = 4): apotek (pintu u −21.3…−18.7) · IGD (pintu u 18.7…21.3); lobi terbuka ke koridor
+    wU(-30, -21.3, 4),
+    wU(-18.7, -10, 4),
+    wU(10, 18.7, 4),
+    wU(21.3, 30, 4),
+    // sekat apotek ↔ lobi (loket v 11…15) & IGD ↔ lobi (pintu lebar v 14…17.4)
+    wV(-10, 4.2, 11),
+    wV(-10, 15, 20),
+    gb(-10.7, -9.3, 11, 15), // meja loket apotek
+    wV(10, 4.2, 14),
+    wV(10, 17.4, 20),
+    // dinding belakang koridor (v = 0) berpintu: RJ1, RJ2, istirahat, rawat inap (2 pintu)
+    wU(-30, -26.3, 0),
+    wU(-23.7, -17.3, 0),
+    wU(-14.7, -8.3, 0),
+    wU(-5.7, 4, 0),
+    wU(7.4, 20, 0),
+    wU(23.4, 30, 0),
+    // sekat ruang belakang
+    wV(-21, -20, -0.2),
+    wV(-12, -20, -0.2),
+    wV(-2, -20, -0.2),
+    // LOBI: meja pendaftaran, 4 bangku tunggu, pot tanaman
+    gb(-5, 5, 8.4, 9.4),
+    gb(-8.2, -3, 12.7, 13.3),
+    gb(3, 8.2, 12.7, 13.3),
+    gb(-8.2, -3, 15.3, 15.9),
+    gb(3, 8.2, 15.3, 15.9),
+    gb(-9.8, -8.8, 18.8, 19.8),
+    gb(8.8, 9.8, 18.8, 19.8),
+    // APOTEK: rak obat dinding belakang & depan, meja racik
+    gb(-30, -29.2, 5, 19.5),
+    gb(-28.8, -11, 19.2, 20),
+    gb(-24, -19, 10, 12),
+    // IGD: meja jaga & troli obat (ranjang di HOSP_BEDS)
+    gb(12, 14.4, 6, 7.2),
+    gb(20, 21.2, 18.4, 19.6),
+    // RAWAT JALAN 1 & 2: meja dokter & lemari
+    gb(-27.5, -24, -14, -13),
+    gb(-30, -29.3, -18, -8),
+    gb(-18.5, -15, -14, -13),
+    gb(-12.9, -12.2, -18, -8),
+    // RUANG ISTIRAHAT: meja makan & bangku, tempayan air
+    gb(-8.5, -5.5, -11, -9.5),
+    gb(-8.5, -5.5, -8.6, -8),
+    gb(-3.4, -2.2, -6, -4.2),
+    // RAWAT INAP: meja jaga perawat & lemari obat
+    gb(27.6, 29.8, -12, -8),
+    gb(29.2, 29.8, -16.2, -13.2),
+    ...HOSP_BEDS.map(_bedBox),
+  ],
+  rings: [],
+  decks: [],
+};
+/** zona ruang rumah sakit pada (u, v) */
+export function hospZoneAt(u: number, v: number): HospZone | null {
+  for (const Z of HOSP_ZONES) if (u >= Z.u0 && u < Z.u1 && v >= Z.v0 && v < Z.v1) return Z;
+  return null;
+}
+/** semua ruang dalam berkerangka balai (balai pemerintahan 2 lantai + rumah sakit) */
+export const INTERIOR_ROOMS: readonly GovRoom[] = [...GOV_ROOMS, HOSP_ROOM];
+/** PINTU DEPAN RUMAH SAKIT (koordinat kota f, s): `at` = titik berdiri di depan pintu, `out` = titik keluar */
+export function hospDoor() {
+  const H = facilities().find((F) => F.id === "hospital")!;
+  return {
+    at: facPoint(H, -10.2, 0),
+    out: facPoint(H, -10.9, 0),
+    /** satu langkah menjauhi pintu (untuk arah hadap keluar) */
+    away: facPoint(H, -11.9, 0),
+    r: 3.2,
+  };
+}
 /** koordinat ruang (u, v) → dunia (x, z) */
 export function govWorld(G: GovRoom, u: number, v: number): [number, number] {
   return [G.x + u * SX + v * FX, G.z + u * SZ + v * FZ];
@@ -2197,7 +2462,8 @@ export const govYaw = (du: number, dv: number) => Math.atan2(du * SX + dv * FX, 
 /** ruang balai pemerintahan yang memuat titik dunia (x, z) — termasuk tebal dinding — atau null */
 export function govAt(x: number, z: number): GovRoom | null {
   if (x < 1400) return null;
-  for (const G of GOV_ROOMS) {
+  // REVISI v74: termasuk ruang dalam rumah sakit
+  for (const G of INTERIOR_ROOMS) {
     const [u, v] = govLocal(G, x, z);
     if (Math.abs(u) < G.hu + 1.5 && Math.abs(v) < G.hv + 1.5) return G;
   }
@@ -2405,6 +2671,12 @@ export function exploreRideY(x: number, z: number): number {
       const k = ((S2.f0 - f) / (S2.f0 - S2.f1)) * S2.n;
       ramp = CY + (S2.top * Math.min(S2.n, k + 1)) / S2.n;
     }
+  }
+  // REVISI v74: tangga tembok kota
+  if (Number.isNaN(ramp)) {
+    const rr = Math.hypot(f, s);
+    if (rr >= WALL_STAIR.r0 - 0.1 && rr <= WALL_STAIR.r1 + 0.1)
+      ramp = wallStairRamp(rr, Math.atan2(s, f));
   }
   // hanya bila lantai memang anak tangga itu (bukan benda/jembatan di atasnya)
   if (!Number.isNaN(ramp) && Math.abs(ramp - fl) <= 0.45) return Math.max(fl, ramp);
