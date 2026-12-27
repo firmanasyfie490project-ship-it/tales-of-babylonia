@@ -26,6 +26,7 @@ import {
   type FrameWriter,
 } from "./facKit";
 import { DANCER_STYLES, dancerRig, type DancerRig } from "./urukDancer";
+import { buildWalkers, type WalkerSpec } from "./urukWalkers";
 import { merge, palm, put, rng } from "./oasisKit";
 
 const { CY, CITY_ROT } = W;
@@ -70,7 +71,7 @@ function ctx(
   const at = (u: number, t: number) => W.toWorld(...W.facPoint(F, u, t));
   return {
     F,
-    B: frameWriter(L, at, CITY_ROT - F.a, kit),
+    B: frameWriter(L, at, CITY_ROT - F.a, kit, {}), // REVISI v80: tekstur HD otomatis
     BB: frameWriter(LB, at, CITY_ROT - F.a),
     fires,
     extra,
@@ -1019,6 +1020,54 @@ function buildCustoms(C: Ctx) {
     );
     for (const b of front) wallTorch(B, C.fires, b.u - b.hu, b.t, CY + 2.6);
   }
+  // ---- REVISI v80: GERBANG BELAKANG kereta kuda + lajur roda berpaving (masuk belakang → peron → keluar depan)
+  {
+    fence(C, "__tanpa_tembok__", "xrpost", "lime");
+    const rp = solid(F, "xrpost").sort((a, b) => a.t - b.t);
+    if (rp.length === 2) {
+      lintel(
+        C,
+        [rp[0]!.u, rp[0]!.t],
+        [rp[1]!.u, rp[1]!.t],
+        CY + rp[0]!.h,
+        "GERBANG KERETA",
+        "masuk belakang · bongkar · keluar depan",
+        ["#7a4a1e", "#3e240e"],
+        [1, 0],
+      );
+      for (const b of rp) wallTorch(B, C.fires, b.u + b.hu, b.t, CY + 2.6);
+    }
+    const RG = W.CUSTOMS_REAR_GATE,
+      CC = W.CUSTOMS_CART;
+    // paving lajur (puncak CY+0,03: di bawah paving lama CY+0,045 → tak berkedip bila bertumpuk)
+    const lane = (u0: number, u1: number, t: number, w: number) => {
+      B.pbox("pave", (u0 + u1) / 2, t, CY + 0.02, w, 0.02, u1 - u0, 0xd8c8a8);
+      for (const e of [-1, 1])
+        B.box((u0 + u1) / 2, t + e * 0.62, CY + 0.036, 0.16, 0.01, u1 - u0, 0x8a7656);
+    };
+    lane(3.6, 15.1, RG.t - 0.2, 3.2);
+    lane(-5.6, 3.6, CC.stopT, 3.0);
+    // jalan tanah luar tembok (sisi +t & belakang) — tekstur pasir padat berbekas roda
+    //  3 ruas TIDAK bertumpuk (tak ada bidang sejajar yang berkedip)
+    const bu0 = CC.backU - 1.5;
+    B.pbox("sand", (-15.5 + bu0) / 2, CC.sideT, CY + 0.012, 3.0, 0.024, bu0 + 15.5, 0xd8bc8c);
+    B.pbox(
+      "sand",
+      CC.backU,
+      (CC.sideT + 1.5 + RG.t - 1.5) / 2,
+      CY + 0.012,
+      CC.sideT - RG.t + 3,
+      0.024,
+      3.0,
+      0xd8bc8c,
+    );
+    B.pbox("sand", (15.5 + bu0) / 2, RG.t, CY + 0.012, 3.0, 0.024, bu0 - 15.5, 0xd8bc8c);
+    // patok batu penanda lajur di luar
+    for (let u = -12; u <= 12; u += 8)
+      B.pgeo("stone", cyl(0.16, 0.2, 0.5, 8), u, CC.sideT + 1.9, CY + 0.25, 0xd8ccb0);
+    for (let t = CC.sideT - 6; t > RG.t + 5; t -= 8)
+      B.pgeo("stone", cyl(0.16, 0.2, 0.5, 8), CC.backU + 1.9, t, CY + 0.25, 0xd8ccb0);
+  }
   // ---- KANTOR JURU TULIS berserambi
   for (const b of solid(F, "xoffice")) {
     const wt = b.ht * 2,
@@ -1333,8 +1382,19 @@ export function customsStaff(F: W.Facility) {
   add(day, -12.6, -15.6, y0, 0, 1, "porter", false, "carry");
   add(day, -10.4, -22, y0, -1, 0, "citizen", false, "gesture");
   add(day, 3.2, -18.8, y0, 1, 0, "scribe", false, "read");
+  // REVISI v80: kuli menunggu kereta di tepi peron (sisi −t) + pemeriksa muatan & juru hitung di samping petak bongkar
+  add(day, -2.8, P.t0 + 0.45, py, 0, -1, "porter", false, "carry");
+  add(day, 0.4, P.t0 + 0.45, py, 0, -1, "porter", false, "point");
+  add(day, -1.2, W.CUSTOMS_CART.stopT - 2.3, y0, 0, 1, "official", false, "write");
+  add(day, 2.4, W.CUSTOMS_CART.stopT - 2.3, y0, -0.4, 1, "clerk", false, "count");
   // pengawal: gerbang depan (luar) & gerbang dermaga (dalam)
   for (const sd of [-1, 1]) add(always, -16.6, sd * 7.2, y0, -1, 0, "guard", false, "spear");
+  // REVISI v80: 2 pengawal gerbang belakang (di dalam, mengapit lajur kereta)
+  {
+    const RG = W.CUSTOMS_REAR_GATE;
+    add(always, 13.6, RG.t + RG.w + 1.4, y0, 0, -1, "guard", false, "spear");
+    add(always, 13.6, RG.t - RG.w - 1.0, y0, 0, 1, "guard", false, "spear");
+  }
   add(always, 5.6, 28.4, y0, -1, 0, "guard", false, "spear");
   return { day, always };
 }
@@ -1852,6 +1912,150 @@ export function bazaarStaff(F: W.Facility) {
   return { day };
 }
 
+// =========================================================================================== REVISI v80: PEJALAN KAKI
+/** warga yang berjalan bolak-balik di lorong aman tiap fasilitas (lintasan diuji: lantai rata, tak menembus benda,
+ *  tak menabrak staf diam, tak memotong jalur kereta) */
+export function facilityWalkers(F: W.Facility): WalkerSpec[] {
+  const o: WalkerSpec[] = [];
+  const P = (u: number, t: number) => W.toWorld(...W.facPoint(F, u, t));
+  const add = (
+    pts: [number, number][],
+    kind: WalkerSpec["kind"],
+    act: WalkerSpec["act"],
+    seed: number,
+    speed = 0.85,
+  ) =>
+    o.push({
+      pts: pts.map(([u, t]) => P(u, t)),
+      y: y0,
+      kind,
+      act,
+      seed,
+      speed,
+      pause: 4 + (seed % 3),
+    });
+  if (F.id === "customs") {
+    // pedagang dari gerbang depan ke antrean meja pajak, kuli dari gerbang dermaga, pengawas halaman belakang
+    add(
+      [
+        [-12.2, 0.6],
+        [-12.2, 6],
+        [-12.0, 11],
+      ],
+      "citizen",
+      "gesture",
+      11,
+    );
+    add(
+      [
+        [2.4, 11],
+        [2.4, 19],
+        [2.4, 27],
+      ],
+      "citizen",
+      "carry",
+      23,
+      0.7,
+    );
+    add(
+      [
+        [7.5, 3],
+        [13, 3],
+      ],
+      "official",
+      "read",
+      37,
+      0.55,
+    );
+  } else if (F.id === "palmLeft" || F.id === "palmRight") {
+    const e = F.id === "palmLeft" ? 0 : 50;
+    add(
+      [
+        [-12, 6],
+        [0, 6],
+        [12, 6],
+      ],
+      "citizenF",
+      "carry",
+      41 + e,
+    );
+    add(
+      [
+        [12, -6],
+        [0, -6],
+        [-12, -6],
+      ],
+      "citizen",
+      "listen",
+      53 + e,
+      0.75,
+    );
+    add(
+      [
+        [-12, 13.5],
+        [12, 13.5],
+      ],
+      "elder",
+      "gesture",
+      61 + e,
+      0.6,
+    );
+    add(
+      [
+        [12, -13.5],
+        [-12, -13.5],
+      ],
+      "citizenF",
+      "listen",
+      71 + e,
+      0.8,
+    );
+  } else if (F.id === "bazaar") {
+    add(
+      [
+        [-12, 16.5],
+        [0, 16.5],
+        [12, 16.5],
+      ],
+      "citizenF",
+      "carry",
+      83,
+    );
+    add(
+      [
+        [12, -16.5],
+        [0, -16.5],
+        [-12, -16.5],
+      ],
+      "citizen",
+      "gesture",
+      97,
+      0.75,
+    );
+    add(
+      [
+        [12, 7.5],
+        [-12, 7.5],
+      ],
+      "citizenF",
+      "listen",
+      113,
+      0.8,
+    );
+    add(
+      [
+        [-12, -3],
+        [12, -3],
+      ],
+      "steward",
+      "point",
+      127,
+      0.65,
+    );
+  }
+  return o;
+}
+
 // =========================================================================================== RAKIT SEMUA
 export function buildFacilitiesV79(
   group: THREE.Group,
@@ -1869,15 +2073,33 @@ export function buildFacilitiesV79(
     PR = fac("palmRight"),
     BZ = fac("bazaar");
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const crews: { g: StaffGroup; x: number; z: number; day: boolean; far: number }[] = [];
+  const crews: {
+    g: StaffGroup;
+    x: number;
+    z: number;
+    day: boolean;
+    far: number;
+    face: THREE.Object3D | undefined;
+  }[] = [];
   const crew = (F: W.Facility, specs: StaffSpec[], name: string, day: boolean) => {
     if (!specs.length) return;
     const s = buildStaff(specs, mat);
     s.group.name = name;
     group.add(s.group);
     const [x, z] = W.toWorld(...W.facPoint(F, 0, 0));
-    crews.push({ g: s, x, z, day, far: -1 });
+    crews.push({ g: s, x, z, day, far: -1, face: s.group.getObjectByName("npc-face") });
   };
+  // REVISI v80: pejalan kaki (siang) per fasilitas
+  const walkers: { w: ReturnType<typeof buildWalkers>; x: number; z: number }[] = [];
+  const walk = (F: W.Facility) => {
+    const list = facilityWalkers(F);
+    if (!list.length) return;
+    const w = buildWalkers(list, mat, `uruk-${F.id}-walkers`);
+    group.add(w.group);
+    const [x, z] = W.toWorld(...W.facPoint(F, 0, 0));
+    walkers.push({ w, x, z });
+  };
+  for (const F of [X, PL, PR, BZ]) if (F) walk(F);
   if (T) {
     buildTavern(ctx(T, L, LB, kit, fires, extra), L);
     crew(T, tavernStaff(T).always, "uruk-tavern-staff", false);
@@ -1909,9 +2131,18 @@ export function buildFacilitiesV79(
       const d2 = (c.x - me[0]) ** 2 + (c.z - me[1]) ** 2;
       c.g.group.visible = on && d2 < NEAR2 && (!c.day || dayOn);
       if (!c.g.group.visible) continue;
+      // REVISI v80 (KELANCARAN): wajah (decal transparan) disembunyikan di jarak > 75 m — hanya beberapa piksel;
+      //  lengan tidak dianimasikan di jarak > 110 m (gerak tak terlihat) → beban CPU/GPU turun tanpa beda tampilan
+      if (c.face) c.face.visible = d2 < 75 * 75;
+      if (d2 > 110 * 110 && c.far >= 0) continue;
       if (d2 > FAST2 && t - c.far < 0.1) continue;
       c.far = t;
       c.g.update(t);
+    }
+    for (const w of walkers) {
+      const d2 = (w.x - me[0]) ** 2 + (w.z - me[1]) ** 2;
+      w.w.group.visible = on && dayOn && d2 < 130 * 130;
+      if (w.w.group.visible) w.w.update(t, me);
     }
   });
   // ---- PENARI di rotunda kedai
