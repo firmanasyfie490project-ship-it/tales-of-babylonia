@@ -15,7 +15,7 @@ import * as W from "../urukWorld";
 import { civicView, squadLeaders, type SquadLeader } from "../urukCivic";
 import { residentPose, blankPose, onPatrol, RES_WALK } from "../urukRoutes";
 import { buildStaff, type StaffSpec } from "./urukGovStaff";
-import { GUARD_HIP, guardGeo, guardLegGeo, WAR_FACE } from "./urukLife";
+import { GUARD_HIP, guardGeo, guardLegGeo, indexed, WAR_FACE } from "./urukLife";
 import { faceMaterial } from "./npcFace";
 
 const { CY, CITY_ROT } = W;
@@ -692,17 +692,21 @@ function thrustArmGeo() {
   const ring = cyl(0.04, 0.04, 0.09, 6);
   ring.rotateX(PI / 2);
   put(L, ring, 0xe0b048, [0.05, -0.18, 2.18]);
-  return merge(L);
+  return indexed(merge(L));
 }
 
 function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
   const leaders = squadLeaders();
   const NT = SQUAD_N + TRAIN_N;
+  const squadSphere = new THREE.Sphere(new THREE.Vector3(), 1);
   const mk = (geo: THREE.BufferGeometry, n: number, mat: THREE.Material, name: string) => {
     const m = new THREE.InstancedMesh(geo, mat, n);
     m.name = name;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.frustumCulled = false;
+    // REVISI v74 (PERFORMA): frustum culling AKTIF dengan bola batas bersama yang diperbarui tiap frame dari prajurit
+    //  yang benar-benar tampil (dulu frustumCulled = false → regu di belakang kamera tetap digambar)
+    m.frustumCulled = true;
+    m.boundingSphere = squadSphere;
     m.visible = false;
     group.add(m);
     return m;
@@ -715,20 +719,53 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
   const faceM = mk(WAR_FACE, NT, faceMaterial(), "uruk-squad-face");
   faceM.renderOrder = 2;
   const parts = [mesh, trainBody, armM, legM, faceM];
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   const hip = new THREE.Matrix4(),
     rot = new THREE.Matrix4(),
     lm = new THREE.Matrix4();
-  /** tulis badan + wajah + 2 kaki prajurit k (kaki diayun swing radian) */
-  const writeSoldier = (k: number, M: THREE.Matrix4, swL: number, swR: number) => {
-    mesh.setMatrixAt(k, M);
-    faceM.setMatrixAt(k, M);
+  // REVISI v74 (PERFORMA — KOMPAKSI INSTANS): tiap frame hanya prajurit yang TAMPIL ditulis berurutan dari indeks 0
+  //  lalu mesh.count = jumlahnya. Dulu semua slot (termasuk yang disembunyikan skala 0) selalu digambar penuh.
+  let nBody = 0,
+    nFace = 0,
+    nLeg = 0,
+    nTrain = 0;
+  let bx0 = 0,
+    bx1 = 0,
+    by0 = 0,
+    by1 = 0,
+    bz0 = 0,
+    bz1 = 0;
+  const grow = (M: THREE.Matrix4) => {
+    const e2 = M.elements,
+      x = e2[12]!,
+      y = e2[13]!,
+      z = e2[14]!;
+    if (nFace === 0) {
+      bx0 = bx1 = x;
+      by0 = by1 = y;
+      bz0 = bz1 = z;
+      return;
+    }
+    if (x < bx0) bx0 = x;
+    else if (x > bx1) bx1 = x;
+    if (y < by0) by0 = y;
+    else if (y > by1) by1 = y;
+    if (z < bz0) bz0 = z;
+    else if (z > bz1) bz1 = z;
+  };
+  const writeLegs = (M: THREE.Matrix4, swL: number, swR: number) => {
     for (let j = 0; j < 2; j++) {
       lm.copy(M)
         .multiply(hip.makeTranslation(j ? 0.1 : -0.1, GUARD_HIP, 0))
         .multiply(rot.makeRotationX(j ? swR : swL));
-      legM.setMatrixAt(k * 2 + j, lm);
+      legM.setMatrixAt(nLeg++, lm);
     }
+  };
+  /** tulis badan + wajah + 2 kaki satu prajurit regu (kaki diayun swing radian) ke slot aktif berikutnya */
+  const writeSoldier = (M: THREE.Matrix4, swL: number, swR: number) => {
+    grow(M);
+    mesh.setMatrixAt(nBody++, M);
+    faceM.setMatrixAt(nFace++, M);
+    writeLegs(M, swL, swR);
   };
   const Bk = W.facilities().find((F) => F.id === "barracks")!;
   const FP = (u: number, t: number) => W.facPoint(Bk, u, t);
@@ -808,24 +845,14 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
       return;
     }
     const me = civicView.me;
+    nBody = nFace = nLeg = nTrain = 0;
     const [bx, bz] = W.toWorld(...FP(0, 0));
     const nearYard = (bx - me[0]) ** 2 + (bz - me[1]) ** 2 < 170 * 170;
     let any = nearYard;
     // ================= PRAJURIT LATIHAN (06.00–19.00) =================
     const drill = nearYard && hr >= 6 && hr < 19;
-    for (let i = 0; i < TRAIN_N; i++) {
-      const T = TR[i]!,
-        k = SQUAD_N + i;
-      // badan latihan memakai mesh tersendiri → slot badan regu disembunyikan
-      mesh.setMatrixAt(k, ZERO);
-      if (!drill) {
-        trainBody.setMatrixAt(i, ZERO);
-        armM.setMatrixAt(i, ZERO);
-        faceM.setMatrixAt(k, ZERO);
-        legM.setMatrixAt(k * 2, ZERO);
-        legM.setMatrixAt(k * 2 + 1, ZERO);
-        continue;
-      }
+    for (let i = 0; i < TRAIN_N && drill; i++) {
+      const T = TR[i]!;
       // siklus tusukan: tarik tombak ke belakang → tusuk cepat ke depan (kaki depan melangkah) → tarik kembali
       const cyc = t * (T.duel ? 2.3 : 2.0) + T.ph,
         sn = Math.sin(cyc);
@@ -852,29 +879,23 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
       const drop = dropFor(Math.max(-aF, aB));
       e.set(0.04 + thr * 0.16 - back * 0.1, trYaw[i]!, 0);
       m4.compose(v.set(x, y0Floor - drop, z), q.setFromEuler(e), one);
-      trainBody.setMatrixAt(i, m4);
+      grow(m4);
+      trainBody.setMatrixAt(nTrain, m4);
       a4.copy(m4).multiply(hip.makeTranslation(-0.27, 1.4, ext));
-      armM.setMatrixAt(i, a4);
-      faceM.setMatrixAt(k, m4);
-      for (let j = 0; j < 2; j++) {
-        lm.copy(m4)
-          .multiply(hip.makeTranslation(j ? 0.1 : -0.1, GUARD_HIP, 0))
-          .multiply(rot.makeRotationX(j ? aB : aF));
-        legM.setMatrixAt(k * 2 + j, lm);
-      }
+      armM.setMatrixAt(nTrain++, a4);
+      faceM.setMatrixAt(nFace++, m4);
+      writeLegs(m4, aF, aB);
     }
     // ================= TIGA REGU =================
     for (let g = 0; g < SQ.length; g++) {
       const Q = SQ[g]!,
         Ld = Q.Ld,
-        plan = Ld.plan,
-        base = g * SQUAD_SIZE;
+        plan = Ld.plan;
       residentPose(plan, hr, Q.lead);
       const [lx, lz] = W.toWorld(Q.lead.f, Q.lead.s);
       const nearLead = (lx - me[0]) ** 2 + (lz - me[1]) ** 2 < 190 * 190;
       // komandan beristirahat (malam / di luar gilirannya) → regunya juga di dalam asrama
       if (Q.lead.inside || (!nearLead && !nearYard)) {
-        for (let k = 0; k < SQUAD_SIZE; k++) writeSoldier(base + k, ZERO, 0, 0);
         for (const P of Q.S) P.f = NaN;
         continue;
       }
@@ -939,12 +960,22 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
           q.setFromEuler(e),
           one,
         );
-        writeSoldier(base + k, m4, sw, -sw);
+        writeSoldier(m4, sw, -sw);
       }
     }
+    // bola batas bersama dari prajurit yang tampil (+ tinggi badan, tombak 2,75 m & langkah) → frustum culling tepat
+    if (nFace > 0) {
+      squadSphere.center.set((bx0 + bx1) / 2, (by0 + by1) / 2 + 1.2, (bz0 + bz1) / 2);
+      squadSphere.radius = Math.hypot(bx1 - bx0, by1 - by0, bz1 - bz0) / 2 + 4.5;
+    }
+    mesh.count = nBody;
+    trainBody.count = nTrain;
+    armM.count = nTrain;
+    faceM.count = nFace;
+    legM.count = nLeg;
     for (const m of parts) {
-      m.visible = any;
-      m.instanceMatrix.needsUpdate = true;
+      m.visible = any && m.count > 0;
+      if (m.count > 0) m.instanceMatrix.needsUpdate = true;
     }
   });
 }
@@ -996,14 +1027,19 @@ export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[
   gN.group.name = "uruk-hospital-night";
   group.add(gA.group, gD.group, gN.group);
   const [hx, hz] = W.toWorld(...W.facPoint(hospF!, 0, 0));
+  // REVISI v74 (PERFORMA): staf "selalu" (staf rumah sakit + penjaga gerbang barak) kini hanya tampil bila pemain cukup
+  //  dekat dengan RUMAH SAKIT atau BARAK — dulu tergambar dari mana saja di Uruk
+  const [gx, gz] = W.toWorld(...W.facPoint(Bk, 0, 0));
+  const STAFF_R2 = 170 * 170;
   let acc = -1;
   anim.push((t) => {
     const hr = civicView.hour,
       me = civicView.me;
     const on = hr >= 0 && civicView.home === 0;
     const nearH = (hx - me[0]) ** 2 + (hz - me[1]) ** 2 < 150 * 150;
+    const nearA = (hx - me[0]) ** 2 + (hz - me[1]) ** 2 < STAFF_R2 || (gx - me[0]) ** 2 + (gz - me[1]) ** 2 < STAFF_R2;
     const dayShift = hr >= 6 && hr < 18;
-    gA.group.visible = on;
+    gA.group.visible = on && nearA;
     gD.group.visible = on && nearH && dayShift;
     gN.group.visible = on && nearH && !dayShift;
     // atap rumah sakit disembunyikan saat pemain di dalam gedung (ruang terlihat jelas)
@@ -1016,7 +1052,7 @@ export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[
     roof.visible = !(u > -8.6 && u < 14.6 && Math.abs(tt) < 27.1);
     if (!on || t - acc < 0.1) return;
     acc = t;
-    gA.update(t);
+    if (gA.group.visible) gA.update(t);
     if (gD.group.visible) gD.update(t);
     if (gN.group.visible) gN.update(t);
   });
