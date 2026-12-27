@@ -721,25 +721,34 @@ function beltStreetHalf(a: number): number {
  *    jelai untuk bir dikirim langsung dari lumbung sebelah.
  *  · KAWASAN BENGKEL KERAJINAN di Kavling Pandai Besi (3π/8…π/2) — menempel gerbang samping kanan (bahan dari luar kota)
  *    & bersebelahan lumbung (wol untuk penenun, jatah upah pengrajin). */
+/** REVISI v79 (TATA GERBANG UTAMA): dari Gerbang Ishtar masuk kota —
+ *  · sisi KIRI (+s): Taman Kurma & Sumur Umum → Pos Bea Cukai & Penimbangan → Lumbung → Bengkel Kerajinan →
+ *    (seberang gerbang samping π/2) KEDAI BIR NINKASI yang baru (lebih luas, menyambut pelaut & pedagang dari pelabuhan)
+ *  · sisi KANAN (−s): Taman Kurma & Sumur Umum → Pasar Terbuka (bazar & tenda pedagang)
+ *  Kedai lama di samping lumbung kini Pos Bea Cukai: barang dagangan dicatat & dipajaki juru tulis sebelum masuk lumbung. */
 const PLOT_FACILITY: Record<string, FacilityId> = {
   "cadangan-barat": "hospital",
   "cadangan-belakang": "barracks",
   lumbung: "granary",
-  "kedai-malam": "tavern",
+  "kedai-malam": "customs",
   "pandai-besi": "crafts",
+  "cadangan-timur": "tavern",
+  "pasar-timur": "palmLeft",
+  "pasar-barat": "palmRight",
+  kandang: "bazaar",
 };
 /** 16 kavling kosong rata. Kanan = arah pelabuhan/sungai (+s, HARBOR_A), kiri = arah tenang (−s, sisi Barak). */
 export const PLOTS: UrukPlot[] = (
   [
     // DEPAN (menghadap Gerbang Ishtar)
-    ["pasar-timur", "Kavling Alun-alun Pasar (Timur)", "front", 0, PI / 8, 0xd8a840],
-    ["pasar-barat", "Kavling Alun-alun Pasar (Barat)", "front", -PI / 8, 0, 0xd8a840],
-    ["kedai-malam", "Kavling Kedai Malam", "front", PI / 8, PI / 4, 0xb04a3a],
-    ["kandang", "Kavling Kandang Kuda & Kereta", "front", -PI / 4, -PI / 8, 0x8a5a30],
+    ["pasar-timur", "Kavling Taman Kurma Kiri Gerbang", "front", 0, PI / 8, 0x4a8a3a],
+    ["pasar-barat", "Kavling Taman Kurma Kanan Gerbang", "front", -PI / 8, 0, 0x4a8a3a],
+    ["kedai-malam", "Kavling Pos Bea Cukai", "front", PI / 8, PI / 4, 0x2a5aa0],
+    ["kandang", "Kavling Pasar Terbuka", "front", -PI / 4, -PI / 8, 0xd8a840],
     // SAMPING KANAN (arah pelabuhan & sungai)
     ["lumbung", "Kavling Lumbung Pangan", "right", PI / 4, (3 * PI) / 8, 0xc8b060],
     ["pandai-besi", "Kavling Pandai Besi", "right", (3 * PI) / 8, PI / 2, 0x5a5a66],
-    ["cadangan-timur", "Kavling Cadangan Timur", "right", PI / 2, (5 * PI) / 8, 0x9a8a70],
+    ["cadangan-timur", "Kavling Kedai Bir Ninkasi", "right", PI / 2, (5 * PI) / 8, 0xb04a3a],
     [
       "cadangan-pelabuhan",
       "Kavling Cadangan Gerbang Nelayan",
@@ -955,10 +964,27 @@ export interface FacSolid {
   kind: string;
 }
 /** REVISI v78: + lumbung & gudang distribusi, kedai bir, kawasan bengkel kerajinan */
-export type FacilityId = "hospital" | "barracks" | "granary" | "tavern" | "crafts";
+export type FacilityId =
+  | "hospital"
+  | "barracks"
+  | "granary"
+  | "tavern"
+  | "crafts"
+  // REVISI v79
+  | "customs"
+  | "palmLeft"
+  | "palmRight"
+  | "bazaar";
 /** REVISI v78: benda padat RENDAH yang bisa DIPIJAK (tinggi lantai = CY + h, bukan dinding): bedeng herbal RS,
  *  panggung penari kedai, dermaga muat gudang */
-export const STEP_KINDS: ReadonlySet<string> = new Set(["herb", "stage", "dock"]);
+export const STEP_KINDS: ReadonlySet<string> = new Set([
+  "herb",
+  "stage",
+  "dock",
+  // REVISI v79: panggung bundar kedai (inti + silang), panggung timbang bea cukai, undakan taman
+  "stageX",
+  "plat",
+]);
 export interface Facility {
   id: FacilityId;
   name: string;
@@ -1066,40 +1092,269 @@ function granaryFacility(): Facility {
   void _c;
   return { id: "granary", name: "Lumbung & Gudang Distribusi Uruk", ...fr, hw: 36, solids: o };
 }
-/** KEDAI BIR NINKASI (60 × 31 m): rumah seduh bir, aula kedai bertingkat, panggung penari beratap kain (bisa dinaiki),
- *  meja bar & rak guci bir, 10 meja bundar berbangku untuk warga bersantai & bercengkerama. */
+/** REVISI v79: pagar keliling fasilitas dengan BUKAAN SAMPING — depan (u −15.5) bergerbang `gates` [tengah t, setengah
+ *  lebar], belakang penuh, sisi −t / +t boleh punya bukaan `side` (e = sisi, u tengah, setengah lebar) berpilar. */
+function _ring2(
+  out: FacSolid[],
+  hw: number,
+  gates: [number, number][],
+  side: { e: number; u: number; w: number }[],
+  h: number,
+  wall: string,
+  post: string,
+  postH = 1.3,
+) {
+  const cuts = [...gates].sort((a, b) => a[0] - b[0]);
+  let t0 = -hw;
+  for (const [tc, gw] of cuts) {
+    if (tc - gw - t0 > 0.2) out.push(_box(-15.5, -15.1, t0, tc - gw, h, wall));
+    for (const e of [-1, 1]) {
+      const tp = tc + e * (gw + 0.45);
+      out.push(_box(-15.75, -14.85, tp - 0.45, tp + 0.45, h + postH, post));
+    }
+    t0 = tc + gw;
+  }
+  if (hw - t0 > 0.2) out.push(_box(-15.5, -15.1, t0, hw, h, wall));
+  out.push(_box(15.1, 15.5, -hw, hw, h, wall));
+  for (const e of [-1, 1]) {
+    const t0s = e < 0 ? -hw : hw - 0.4,
+      t1s = e < 0 ? -hw + 0.4 : hw;
+    const sc = side.filter((q) => q.e === e).sort((a, b) => a.u - b.u);
+    let u0 = -15.1;
+    for (const q of sc) {
+      if (q.u - q.w - u0 > 0.2) out.push(_box(u0, q.u - q.w, t0s, t1s, h, wall));
+      for (const k of [-1, 1]) {
+        const up = q.u + k * (q.w + 0.45);
+        out.push(_box(up - 0.45, up + 0.45, t0s - 0.25, t1s + 0.25, h + postH, post));
+      }
+      u0 = q.u + q.w;
+    }
+    out.push(_box(u0, 15.1, t0s, t1s, h, wall));
+  }
+}
+/** REVISI v79 — KEDAI BIR NINKASI BARU (75 × 31 m) di Kavling Cadangan Timur, menempel gerbang samping π/2 (pelaut,
+ *  awak kapal & pedagang dari pelabuhan + ladang langsung singgah). Arsitektur BERBEDA dari gedung lumpur lain:
+ *  tembok bata glasir lazuardi bermotif roset, PORTAL AGUNG berlengkung, AULA PESTA 2 lantai berserambi tiang cedar
+ *  berkepala palem, PANGGUNG BUNDAR berkubah emas di atas 8 tiang (rotunda penari), 2 kolam teratai di jalan masuk,
+ *  sayap BAR bergaya pergola (meja bar cedar panjang, rak guci, 3 tong bir perunggu), rumah seduh bercerobong,
+ *  ruang tamu bangsawan berlengkung, pohon kurma di pot batu & 10 meja bundar. */
+export const TAVERN_HW = 37.5;
+export const TAVERN_STAGE = { u: 0.5, t: 0, r: 5.0, h: 0.55 };
+/** 8 tiang rotunda panggung (sudut ganjil × 22.5° → tak ada tiang tepat di depan penonton) */
+export const TAVERN_STAGE_COLS: [number, number][] = Array.from({ length: 8 }, (_, k) => {
+  const a = ((k + 0.5) / 8) * Math.PI * 2;
+  return [TAVERN_STAGE.u + Math.cos(a) * 4.55, TAVERN_STAGE.t + Math.sin(a) * 4.55];
+});
 export const TAVERN_TABLES: [number, number][] = [
-  [-10.5, -22],
-  [-10.5, -14],
-  [-4.5, -22],
-  [-4.5, -14],
-  [-10.5, 14],
-  [-10.5, 22],
-  [-4.5, 14],
-  [-4.5, 22],
-  [1, 14],
-  [1, 22],
+  [-11, -28],
+  [-11, -20],
+  [-4.5, -28],
+  [-4.5, -20],
+  [-11, -12],
+  [-4.5, -12],
+  [-11, 12],
+  [-4.5, 12],
+  [-11, 17.4],
+  [-4.5, 17.4],
 ];
-export const TAVERN_STAGE = { u0: 4, u1: 12.6, t: 7, h: 0.55 };
+/** tong bir perunggu di belakang rak bar */
+export const TAVERN_KEGS: [number, number][] = [
+  [-7.6, 33.4],
+  [-3.6, 33.4],
+  [0.4, 33.4],
+];
+/** pot batu pohon kurma */
+export const TAVERN_PLANTERS: [number, number][] = [
+  [-13.3, -16],
+  [-13.3, 16],
+  [-13.3, -34],
+  [-13.3, 31.6],
+  [6.4, -19.2],
+  [6.4, 19.2],
+];
+export const TAVERN_PORTICO = [-14.5, -10, -5.5, 5.5, 10, 14.5];
 function tavernFacility(): Facility {
   const o: FacSolid[] = [];
-  _ring(o, 30, [[0, 4.5]], 2.2, "twall", "gpost");
-  o.push(_box(6, 14.8, -29.6, -9, 6.4, "brew"));
-  o.push(_box(6, 14.8, 9, 29.6, 6.8, "thall"));
+  const HW = TAVERN_HW;
+  _ring2(o, HW, [[0, 5]], [], 2.8, "twall", "tpost", 2.2);
+  // aula pesta 2 lantai + serambi tiang
+  o.push(_box(8, 15.1, -16, 16, 8.6, "thall"));
+  for (const t of TAVERN_PORTICO) o.push(_box(6.3, 6.9, t - 0.3, t + 0.3, 4.8, "tcol"));
+  // rumah seduh (sayap kiri) & ruang tamu bangsawan (sayap kanan belakang)
+  o.push(_box(5, 15.1, -HW + 0.4, -22, 6.8, "brew"));
+  o.push(_box(6, 15.1, 22, HW - 0.4, 6.2, "tlounge"));
+  // panggung bundar berkubah (inti + silang → tabrakan mengikuti lingkaran) & 8 tiang rotunda
   const S = TAVERN_STAGE;
-  o.push(_box(S.u0, S.u1, -S.t, S.t, S.h, "stage"));
-  o.push(_box(13.2, 14.8, -S.t, S.t, 4.8, "drape"));
+  _round(o, S.u, S.t, S.r, S.h, "stage");
+  for (const [u, t] of TAVERN_STAGE_COLS)
+    o.push(_box(u - 0.24, u + 0.24, t - 0.24, t + 0.24, 5.6, "spost"));
+  // kolam teratai di kiri-kanan jalan masuk
   for (const e of [-1, 1])
-    o.push(_box(4.05, 4.45, e * (S.t - 0.2) - 0.2, e * (S.t - 0.2) + 0.2, 4.8, "spost"));
-  o.push(_box(1.2, 2.6, -27, -12, 1.15, "bar"));
-  o.push(_box(4.9, 5.9, -27.6, -11.4, 2.1, "jarshelf"));
+    o.push(_box(-12.4, -6.4, e > 0 ? 3.4 : -6.6, e > 0 ? 6.6 : -3.4, 0.45, "pool"));
+  // sayap BAR: 6 tiang pergola, meja bar panjang, rak guci, tong bir
+  for (const u of [-11, -4, 3])
+    for (const t of [20.5, 35.4])
+      o.push(_box(u - 0.25, u + 0.25, t - 0.25, t + 0.25, 4.4, "bpost"));
+  o.push(_box(-9.5, 1.5, 25.6, 27, 1.15, "bar"));
+  o.push(_box(-9.8, 1.8, 28.6, 29.6, 2.8, "jarshelf"));
+  for (const [u, t] of TAVERN_KEGS) _round(o, u, t, 1.1, 1.9, "keg");
+  o.push(_box(-1.5, 1.5, -36, -32.5, 1.4, "jars"));
   for (const [u, t] of TAVERN_TABLES)
     o.push(_box(u - 1.45, u + 1.45, t - 1.45, t + 1.45, 0.82, "table"));
-  for (const t of [-28, 27.4]) o.push(_box(-14.6, -12.6, t - 1.2, t + 1.2, 1.3, "jars"));
-  for (const e of [-1, 1]) o.push(_box(-13.4, -12.8, e * 8.6 - 0.3, e * 8.6 + 0.3, 3.6, "lamp"));
-  const { clear: _c, ...fr } = plotFacilityFrame("kedai-malam", 30);
+  for (const e of [-1, 1]) o.push(_box(-13.9, -13.3, e * 8.8 - 0.3, e * 8.8 + 0.3, 3.6, "lamp"));
+  for (const [u, t] of TAVERN_PLANTERS) _round(o, u, t, 0.9, 0.8, "planter");
+  const { clear: _c, ...fr } = plotFacilityFrame("cadangan-timur", HW);
   void _c;
-  return { id: "tavern", name: "Kedai Bir Ninkasi", ...fr, hw: 30, solids: o };
+  return { id: "tavern", name: "Kedai Bir Ninkasi", ...fr, hw: HW, solids: o };
+}
+/** REVISI v79 — POS BEA CUKAI & PENIMBANGAN BARANG (60 × 31 m) di kavling lama kedai, di antara Taman Kurma gerbang &
+ *  Lumbung: barang dagangan yang masuk lewat Gerbang Ishtar DITIMBANG, DICATAT & DIPAJAKI juru tulis sebelum disimpan
+ *  di lumbung. Gerbang depan (jalan lingkar luar) + GERBANG DERMAGA di sisi +t (cabang kanal π/4 → perahu gandum &
+ *  lumbung di seberang). Isi: kantor juru tulis berserambi, menara pengawas, panggung timbang beratap dengan 2
+ *  TIMBANGAN BALOK raksasa (bisa dinaiki), meja catat pajak berkanopi, rak jemur tablet, barang tertahan & barang
+ *  bersegel siap masuk lumbung. */
+export const CUSTOMS_HW = 30;
+export const CUSTOMS_SCALES: [number, number][] = [
+  [-2, -0.6],
+  [-2, 4.6],
+];
+export const CUSTOMS_PLAT = { u0: -6, u1: 2, t0: -5, t1: 9, h: 0.35 };
+export const CUSTOMS_SIDE_GATE = { e: 1, u: 0, w: 4 };
+function customsFacility(): Facility {
+  const o: FacSolid[] = [];
+  const HW = CUSTOMS_HW;
+  _ring2(o, HW, [[0, 5.5]], [CUSTOMS_SIDE_GATE], 2.4, "xwall", "gpost");
+  o.push(_box(6.5, 15.1, -28.6, -9, 6.4, "xoffice"));
+  for (const t of [-26.5, -21.5, -16.5, -11.5])
+    o.push(_box(5.0, 5.6, t - 0.3, t + 0.3, 4.2, "xcol"));
+  o.push(_box(10.5, 15.1, 23.5, 28.6, 11, "xtower"));
+  const P = CUSTOMS_PLAT;
+  o.push(_box(P.u0, P.u1, P.t0, P.t1, P.h, "plat"));
+  for (const u of [P.u0 + 0.4, P.u1 - 0.4])
+    for (const t of [P.t0 + 0.4, P.t1 - 0.4])
+      o.push(_box(u - 0.2, u + 0.2, t - 0.2, t + 0.2, 4.4, "xpost"));
+  for (const [u, t] of CUSTOMS_SCALES)
+    o.push(_box(u - 0.3, u + 0.3, t - 1.45, t + 1.45, 3.1, "scale"));
+  o.push(_box(-9.4, -8.4, 13, 25, 1.1, "counter"));
+  for (const t of [12.6, 25.4])
+    for (const u of [-10.6, -6.6])
+      o.push(_box(u - 0.18, u + 0.18, t - 0.18, t + 0.18, 3.4, "cpost"));
+  o.push(_box(4, 5, 9, 16, 2.0, "track"));
+  o.push(_box(-13.8, -11.4, -27, -17, 1.6, "goods"));
+  o.push(_box(5.5, 9.5, 17.5, 21.5, 1.5, "goods"));
+  for (const e of [-1, 1]) o.push(_box(-13.9, -13.3, e * 8.6 - 0.3, e * 8.6 + 0.3, 3.4, "lamp"));
+  const { clear: _c, ...fr } = plotFacilityFrame("kedai-malam", HW);
+  void _c;
+  return { id: "customs", name: "Pos Bea Cukai & Penimbangan Barang", ...fr, hw: HW, solids: o };
+}
+/** REVISI v79 — TAMAN KURMA & SUMUR UMUM (48 × 31 m) di kiri & kanan Gerbang Ishtar: area penyambutan hijau yang sejuk
+ *  untuk pelancong beristirahat. Pagar tanaman rendah (bisa dilihat dari jalan prosesi), bukaan depan ke jalan lingkar
+ *  luar & bukaan samping LANGSUNG ke koridor Gerbang Ishtar (e = sisi koridor), sumur batu berkatrol di tengah,
+ *  saluran air & 3 kolam kecil (taman empat bagian), 18 pohon kurma, 2 paviliun teduh berbangku & bangku jalan. */
+export const PALM_HW = 24;
+export const PALM_WELL = { u: 0, t: 0, r: 1.7, h: 1.05 };
+export const PALM_TREES: [number, number][] = [
+  ...[-11, -5.5, 4].flatMap((u) => [-21, -15.5, 15.5, 21].map((t) => [u, t] as [number, number])),
+  [13, -7],
+  [13, 7],
+  [-12.6, -8.4],
+  [-12.6, 8.4],
+  [8.2, -9.6],
+  [8.2, 9.6],
+];
+/** 3 kolam kecil: ujung saluran air di belakang sumur & 2 kolam samping di antara bangku */
+export const PALM_BASINS: [number, number][] = [
+  [8.4, 0],
+  [-8.4, -10.6],
+  [-8.4, 10.6],
+];
+/** paviliun teduh (pusat u, t) */
+export const PALM_GAZEBOS: [number, number][] = [
+  [11.2, -17],
+  [11.2, 17],
+];
+function palmFacility(id: "palmLeft" | "palmRight"): Facility {
+  const o: FacSolid[] = [];
+  const HW = PALM_HW;
+  // sisi yang menghadap koridor Gerbang Ishtar (a ≈ 0): taman kiri (+s) → −t, taman kanan (−s) → +t
+  const e = id === "palmLeft" ? -1 : 1;
+  _ring2(o, HW, [[0, 4.5]], [{ e, u: 0, w: 6 }], 1.0, "pwall", "ppost", 1.6);
+  const W0 = PALM_WELL;
+  _round(o, W0.u, W0.t, W0.r, W0.h, "well");
+  for (const [u, t] of PALM_BASINS) o.push(_box(u - 1.2, u + 1.2, t - 1.2, t + 1.2, 0.5, "basin"));
+  for (const [u, t] of PALM_TREES) o.push(_box(u - 0.35, u + 0.35, t - 0.35, t + 0.35, 6, "palm"));
+  for (const [gu, gt] of PALM_GAZEBOS) {
+    for (const du of [-2.2, 2.2])
+      for (const dt of [-2.4, 2.4])
+        o.push(_box(gu + du - 0.18, gu + du + 0.18, gt + dt - 0.18, gt + dt + 0.18, 3.4, "gpole"));
+    for (const dt of [-1.4, 1.4])
+      o.push(_box(gu - 1.4, gu + 1.4, gt + dt - 0.3, gt + dt + 0.3, 0.48, "bench"));
+  }
+  for (const sd of [-1, 1]) {
+    o.push(_box(-10.2, -7.8, sd * 3.3 - 0.3, sd * 3.3 + 0.3, 0.48, "bench"));
+    o.push(_box(3.2, 5.6, sd * 3.6 - 0.3, sd * 3.6 + 0.3, 0.48, "bench"));
+  }
+  const { clear: _c, ...fr } = plotFacilityFrame(
+    id === "palmLeft" ? "pasar-timur" : "pasar-barat",
+    HW,
+  );
+  void _c;
+  return {
+    id,
+    name:
+      id === "palmLeft"
+        ? "Taman Kurma & Sumur Umum (Kiri Gerbang)"
+        : "Taman Kurma & Sumur Umum (Kanan Gerbang)",
+    ...fr,
+    hw: HW,
+    solids: o,
+  };
+}
+/** REVISI v79 — PASAR TERBUKA: BAZAR & TENDA PEDAGANG (76 × 31 m) di kanan Gerbang Ishtar setelah Taman Kurma. Tanpa
+ *  tembok (pasar terbuka ke jalan lingkar luar): 2 deret lapak beratap kain (12 lapak: kain, rempah, gerabah, buah &
+ *  kurma, permadani, perhiasan logam) menghadap lorong, alun-alun kecil berair mancur di tengah, deret belakang 4 TENDA
+ *  BESAR pedagang kafilah berpermadani, tiang penanda di tiap sudut. */
+export const BAZAAR_HW = 38;
+export const BAZAAR_ROWS = [-8, 2.5];
+export const BAZAAR_COLS = [-33, -22, -11, 11, 22, 33];
+export const BAZAAR_TENTS = [-28, -10, 10, 28];
+export const BAZAAR_FOUNT = { u: -2.7, t: 0, r: 2.0, h: 0.8 };
+function bazaarFacility(): Facility {
+  const o: FacSolid[] = [];
+  for (const uR of BAZAAR_ROWS)
+    for (const tC of BAZAAR_COLS) {
+      o.push(_box(uR - 1.8, uR - 1.0, tC - 1.9, tC + 1.9, 0.95, "stall"));
+      for (const du of [-2.0, 1.8])
+        for (const dt of [-2.1, 2.1])
+          o.push(
+            _box(uR + du - 0.12, uR + du + 0.12, tC + dt - 0.12, tC + dt + 0.12, 2.9, "spole"),
+          );
+      o.push(_box(uR + 1.3, uR + 1.7, tC - 1.7, tC + 1.7, 1.8, "sshelf"));
+    }
+  for (const tC of BAZAAR_TENTS) {
+    for (const du of [-2.9, 2.9])
+      for (const dt of [-3.1, 3.1])
+        o.push(
+          _box(11.5 + du - 0.15, 11.5 + du + 0.15, tC + dt - 0.15, tC + dt + 0.15, 3.2, "tpole"),
+        );
+    o.push(_box(11.5 - 0.15, 11.5 + 0.15, tC - 0.15, tC + 0.15, 4.6, "tpole"));
+  }
+  const Fo = BAZAAR_FOUNT;
+  _round(o, Fo.u, Fo.t, Fo.r, Fo.h, "fount");
+  for (const u of [-15, 15])
+    for (const t of [-BAZAAR_HW + 0.5, BAZAAR_HW - 0.5])
+      o.push(_box(u - 0.3, u + 0.3, t - 0.3, t + 0.3, 3.0, "bpole"));
+  // gapura kain penyambut di muka pasar (2 tiang berpanji, papan nama di atas lorong masuk)
+  for (const e of [-1, 1]) o.push(_box(-15.3, -14.7, e * 5 - 0.3, e * 5 + 0.3, 4.6, "bpole"));
+  const { clear: _c, ...fr } = plotFacilityFrame("kandang", BAZAAR_HW);
+  void _c;
+  return {
+    id: "bazaar",
+    name: "Pasar Terbuka — Bazar & Tenda Pedagang",
+    ...fr,
+    hw: BAZAAR_HW,
+    solids: o,
+  };
 }
 /** KAWASAN BENGKEL KERAJINAN (72 × 31 m): 3 bengkel bersekat tembok, masing-masing bergerbang & berpapan nama sendiri,
  *  disatukan lorong depan (u −15 … −9):
@@ -1290,7 +1545,8 @@ export function cartRoutes(): CartRoute[] {
     return { id, to, pts, cum, len, stop: cum[iS]!, load };
   };
   const T = facilities().find((F) => F.id === "tavern")!,
-    C = facilities().find((F) => F.id === "crafts")!;
+    C = facilities().find((F) => F.id === "crafts")!,
+    X = facilities().find((F) => F.id === "customs")!;
   const aOf = (F: Facility) => {
     const [f, s] = facPoint(F, -17.2, 0);
     return Math.atan2(s, f);
@@ -1298,8 +1554,9 @@ export function cartRoutes(): CartRoute[] {
   return (_carts = [
     dest("cart-kedai", "Kedai Bir Ninkasi", aOf(T) + 0.02, 2, CART_BAYS[0]!),
     dest("cart-bengkel", "Kawasan Bengkel Kerajinan", aOf(C) - 0.03, 1, CART_BAYS[1]!),
-    // Pasar Gerbang (jatah warga dibagikan di ujung pasar, bahu jalan ≈ s 44)
-    dest("cart-pasar", "Pasar Gerbang Uruk", 0.19, 0, CART_BAYS[2]!),
+    // REVISI v79: kereta ke-3 menjemput barang dagangan yang sudah ditimbang & dipajaki di Pos Bea Cukai
+    //  (dulu ke Pasar Gerbang — kavling itu kini Taman Kurma penyambutan)
+    dest("cart-cukai", "Pos Bea Cukai & Penimbangan Barang", aOf(X) + 0.01, 0, CART_BAYS[2]!),
   ]);
 }
 /** waktu tempuh satu ruas jarak S dengan percepatan 0.9 m/s² sampai CART_SPEED (trapesium) */
@@ -1483,6 +1740,11 @@ export function facilities(): Facility[] {
     granaryFacility(),
     tavernFacility(),
     craftsFacility(),
+    // REVISI v79 — tata gerbang utama: bea cukai, 2 taman kurma, pasar terbuka
+    customsFacility(),
+    palmFacility("palmLeft"),
+    palmFacility("palmRight"),
+    bazaarFacility(),
   ];
   return _fac;
 }
@@ -1522,6 +1784,14 @@ const ROUTE_WALL = new Set([
   "twall",
   "brew",
   "thall",
+  // REVISI v79
+  "tpost",
+  "tlounge",
+  "xwall",
+  "xoffice",
+  "xtower",
+  "pwall",
+  "ppost",
   "drape",
   "kwall",
   "kdiv",
