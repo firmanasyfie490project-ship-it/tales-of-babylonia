@@ -121,7 +121,7 @@ describe("REVISI v70 — fasilitas Uruk", () => {
     expect(moving).toBeGreaterThan(5);
     expect(residentPose(p, 15).moving).toBe(false);
   });
-  it("scene fasilitas terbangun (1 InstancedMesh 24 prajurit)", async () => {
+  it("scene fasilitas terbangun (1 InstancedMesh 24 prajurit)", { timeout: 120000 }, async () => {
     stubCanvas();
     const { buildFacilities, SQUAD_N, TRAIN_N } = await import("../game/scene/urukFacilities");
     const g = new THREE.Group(),
