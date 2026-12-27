@@ -768,21 +768,37 @@ export function facilities(): Facility[] {
   //   · 2 RUANG KONSULTASI (t 9…26.5): meja dokter, kursi pasien, ranjang periksa & lemari — hanya dokter & pasien
   const hs: FacSolid[] = [];
   // pagar tembok halaman (gerbang depan |t| < 4)
-  hs.push(_box(-15.5, -15.1, -30, -4, 2.4, "cwall"), _box(-15.5, -15.1, 4, 30, 2.4, "cwall"));
+  // REVISI v75: pagar depan kini punya 2 gerbang — gerbang utama (|t| < 4) & GERBANG IGD (t −24.7…−17.3) langsung ke
+  //  serambi Gawat Darurat yang TERBUKA di luar gedung (cepat dicapai & terlihat dari jalan melingkar)
+  hs.push(
+    _box(-15.5, -15.1, -30, -25.5, 2.4, "cwall"),
+    _box(-15.5, -15.1, -16.5, -4, 2.4, "cwall"),
+    _box(-15.5, -15.1, 4, 30, 2.4, "cwall"),
+  );
+  for (const [t0, t1] of [
+    [-25.5, -24.7],
+    [-17.3, -16.5],
+  ] as const)
+    hs.push(_box(-15.7, -14.9, t0, t1, 3.4, "post"));
   hs.push(_box(15.1, 15.5, -30, 30, 2.4, "cwall"));
   hs.push(_box(-15.1, 15.1, -30, -29.6, 2.4, "cwall"), _box(-15.1, 15.1, 29.6, 30, 2.4, "cwall"));
   for (const sd of [-1, 1])
     hs.push(_box(-15.7, -14.9, sd > 0 ? 4 : -4.8, sd > 0 ? 4.8 : -4, 3.4, "post"));
   // REVISI v74 — GEDUNG RUMAH SAKIT kini BANGUNAN TERTUTUP beratap tinggi (masuk lewat pintu depan → ruang dalam HOSP_ROOM,
   //  seperti rumah pribadi & balai istana). Dari luar = satu badan bangunan padat (atap tidak lagi bolong/tembus pandang).
-  hs.push(_box(-8.5, 14.5, -27, 27, 8.6, "hosp"));
+  hs.push(_box(-8.5, 14.5, -15, 27, 8.6, "hosp"));
+  // REVISI v75 — IGD TERBUKA DI LUAR GEDUNG (sayap t −27…−15): serambi beratap tanpa dinding depan (ranjang, tirai & lampu
+  //  terlihat dari jauh), pagar rendah + tirai pintu; masuk ke ruang IGD tetap lewat layar transisi (tombol MASUK IGD).
+  hs.push(_box(1, 14.5, -27, -15, 6.4, "erback"));
+  hs.push(_box(-6.0, 1, -27, -15, 6.4, "erbay"));
+  hs.push(_box(-8.5, -6.0, -27, -26.6, 6.4, "erwall"));
+  for (const t of [-24, -18]) hs.push(_box(-8.75, -8.05, t - 0.35, t + 0.35, 6.4, "erpillar"));
   // serambi pintu depan: 2 tiang lazuardi (pintu di t = 0, lebar bebas |t| < 3.2)
   for (const e of [-1, 1])
     hs.push(_box(-10.5, -9.6, e > 0 ? 3.2 : -4.1, e > 0 ? 4.1 : -3.2, 5.2, "pillar"));
   // halaman depan: bedeng herbal (bisa dilangkahi) & sumur
   for (const [t0, t1] of [
-    [-26, -20],
-    [-18, -12],
+    [-12.5, -7],
     [12, 18],
     [20, 26],
   ] as const)
@@ -867,6 +883,9 @@ export function facilityAt(f: number, s: number, pad = 0): Facility | null {
 /** REVISI v73: titik (f, s) terlalu dekat pagar / dinding fasilitas untuk peta rute 3 m (pagar tipis tak tertembus rute) */
 const ROUTE_WALL = new Set([
   "hosp",
+  "erback",
+  "erbay",
+  "erwall",
   "cwall",
   "fence",
   "wall",
@@ -1598,8 +1617,15 @@ export function setGatesShut(on: boolean) {
 export const gatesShut = () => _gatesShut;
 /** setengah tebal (radial) jalur daun gerbang besi di pusat tembok */
 export const GATE_LEAF_T = 0.9;
-/** gerbang samping saat malam: hanya SATU daun (sisi lateral +) yang ditutup → separuh jalan tetap terbuka untuk nelayan */
-export const SIDE_GATE_SHUT = 1;
+/** REVISI v75 — GERBANG NELAYAN: gerbang samping dekat pelabuhan (3π/4, jalan tercepat para nelayan). Malam hari jeruji
+ *  besinya hanya DIANGKAT SEPARUH (bawah jeruji ±4,5 m → nelayan & pemain tetap lewat); gerbang utama & gerbang samping
+ *  lainnya DITUTUP PENUH. Semua gerbang kini SATU jeruji selebar gerbang (gaya Gerbang Ishtar). */
+export const FISH_GATE_A = (3 * PI) / 4;
+export const isFishGate = (g: { a: number }) => Math.abs(g.a - FISH_GATE_A) < 1e-6;
+/** gerbang yang tetap bisa dilewati malam hari */
+export const NIGHT_OPEN_GATES = GATES.filter(isFishGate);
+/** tinggi angkat jeruji (0 = turun penuh, 1 = naik penuh) gerbang g menurut status malam */
+export const gateLift = (g: { a: number }, night: boolean) => (!night ? 1 : isFishGate(g) ? 0.5 : 0);
 /** lateral (m) titik lokal terhadap sumbu gerbang g (+ = berlawanan jarum jam) */
 export function gateLat(g: { a: number }, f: number, s: number) {
   return -f * Math.sin(g.a) + s * Math.cos(g.a);
@@ -1610,9 +1636,19 @@ function gateLeafBlock(f: number, s: number, r: number) {
     if (f * Math.cos(g.a) + s * Math.sin(g.a) < WALL_R - 6) continue;
     const lat = gateLat(g, f, s);
     if (Math.abs(lat) >= g.w) continue;
-    if (g.main) return true;
-    return lat * SIDE_GATE_SHUT > -0.15;
+    return !isFishGate(g);
   }
+  return false;
+}
+/** REVISI v75 — POS JAGA kecil di BALIK Gerbang Ishtar (kiri & kanan jalan prosesi, di depan menara gerbang): malam hari
+ *  2 prajurit penjaga gerbang masuk ke dalam tembok & berjaga di sini (siang tetap di depan gerbang). */
+export const GATE_BOOTHS = [-1, 1].map((sd) => ({ f: 218.6, s: sd * 13.6, hf: 1.5, hs: 1.5, sd }));
+/** titik berdiri prajurit malam (di sisi jalan pos jaga, menghadap gerbang) */
+export const GATE_BOOTH_GUARD = (sd: number): [number, number] => [218.4, sd * 11.2];
+export function inGateBooth(f: number, s: number, pad = 0) {
+  if (f < 215 || f > 222) return false;
+  for (const b of GATE_BOOTHS)
+    if (Math.abs(f - b.f) < b.hf + pad && Math.abs(s - b.s) < b.hs + pad) return true;
   return false;
 }
 /** jalan patroli di puncak tembok (offset radial dari pusat tembok): jalur bebas & lorong tembus menara */
@@ -1845,8 +1881,10 @@ export function cityFloor(f: number, s: number): number {
   const th = Math.atan2(s, f);
   // tembok kota — REVISI v74: puncak tembok = jalan patroli (naik lewat tangga tembok), gerigi & menara tetap padat
   if (Math.abs(r - WALL_R) < WALL_T / 2 && !inGateGap(th)) return wallTopY(r - WALL_R, th);
-  // REVISI v74: daun gerbang besi yang ditutup malam hari (gerbang utama penuh, gerbang samping separuh)
+  // REVISI v74/v75: jeruji besi yang diturunkan malam hari (gerbang utama & gerbang samping biasa; gerbang nelayan separuh)
   if (_gatesShut && gateLeafBlock(f, s, r)) return BLOCK;
+  // REVISI v75: pos jaga kecil di balik Gerbang Ishtar (padat)
+  if (inGateBooth(f, s, 0)) return BLOCK;
   // REVISI v74: tangga kecil naik ke tembok
   if (r >= WALL_STAIR.r0 && r <= WALL_STAIR.r1 + 0.02) {
     const sy = wallStairY(r, th);
@@ -2411,7 +2449,7 @@ export const HOSP_ROOM: GovRoom = {
     gb(-24, -19, 10, 12),
     // IGD: meja jaga & troli obat (ranjang di HOSP_BEDS)
     gb(12, 14.4, 6, 7.2),
-    gb(20, 21.2, 18.4, 19.6),
+    gb(23.9, 25.1, 18.4, 19.6),
     // RAWAT JALAN 1 & 2: meja dokter & lemari
     gb(-27.5, -24, -14, -13),
     gb(-30, -29.3, -18, -8),
@@ -2447,6 +2485,18 @@ export function hospDoor() {
     r: 3.2,
   };
 }
+/** REVISI v75: PINTU IGD (serambi Gawat Darurat terbuka di luar gedung) — titik berdiri di serambi & titik keluar */
+export function hospErDoor() {
+  const H = facilities().find((F) => F.id === "hospital")!;
+  return {
+    at: facPoint(H, -7.0, -21),
+    out: facPoint(H, -7.4, -21),
+    away: facPoint(H, -9.4, -21),
+    r: 2.6,
+  };
+}
+/** REVISI v75: pintu IGD di ruang dalam (dinding depan +v, u 18.4…21.6) */
+export const HOSP_ER = { door: [18.4, 21.6] as const, spawn: { u: 20, v: 18.2, du: 0, dv: -1 }, exitAt: [20, 19] as [number, number] };
 /** koordinat ruang (u, v) → dunia (x, z) */
 export function govWorld(G: GovRoom, u: number, v: number): [number, number] {
   return [G.x + u * SX + v * FX, G.z + u * SZ + v * FZ];
