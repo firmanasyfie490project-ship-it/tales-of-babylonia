@@ -483,7 +483,7 @@ export function createOasisArena(R: number) {
   }));
 
   // ---- tanah luar: bukit pasir dengan punggung tajam & pencahayaan bulan yang dipanggang
-  const OUT = R + 900;   // REVISI URUK HD: kota dimundurkan & diperbesar → medan diperluas
+  const OUT = R + 1300;   // REVISI URUK HD: kota dimundurkan & diperbesar → medan diperluas; REVISI TAHAP 1: R + 900 → R + 1300 (padang pasir lega di belakang & samping Uruk)
   // REVISI JELAJAH URUK: medan (bukit pasir, kolam, jalan prosesi, sungai) dari urukWorld → sama persis dengan tabrakan engine
   const { CITY_A, CX, CZ, cityMask, pondAt, CDX, CDZ, GATE_D, roadY, roadMask, riverMask, groundY } = UW;
   // REVISI v35: tinggi permukaan YANG DIGAMBAR (gurun / lempeng tanah kota) — tanaman & tenda tak lagi tenggelam
@@ -495,7 +495,8 @@ export function createOasisArena(R: number) {
   const bridgeCam = new THREE.Vector3(1e5, 0, 1e5);   // REVISI URUK HD v5: posisi kamera untuk jembatan angkat
   const RIV = UW.riverPath(), RW = UW.RIVER_HALF_W;
   {
-    const seg = Math.round(280 * Math.max(0.75, detail)), rings = Math.round(96 * Math.max(0.75, detail));   // REVISI v24: 400×128 → 280×96 (detail pasir tetap dari tekstur & kabut)
+    // REVISI TAHAP 1: 280×96 → 300×110 (hanya +23 % titik untuk hamparan 1.4× lebih luas — tetap ringan di HP)
+    const seg = Math.round(300 * Math.max(0.75, detail)), rings = Math.round(110 * Math.max(0.75, detail));   // REVISI v24: 400×128 → 280×96 (detail pasir tetap dari tekstur & kabut)
     const pos = new Float32Array((rings + 1) * seg * 3), col = new Float32Array((rings + 1) * seg * 3), colD = new Float32Array((rings + 1) * seg * 3), idx: number[] = [];
     // REVISI v20: warna SIANG dipanggang juga (matahari tinggi) → dicampur di GPU sesuai jam
     const dLit = new THREE.Color(0xf4d9a4), dMid = new THREE.Color(0xd9b47a), dDark = new THREE.Color(0xa98352), dWet = new THREE.Color(0x6c7a4c), dNear = new THREE.Color(0xd2ac74), dHaze = new THREE.Color(0xc7c9c8);
@@ -542,16 +543,20 @@ export function createOasisArena(R: number) {
     // REVISI v23 (LAG): hamparan pasir 400×128 (±205 rb segitiga) dulu SATU mesh → selalu digambar penuh walau 3/4-nya
     //  di belakang kamera. Kini dipecah per petak 360 m (geometri, resolusi & warna identik) → yang di luar pandangan
     //  kamera tidak digambar sama sekali.
-    splitForCulling(dm, { cell: 360, minSpan: 100 });   // REVISI v24: resolusi gurun diturunkan → petak 360 m tetap paling hemat draw call
+    // REVISI TAHAP 1: petak 360 → 420 m (hamparan lebih luas, jumlah petak/draw call tetap ±sama)
+    splitForCulling(dm, { cell: 420, minSpan: 100 });   // REVISI v24: resolusi gurun diturunkan → petak 360 m tetap paling hemat draw call
     desertMat = gm;
   }
   // ---- pegunungan gurun jauh: 3 lapis siluet (pengganti batu mesa tabung). Warna kabut malam dipanggang langsung
   //      (tanpa kabut scene) → lapis terjauh paling pudar kebiruan, tepi atas tersentuh cahaya bulan.
   {
     const layers = [
-      { d: R + 920, h: 18, v: 58, big: 13, c: 0x10132a, top: 0x262b4c, seed: 11, cD: 0x9c7c62, tD: 0xc4a184 },
-      { d: R + 1010, h: 34, v: 100, big: 9, c: 0x141a36, top: 0x2a3256, seed: 23, cD: 0x9e8c8e, tD: 0xb9a7a4 },
-      { d: R + 1110, h: 54, v: 145, big: 6, c: 0x19213f, top: 0x2f3a62, seed: 37, cD: 0xa2a6ba, tD: 0xbcc2d2 },
+      // REVISI TAHAP 1: pegunungan dimundurkan 400 m (R + 920/1010/1110 → R + 1320/1410/1510) mengikuti tepi padang pasir
+      //  baru (OUT = R + 1300) — kaki lereng depan tetap menimbun tepi hamparan pasir, belakang Uruk (r ±1115) tidak tertembus;
+      //  tinggi ×1.3 agar siluet dari Arena Enkidu tetap sebesar dulu walau 400 m lebih jauh
+      { d: R + 1320, h: 24, v: 75, big: 13, c: 0x10132a, top: 0x262b4c, seed: 11, cD: 0x9c7c62, tD: 0xc4a184 },
+      { d: R + 1410, h: 44, v: 130, big: 9, c: 0x141a36, top: 0x2a3256, seed: 23, cD: 0x9e8c8e, tD: 0xb9a7a4 },
+      { d: R + 1510, h: 70, v: 190, big: 6, c: 0x19213f, top: 0x2f3a62, seed: 37, cD: 0xa2a6ba, tD: 0xbcc2d2 },
     ];
     for (const ly of layers) {
       const n1 = noiseP(ly.seed), n2 = noiseP(ly.seed + 5), n3 = noiseP(ly.seed + 9), B3 = Math.round(ly.big * 3);
@@ -590,7 +595,7 @@ export function createOasisArena(R: number) {
   // ---- air oasis: memantulkan bulan + kilau riak + jalur pantulan bulan
   // REVISI v20: AIR OASIS HD (shader riak, pantulan langit, kilau matahari/bulan, kaustik, buih & riak hujan)
   const WU = { uT: { value: 0 }, uNight: { value: 1 }, uRain: { value: 0 }, uSky: { value: new THREE.Color(0x0b1238) }, uHor: { value: new THREE.Color(0x1e2a58) },
-    uSunDir: { value: moonDir.clone() }, uSunCol: { value: new THREE.Color(0xb8c8ff) }, uFogC: { value: new THREE.Color(0x161c40) }, uFogN: { value: 220 }, uFogF: { value: 1250 } };
+    uSunDir: { value: moonDir.clone() }, uSunCol: { value: new THREE.Color(0xb8c8ff) }, uFogC: { value: new THREE.Color(0x161c40) }, uFogN: { value: 260 }, uFogF: { value: 1450 } };
   const nPalm = (k: number) => Math.round(k * detail);
   for (const p of ponds) {
     const px = Math.cos(p.a) * p.d, pz = Math.sin(p.a) * p.d;
@@ -1320,7 +1325,7 @@ export function createOasisArena(R: number) {
   //  selalu disembunyikan (tampak seperti penghalang di langit), dulu tetap dibuat + 2 tekstur kanvas & diperbarui tiap frame.
   blueMoon.scale.setScalar(175);
   // REVISI v50: hamparan pasir cakrawala di balik pegunungan (dipakai saat kamera ulti Shadow dari atas)
-  const horizonSkirt = new THREE.Mesh(new THREE.RingGeometry(R + 1150, R + 2900, 96, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a1a44, fog: true }));
+  const horizonSkirt = new THREE.Mesh(new THREE.RingGeometry(R + 1550, R + 2900, 96, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a1a44, fog: true }));
   horizonSkirt.position.y = -8; horizonSkirt.visible = false; group.add(horizonSkirt);
   const SH_TOP = new THREE.Color(0x04103a), SH_MID = new THREE.Color(0x12348a), SH_BOT = new THREE.Color(0x2c5cb8), SH_FOG = new THREE.Color(0x0a1a44), SH_HEMI = new THREE.Color(0x4f7fd8), SH_DL = new THREE.Color(0x7fb0ff), SH_BLK = new THREE.Color(0x000004);
   // REVISI v20: matahari (cahaya mekar lembut di atas piringan langit)
@@ -1378,10 +1383,10 @@ export function createOasisArena(R: number) {
   } });
 
   // ---- REVISI v20: TEMA DINAMIS (dibaca world.ts tiap frame): warna langit, kabut, cahaya mengikuti jam & cuaca
-  const theme = { ...OASIS_THEME_BASE, fogNear: 220, fogFar: 1250, lightDir: moonDir.clone(), hour: 0, rain: 0, fogK: 0 };
+  const theme = { ...OASIS_THEME_BASE, fogNear: 260, fogFar: 1450, lightDir: moonDir.clone(), hour: 0, rain: 0, fogK: 0 };
   const P = {
     top: new THREE.Color(), mid: new THREE.Color(), bot: new THREE.Color(), fog: new THREE.Color(), cloud: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), dl: new THREE.Color(), sun: new THREE.Color(),
-    hemiInt: 1.15, dlInt: 1.25, near: 220, far: 1250, day: 0, night: 1, gold: 0, sunVis: 0, star: 1, rain: 0, fogK: 0, haze: 0, city: 1, lit: 1, tint: new THREE.Color(1, 1, 1), sunDir: new THREE.Vector3(), lightDir: moonDir.clone(),
+    hemiInt: 1.15, dlInt: 1.25, near: 260, far: 1450, day: 0, night: 1, gold: 0, sunVis: 0, star: 1, rain: 0, fogK: 0, haze: 0, city: 1, lit: 1, tint: new THREE.Color(1, 1, 1), sunDir: new THREE.Vector3(), lightDir: moonDir.clone(),
   };
   const Q = { ...P, top: P.top.clone(), mid: P.mid.clone(), bot: P.bot.clone(), fog: P.fog.clone(), cloud: P.cloud.clone(), hs: P.hs.clone(), hg: P.hg.clone(), dl: P.dl.clone(), sun: P.sun.clone(), tint: P.tint.clone(), sunDir: P.sunDir.clone(), lightDir: P.lightDir.clone() };
   const C = (h: number) => _c.setHex(h);
@@ -1415,7 +1420,8 @@ export function createOasisArena(R: number) {
     P.sun.setHex(0xfff2da).lerp(C(0xff9a4a), P.gold);
     P.hemiInt = (1.15 + 0.65 * P.day) * (1 - 0.3 * ck.rain) * (1 - 0.42 * ck.deep * P.night);
     P.dlInt = (1.25 + 2.2 * P.day) * (1 - 0.55 * ck.rain) * (1 - 0.4 * ck.fog) * (1 - 0.4 * ck.deep * P.night);
-    const nearN = 220 + (300 - 220) * P.day, farN = 1250 + (1500 - 1250) * P.day;   // REVISI URUK HD: kota jauh tetap jelas
+    // REVISI TAHAP 1: kabut dimundurkan (malam 220/1250 → 260/1450, siang 300/1500 → 340/1750) → belakang Uruk & padang pasir baru tampak mulus
+    const nearN = 260 + (340 - 260) * P.day, farN = 1450 + (1750 - 1450) * P.day;   // REVISI URUK HD: kota jauh tetap jelas
     P.near = nearN + (55 - nearN) * ck.rain; P.far = farN + (430 - farN) * ck.rain;
     P.near += (12 - P.near) * ck.fog; P.far += (260 - P.far) * ck.fog;
     P.sunVis = sm(-0.06, 0.05, e) * (1 - ck.rain) * (1 - ck.fog * 0.55);
