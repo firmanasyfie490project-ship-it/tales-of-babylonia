@@ -244,12 +244,31 @@ function makeBatch(parent: THREE.Object3D, anim: ((t: number) => void)[], halo: 
   parent.add(mesh);
   return { pos: [], data: [], mesh, geo };
 }
+/** REVISI v75 (PERFORMA MUAT): dulu SETIAP api baru menyalin ulang seluruh larik posisi (O(n²) — ribuan obor kota →
+ *  jutaan salinan & sampah memori saat memuat). Kini larik tumbuh berlipat (amortized O(1)) & atribut hanya dibuat ulang
+ *  ketika kapasitas bertambah; selain itu cukup ditulis di tempat + needsUpdate. Hasil render identik. */
 function pushFire(b: FireBatch, x: number, y: number, z: number, size: number, ph: number, kind: number) {
   b.pos.push(x, y, z);
   b.data.push(size, ph, kind, 0);
   const n = b.pos.length / 3;
-  b.geo.setAttribute("aPos", new THREE.InstancedBufferAttribute(new Float32Array(b.pos), 3));
-  b.geo.setAttribute("aData", new THREE.InstancedBufferAttribute(new Float32Array(b.data), 4));
+  let aP = b.geo.getAttribute("aPos") as THREE.InstancedBufferAttribute | undefined;
+  let aD = b.geo.getAttribute("aData") as THREE.InstancedBufferAttribute | undefined;
+  if (!aP || !aD || aP.count < n) {
+    const cap = Math.max(16, (aP?.count ?? 8) * 2, n);
+    const P = new Float32Array(cap * 3),
+      D = new Float32Array(cap * 4);
+    P.set(b.pos);
+    D.set(b.data);
+    aP = new THREE.InstancedBufferAttribute(P, 3);
+    aD = new THREE.InstancedBufferAttribute(D, 4);
+    b.geo.setAttribute("aPos", aP);
+    b.geo.setAttribute("aData", aD);
+  } else {
+    const i = n - 1;
+    (aP.array as Float32Array).set([x, y, z], i * 3);
+    (aD.array as Float32Array).set([size, ph, kind, 0], i * 4);
+    aP.needsUpdate = aD.needsUpdate = true;
+  }
   b.geo.instanceCount = n;
 }
 /** Pasang api di (x,y,z) = dasar api (permukaan mangkuk/obor). size ≈ tinggi api. */
