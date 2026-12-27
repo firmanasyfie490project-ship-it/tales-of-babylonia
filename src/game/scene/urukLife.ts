@@ -23,6 +23,7 @@ import * as W from "../urukWorld";
 import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
 import { createUrukResidents } from "./urukResidents";
 import { FISH_BOAT, fishBerths, fishInto, fishingBoatGeo } from "./urukHarbor";
+import { pbrMaterial, pbrUV } from "./urukPBR";
 import { jobOpen, lightsOn, QUEST_JOB, type UrukJob } from "../urukSchedule";
 import { routeBetween } from "../urukRoutes";
 import { civicPlaces, civicView, setCivicCrowd, setCivicSoldiers } from "../urukCivic";
@@ -2083,9 +2084,12 @@ export function createUrukLife(detail: number): UrukLife {
     // ---- REVISI v34: PERAHU NELAYAN bergerak pelan di Sungai Eufrat — awaknya warga HD (lihat BOATS / boatState),
     //  jala bundar DITEBAR (melebar di udara, mendarat dengan cipratan, tenggelam, ditarik kembali berisi ikan) dan
     //  tumpukan ikan di perahu bertambah setiap tarikan; dayung buritan mengayuh saat berlayar.
-    const boatGeo = fishingBoatGeo(false);
+    // REVISI v80: lambung bertekstur SERAT PAPAN HD (warna bilah tetap dari geometri), dua sisi seperti sebelumnya
+    const boatGeo = pbrUV("plank", fishingBoatGeo(false));
     // REVISI v35: DoubleSide + lambung 2 lapis → perahu nelayan tidak lagi tembus pandang
     const boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const hullMat = pbrMaterial("plank", detail).clone();
+    hullMat.side = THREE.DoubleSide;
     // lentera buritan (tiang + kap tembaga), menyala malam
     const lampGeo = (() => {
       const L: THREE.BufferGeometry[] = [];
@@ -2172,7 +2176,7 @@ export function createUrukLife(detail: number): UrukLife {
     const boats = BOATS.map((_, i) => {
       const g2 = new THREE.Group();
       g2.visible = false;
-      const hull = new THREE.Mesh(boatGeo, boatMat);
+      const hull = new THREE.Mesh(boatGeo, hullMat);
       const pile = new THREE.Mesh(fishPileGeo, boatMat);
       const oar = new THREE.Mesh(oarGeo, boatMat);
       oar.position.set(0.72, 0.95, -2.3);
@@ -2207,7 +2211,7 @@ export function createUrukLife(detail: number): UrukLife {
     //  berdiri, lentera buritan & jala di haluan; mengikuti pemain di atas air, berayun & meninggalkan riak.
     const ride = (() => {
       const g2 = new THREE.Group();
-      const hull = new THREE.Mesh(fishingBoatGeo(true, true), boatMat);
+      const hull = new THREE.Mesh(pbrUV("plank", fishingBoatGeo(true, true)), hullMat);
       hull.scale.setScalar(1.25);
       const lamp = new THREE.Mesh(lampGeo, boatMat);
       lamp.scale.setScalar(1.25);
