@@ -712,7 +712,8 @@ export function buildCityDetail(
     const cap = Math.round(380 * detail);
     while (made < cap && tries++ < 30000) {
       const a = rs() * TAU,
-        rr = 70 + rs() * (W.WALL_R - 80);
+        // REVISI TAHAP 1: rentang tetap r 70–220 (dulu WALL_R − 80) → semak lama tidak bergeser & kavling lapis 3 tetap kosong
+        rr = 70 + rs() * 150;
       const f = Math.cos(a) * rr,
         s = Math.sin(a) * rr;
       // tepat di tepi jalan (bukan di tengah jalan), tidak di air/rumah
@@ -751,6 +752,8 @@ export function buildCityDetail(
     for (const [rr, out] of [
       [RS.r0 - 0.2, -1],
       [RS.r1 + 0.2, 1],
+      // REVISI TAHAP 1: kerb sisi luar JALAN LINGKAR LUAR (sisi dalam = muka rumah warga, tanpa kerb)
+      [W.OUTER_RING.r1 + 0.2, 1],
     ] as const) {
       const n = Math.round((TAU * rr) / 1.9);
       for (let i = 0; i < n; i++) {
