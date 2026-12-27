@@ -25,6 +25,7 @@ import {
   setPracticeExplore,
   practiceCivicAct,
   practiceTimeSkip,
+  practiceTeleportTo,
   setPracticeAI,
   setPracticeTele,
   practiceResetBoss,
@@ -470,6 +471,11 @@ export function practiceCivic(id: string) {
 /** REVISI v39: Jelajah Uruk — lompat waktu ke jam pilihan pemain */
 export function practiceTime(hour: number) {
   practiceTimeSkip(game, hour);
+  syncHud();
+}
+/** REVISI v76: Jelajah Uruk — teleport cepat ke tempat penting / rumah Firman */
+export function practiceTeleport(spotId: string) {
+  practiceTeleportTo(game, spotId);
   syncHud();
 }
 export function beginExplore() {
