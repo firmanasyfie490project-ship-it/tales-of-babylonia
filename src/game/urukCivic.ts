@@ -2750,6 +2750,10 @@ export const TELEPORT_SPOTS: readonly TeleportSpot[] = [
   { id: "gov", label: "Balai Pemerintahan", group: "city" },
   { id: "temple", label: "Kuil Agung Anu", group: "city" },
   { id: "barracks", label: "Barak Prajurit", group: "city" },
+  // REVISI v78
+  { id: "granary", label: "Lumbung & Gudang Distribusi", group: "city" },
+  { id: "tavern", label: "Kedai Bir Ninkasi", group: "city" },
+  { id: "crafts", label: "Kawasan Bengkel Kerajinan", group: "city" },
 ];
 /** Teleportasi aman ke tempat tujuan (memakai transisi halus, menaruh pemain di titik tanah yang bisa dipijak). */
 export function civicTeleport(c: CivicState, id: string): string | null {
@@ -2792,6 +2796,16 @@ export function civicTeleport(c: CivicState, id: string): string | null {
   } else if (id === "barracks") {
     target = facFront("barracks", -18, 0);
     name = "Barak Prajurit";
+  } else if (id === "granary") {
+    // REVISI v78: di halaman lumbung samping loket jatah (di luar jalur kereta)
+    target = facFront("granary", -12, -8);
+    name = "Lumbung & Gudang Distribusi";
+  } else if (id === "tavern") {
+    target = facFront("tavern", -9, 0);
+    name = "Kedai Bir Ninkasi";
+  } else if (id === "crafts") {
+    target = facFront("crafts", -12, 0);
+    name = "Kawasan Bengkel Kerajinan";
   }
   if (!target) return null;
   c.home = 0;
