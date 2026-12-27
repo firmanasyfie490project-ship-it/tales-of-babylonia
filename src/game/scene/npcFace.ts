@@ -29,7 +29,11 @@ export function faceZ(h: HeadShape, x: number, y: number) {
   return h.cz + h.rz * Math.sqrt(Math.max(0.02, q));
 }
 
-const at = (h: HeadShape, x: number, dy: number, out = 0): V3 => [x, h.cy + dy, faceZ(h, x, h.cy + dy) + out];
+const at = (h: HeadShape, x: number, dy: number, out = 0): V3 => [
+  x,
+  h.cy + dy,
+  faceZ(h, x, h.cy + dy) + out,
+];
 
 // ---------------------------------------------------------------- PERMUKAAN KEPALA HALUS
 /** jarak dari pusat ke permukaan elipsoid (pusat c, jari-jari r) sepanjang arah satuan d (dari titik asal) */
@@ -101,16 +105,31 @@ export function npcHeadGeometry(h: HeadShape, seg = 30, ring = 22) {
 export function addSmoothHead(Lg: L, h: HeadShape, skin: number, neck = true) {
   const s = h.ry / 0.1365;
   put(Lg, npcHeadGeometry(h), skin);
-  if (neck) put(Lg, cyl(0.05 * s, 0.062 * s, 0.17 * s, 14), skin, [0, h.cy - 0.15 * s, h.cz - 0.01 * s]);
+  if (neck)
+    put(Lg, cyl(0.05 * s, 0.062 * s, 0.17 * s, 14), skin, [0, h.cy - 0.15 * s, h.cz - 0.01 * s]);
   for (const sd of [-1, 1])
-    put(Lg, sph(0.026 * s, 10, 8), skin, [sd * h.rx * 0.97, h.cy - 0.006 * s, h.cz - 0.01 * s], [0, sd * 0.3, 0], [0.45, 1, 0.78]);
+    put(
+      Lg,
+      sph(0.026 * s, 10, 8),
+      skin,
+      [sd * h.rx * 0.97, h.cy - 0.006 * s, h.cz - 0.01 * s],
+      [0, sd * 0.3, 0],
+      [0.45, 1, 0.78],
+    );
 }
 
 // ---------------------------------------------------------------- ATLAS WAJAH ANIME (kanvas, dilukis sekali)
 export const FACE_COLS = 4,
   FACE_ROWS = 3;
 /** sel atlas: 0–3 pria, 4–7 wanita, 8 prajurit, 9 Siduri, 10 kusir/tetua, 11 bangsawati */
-export const FACE_CELL = { male: 0, female: 4, warrior: 8, siduri: 9, elder: 10, noble: 11 } as const;
+export const FACE_CELL = {
+  male: 0,
+  female: 4,
+  warrior: 8,
+  siduri: 9,
+  elder: 10,
+  noble: 11,
+} as const;
 const CELL = 256;
 // rentang bidang wajah (satuan kepala patokan ry = 0.1365, relatif pusat kepala)
 const FX0 = -0.105,
@@ -140,18 +159,189 @@ export interface FaceSpec {
   stern?: number;
 }
 export const FACE_SPECS: readonly FaceSpec[] = [
-  { male: true, iris: ["#2a180c", "#8a5a30"], ew: 19, eh: 13, tilt: 0.1, brow: "#1e140c", bw: 6, arch: -0.2, lips: "#9a5a46", mw: 17, blush: 0.04, flick: 0.2, smile: 0.4 },
-  { male: true, iris: ["#1c120a", "#6a4424"], ew: 20, eh: 11, tilt: 0.26, brow: "#140c08", bw: 7.5, arch: -0.45, lips: "#8a4c3c", mw: 19, blush: 0.02, flick: 0.3, smile: 0.1, stern: 0.4 },
-  { male: true, iris: ["#3a2410", "#b07a3a"], ew: 18, eh: 15, tilt: 0.02, brow: "#2a1a10", bw: 5, arch: 0.1, lips: "#a8644e", mw: 16, blush: 0.06, flick: 0.1, smile: 0.7 },
-  { male: true, iris: ["#24160c", "#7a6a3a"], ew: 19, eh: 12.5, tilt: 0.16, brow: "#1a120a", bw: 6.5, arch: -0.1, lips: "#94523e", mw: 18, blush: 0.03, flick: 0.2, smile: 0.25 },
-  { male: false, iris: ["#3a200e", "#b07838"], ew: 20, eh: 17, tilt: 0.12, brow: "#24160e", bw: 3.6, arch: 0.55, lips: "#c05a52", mw: 13, blush: 0.2, flick: 1, smile: 0.5 },
-  { male: false, iris: ["#4a2c12", "#d09a50"], ew: 21, eh: 19, tilt: 0.02, brow: "#2a1a10", bw: 3.2, arch: 0.7, lips: "#c86a62", mw: 12, blush: 0.26, flick: 0.8, smile: 0.7 },
-  { male: false, iris: ["#1e120a", "#7a5030"], ew: 20, eh: 15, tilt: 0.3, brow: "#1a100a", bw: 3.8, arch: 0.35, lips: "#b04a46", mw: 13, blush: 0.16, flick: 1.4, smile: 0.3 },
-  { male: false, iris: ["#2a3a18", "#7a9a48"], ew: 20.5, eh: 17.5, tilt: 0.16, brow: "#2a180e", bw: 3.4, arch: 0.6, lips: "#c46058", mw: 12.5, blush: 0.22, flick: 1.1, smile: 0.55 },
-  { male: true, iris: ["#1a1008", "#5a3a1c"], ew: 19, eh: 10.5, tilt: 0.3, brow: "#120a06", bw: 8, arch: -0.6, lips: "#8a4a3a", mw: 18, blush: 0, flick: 0.3, smile: 0, stern: 1 },
-  { male: false, iris: ["#5a3410", "#f0b850"], ew: 22, eh: 19.5, tilt: 0.14, brow: "#2a1810", bw: 3.2, arch: 0.6, lips: "#c85a52", mw: 12, blush: 0.28, flick: 1.5, smile: 0.6 },
-  { male: true, iris: ["#2a1a0c", "#7a5a34"], ew: 18, eh: 12, tilt: 0.04, brow: "#3a2a1c", bw: 6.5, arch: 0.1, lips: "#94523e", mw: 18, blush: 0.04, flick: 0.1, smile: 0.5, stern: 0.6 },
-  { male: false, iris: ["#1a1a3a", "#5a6ab0"], ew: 21, eh: 17, tilt: 0.2, brow: "#1a120c", bw: 3.2, arch: 0.65, lips: "#b8404a", mw: 12, blush: 0.2, flick: 1.3, smile: 0.4 },
+  {
+    male: true,
+    iris: ["#2a180c", "#8a5a30"],
+    ew: 19,
+    eh: 13,
+    tilt: 0.1,
+    brow: "#1e140c",
+    bw: 6,
+    arch: -0.2,
+    lips: "#9a5a46",
+    mw: 17,
+    blush: 0.04,
+    flick: 0.2,
+    smile: 0.4,
+  },
+  {
+    male: true,
+    iris: ["#1c120a", "#6a4424"],
+    ew: 20,
+    eh: 11,
+    tilt: 0.26,
+    brow: "#140c08",
+    bw: 7.5,
+    arch: -0.45,
+    lips: "#8a4c3c",
+    mw: 19,
+    blush: 0.02,
+    flick: 0.3,
+    smile: 0.1,
+    stern: 0.4,
+  },
+  {
+    male: true,
+    iris: ["#3a2410", "#b07a3a"],
+    ew: 18,
+    eh: 15,
+    tilt: 0.02,
+    brow: "#2a1a10",
+    bw: 5,
+    arch: 0.1,
+    lips: "#a8644e",
+    mw: 16,
+    blush: 0.06,
+    flick: 0.1,
+    smile: 0.7,
+  },
+  {
+    male: true,
+    iris: ["#24160c", "#7a6a3a"],
+    ew: 19,
+    eh: 12.5,
+    tilt: 0.16,
+    brow: "#1a120a",
+    bw: 6.5,
+    arch: -0.1,
+    lips: "#94523e",
+    mw: 18,
+    blush: 0.03,
+    flick: 0.2,
+    smile: 0.25,
+  },
+  {
+    male: false,
+    iris: ["#3a200e", "#b07838"],
+    ew: 20,
+    eh: 17,
+    tilt: 0.12,
+    brow: "#24160e",
+    bw: 3.6,
+    arch: 0.55,
+    lips: "#c05a52",
+    mw: 13,
+    blush: 0.2,
+    flick: 1,
+    smile: 0.5,
+  },
+  {
+    male: false,
+    iris: ["#4a2c12", "#d09a50"],
+    ew: 21,
+    eh: 19,
+    tilt: 0.02,
+    brow: "#2a1a10",
+    bw: 3.2,
+    arch: 0.7,
+    lips: "#c86a62",
+    mw: 12,
+    blush: 0.26,
+    flick: 0.8,
+    smile: 0.7,
+  },
+  {
+    male: false,
+    iris: ["#1e120a", "#7a5030"],
+    ew: 20,
+    eh: 15,
+    tilt: 0.3,
+    brow: "#1a100a",
+    bw: 3.8,
+    arch: 0.35,
+    lips: "#b04a46",
+    mw: 13,
+    blush: 0.16,
+    flick: 1.4,
+    smile: 0.3,
+  },
+  {
+    male: false,
+    iris: ["#2a3a18", "#7a9a48"],
+    ew: 20.5,
+    eh: 17.5,
+    tilt: 0.16,
+    brow: "#2a180e",
+    bw: 3.4,
+    arch: 0.6,
+    lips: "#c46058",
+    mw: 12.5,
+    blush: 0.22,
+    flick: 1.1,
+    smile: 0.55,
+  },
+  {
+    male: true,
+    iris: ["#1a1008", "#5a3a1c"],
+    ew: 19,
+    eh: 10.5,
+    tilt: 0.3,
+    brow: "#120a06",
+    bw: 8,
+    arch: -0.6,
+    lips: "#8a4a3a",
+    mw: 18,
+    blush: 0,
+    flick: 0.3,
+    smile: 0,
+    stern: 1,
+  },
+  {
+    male: false,
+    iris: ["#5a3410", "#f0b850"],
+    ew: 22,
+    eh: 19.5,
+    tilt: 0.14,
+    brow: "#2a1810",
+    bw: 3.2,
+    arch: 0.6,
+    lips: "#c85a52",
+    mw: 12,
+    blush: 0.28,
+    flick: 1.5,
+    smile: 0.6,
+  },
+  {
+    male: true,
+    iris: ["#2a1a0c", "#7a5a34"],
+    ew: 18,
+    eh: 12,
+    tilt: 0.04,
+    brow: "#3a2a1c",
+    bw: 6.5,
+    arch: 0.1,
+    lips: "#94523e",
+    mw: 18,
+    blush: 0.04,
+    flick: 0.1,
+    smile: 0.5,
+    stern: 0.6,
+  },
+  {
+    male: false,
+    iris: ["#1a1a3a", "#5a6ab0"],
+    ew: 21,
+    eh: 17,
+    tilt: 0.2,
+    brow: "#1a120c",
+    bw: 3.2,
+    arch: 0.65,
+    lips: "#b8404a",
+    mw: 12,
+    blush: 0.2,
+    flick: 1.3,
+    smile: 0.4,
+  },
 ];
 type Ctx = CanvasRenderingContext2D;
 function paintCell(x: Ctx, ox: number, oy: number, f: FaceSpec) {
@@ -186,9 +376,30 @@ function paintCell(x: Ctx, ox: number, oy: number, f: FaceSpec) {
     const almond = () => {
       x.beginPath();
       x.moveTo(cx - sd * w, cy + 2);
-      x.bezierCurveTo(cx - sd * w * 0.7, top - 2, cx + sd * w * 0.5, top - 4 - t * 10, cx + sd * w * 1.02, cy - h * 0.25 - t * 8);
-      x.bezierCurveTo(cx + sd * w * 0.88, cy + h * 0.3, cx + sd * w * 0.35, bot, cx - sd * w * 0.1, bot - 1);
-      x.bezierCurveTo(cx - sd * w * 0.6, bot - 2, cx - sd * w * 0.94, cy + h * 0.3, cx - sd * w, cy + 2);
+      x.bezierCurveTo(
+        cx - sd * w * 0.7,
+        top - 2,
+        cx + sd * w * 0.5,
+        top - 4 - t * 10,
+        cx + sd * w * 1.02,
+        cy - h * 0.25 - t * 8,
+      );
+      x.bezierCurveTo(
+        cx + sd * w * 0.88,
+        cy + h * 0.3,
+        cx + sd * w * 0.35,
+        bot,
+        cx - sd * w * 0.1,
+        bot - 1,
+      );
+      x.bezierCurveTo(
+        cx - sd * w * 0.6,
+        bot - 2,
+        cx - sd * w * 0.94,
+        cy + h * 0.3,
+        cx - sd * w,
+        cy + 2,
+      );
       x.closePath();
     };
     almond();
@@ -233,10 +444,24 @@ function paintCell(x: Ctx, ox: number, oy: number, f: FaceSpec) {
     x.fillStyle = "#140c08";
     x.beginPath();
     x.moveTo(cx - sd * w * 1.05, cy + 3);
-    x.bezierCurveTo(cx - sd * w * 0.75, top - 5, cx + sd * w * 0.5, top - 8 - t * 10, cx + sd * w * 1.08, cy - h * 0.3 - t * 8);
+    x.bezierCurveTo(
+      cx - sd * w * 0.75,
+      top - 5,
+      cx + sd * w * 0.5,
+      top - 8 - t * 10,
+      cx + sd * w * 1.08,
+      cy - h * 0.3 - t * 8,
+    );
     x.lineTo(cx + sd * w * (1.1 + f.flick * 0.22), cy - h * (0.42 + f.flick * 0.22) - t * 9);
     x.lineTo(cx + sd * w * 1.12, cy - h * 0.12 - t * 6);
-    x.bezierCurveTo(cx + sd * w * 0.5, top - 1 - t * 8, cx - sd * w * 0.7, top + 2.5, cx - sd * w * 1.0, cy + 4.5);
+    x.bezierCurveTo(
+      cx + sd * w * 0.5,
+      top - 1 - t * 8,
+      cx - sd * w * 0.7,
+      top + 2.5,
+      cx - sd * w * 1.0,
+      cy + 4.5,
+    );
     x.closePath();
     x.fill();
     // lipatan kelopak & bulu mata bawah tipis
@@ -356,7 +581,9 @@ export function faceAtlas(): THREE.Texture {
     })();
     if (x) {
       x.clearRect(0, 0, c.width, c.height);
-      FACE_SPECS.forEach((f, i) => paintCell(x, (i % FACE_COLS) * CELL, Math.floor(i / FACE_COLS) * CELL, f));
+      FACE_SPECS.forEach((f, i) =>
+        paintCell(x, (i % FACE_COLS) * CELL, Math.floor(i / FACE_COLS) * CELL, f),
+      );
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
@@ -677,10 +904,8 @@ export function addBeard(Lg: L, h: HeadShape, color: number, len = 1) {
     );
 }
 
-
-
 /** buang segitiga rambut yang menutupi wajah (dahi ke bawah, depan) pada geometri Lg[start..] */
-function trimFace(Lg: L, start: number, h: HeadShape, hairline = 0.086) {
+export function trimFace(Lg: L, start: number, h: HeadShape, hairline = 0.086) {
   const s = h.ry / 0.1365;
   for (let gi = start; gi < Lg.length; gi++) {
     const g = Lg[gi]!,
@@ -695,7 +920,11 @@ function trimFace(Lg: L, start: number, h: HeadShape, hairline = 0.086) {
           x = P[o]!,
           y = P[o + 1]!,
           z = P[o + 2]!;
-        face = z > h.cz + h.rz * 0.2 && y < h.cy + hairline * s && y > h.cy - 0.2 * s && Math.abs(x) < h.rx * 0.66;
+        face =
+          z > h.cz + h.rz * 0.2 &&
+          y < h.cy + hairline * s &&
+          y > h.cy - 0.2 * s &&
+          Math.abs(x) < h.rx * 0.66;
       }
       if (!face) keep.push(t);
     }
@@ -731,25 +960,82 @@ export function addMaleHairV(Lg: L, h: HeadShape, v: number) {
     trimFace(Lg, st, h);
     for (const sd of [-1, 1])
       for (let k = 0; k < 4; k++)
-        put(Lg, sph((0.034 - k * 0.003) * s, 8, 6), WH, [sd * h.rx * (1.0 - k * 0.03), h.cy - (0.03 + k * 0.05) * s, h.cz - (0.05 + k * 0.012) * s], Z, [0.85, 1.3, 0.9]);
+        put(
+          Lg,
+          sph((0.034 - k * 0.003) * s, 8, 6),
+          WH,
+          [
+            sd * h.rx * (1.0 - k * 0.03),
+            h.cy - (0.03 + k * 0.05) * s,
+            h.cz - (0.05 + k * 0.012) * s,
+          ],
+          Z,
+          [0.85, 1.3, 0.9],
+        );
     put(Lg, sph(0.055 * s, 10, 8), WH, [0, h.cy - 0.07 * s, h.cz - 0.13 * s], Z, [1.2, 0.9, 0.9]);
-    put(Lg, new THREE.TorusGeometry(0.03 * s, 0.008 * s, 5, 12), 0xe0b048, [0, h.cy - 0.07 * s, h.cz - 0.16 * s]);
+    put(Lg, new THREE.TorusGeometry(0.03 * s, 0.008 * s, 5, 12), 0xe0b048, [
+      0,
+      h.cy - 0.07 * s,
+      h.cz - 0.16 * s,
+    ]);
     return;
   }
   if (v === 2) {
     // sorban kain bergulung (3 lilitan) + juntai di tengkuk; rambut gelap mengintip di pelipis
     for (let k = 0; k < 3; k++)
-      put(Lg, new THREE.TorusGeometry(h.rx * (1.05 - k * 0.1), 0.028 * s, 7, 26), WH, [0, h.cy + (0.088 + k * 0.032) * s, h.cz - 0.012 * s], [PI / 2, 0, k * 0.4], [1, h.rz / h.rx, 1]);
-    put(Lg, new THREE.SphereGeometry(h.rx * 0.98, 14, 8, 0, TAU, 0, PI * 0.42), WH, [0, h.cy + 0.03 * s, h.cz - 0.012 * s], Z, [1, 1.05, h.rz / h.rx]);
-  trimFace(Lg, st, h, 0.07);
-    put(Lg, new THREE.BoxGeometry(0.09 * s, 0.2 * s, 0.025 * s), 0xfafafa, [0.02 * s, h.cy - 0.09 * s, h.cz - h.rz * 1.02], [0.18, 0, 0.12]);
-    for (const sd of [-1, 1]) put(Lg, sph(0.024 * s, 7, 5), 0x1e140c, [sd * h.rx * 0.96, h.cy + 0.01 * s, h.cz + 0.02 * s], Z, [0.6, 1.2, 0.9]);
+      put(
+        Lg,
+        new THREE.TorusGeometry(h.rx * (1.05 - k * 0.1), 0.028 * s, 7, 26),
+        WH,
+        [0, h.cy + (0.088 + k * 0.032) * s, h.cz - 0.012 * s],
+        [PI / 2, 0, k * 0.4],
+        [1, h.rz / h.rx, 1],
+      );
+    put(
+      Lg,
+      new THREE.SphereGeometry(h.rx * 0.98, 14, 8, 0, TAU, 0, PI * 0.42),
+      WH,
+      [0, h.cy + 0.03 * s, h.cz - 0.012 * s],
+      Z,
+      [1, 1.05, h.rz / h.rx],
+    );
+    trimFace(Lg, st, h, 0.07);
+    put(
+      Lg,
+      new THREE.BoxGeometry(0.09 * s, 0.2 * s, 0.025 * s),
+      0xfafafa,
+      [0.02 * s, h.cy - 0.09 * s, h.cz - h.rz * 1.02],
+      [0.18, 0, 0.12],
+    );
+    for (const sd of [-1, 1])
+      put(
+        Lg,
+        sph(0.024 * s, 7, 5),
+        0x1e140c,
+        [sd * h.rx * 0.96, h.cy + 0.01 * s, h.cz + 0.02 * s],
+        Z,
+        [0.6, 1.2, 0.9],
+      );
     return;
   }
   // kepala dicukur pendek + kopiah kain dengan pinggir emas
   const capAt = Lg.length;
-  put(Lg, new THREE.SphereGeometry(h.rx * 1.03, 14, 8, 0, TAU, 0, PI * 0.36), WH, [0, h.cy + 0.02 * s, h.cz - 0.012 * s], Z, [1, (h.ry / h.rx) * 0.98, h.rz / h.rx]);
-  put(Lg, new THREE.TorusGeometry(h.rx * 0.86, 0.008 * s, 5, 24), 0xe0b048, [0, h.cy + 0.075 * s, h.cz - 0.012 * s], [PI / 2, 0, 0], [1, h.rz / h.rx, 1]);
+  put(
+    Lg,
+    new THREE.SphereGeometry(h.rx * 1.03, 14, 8, 0, TAU, 0, PI * 0.36),
+    WH,
+    [0, h.cy + 0.02 * s, h.cz - 0.012 * s],
+    Z,
+    [1, (h.ry / h.rx) * 0.98, h.rz / h.rx],
+  );
+  put(
+    Lg,
+    new THREE.TorusGeometry(h.rx * 0.86, 0.008 * s, 5, 24),
+    0xe0b048,
+    [0, h.cy + 0.075 * s, h.cz - 0.012 * s],
+    [PI / 2, 0, 0],
+    [1, h.rz / h.rx, 1],
+  );
   trimFace(Lg, capAt, h);
 }
 /** REVISI v30: VARIAN RAMBUT WANITA — 0 bergelombang + kepang · 1 sanggul tinggi berpita · 2 kepang panjang tunggal
@@ -763,46 +1049,139 @@ export function addFemaleHairV(Lg: L, h: HeadShape, v: number) {
     return trimFace(Lg, st, h);
   }
   const cap = (k = 1.12) => {
-    put(Lg, new THREE.SphereGeometry(h.rx * k, 18, 12, 0, TAU, 0, PI * 0.56), WH, [0, h.cy + 0.012 * s, h.cz - 0.016 * s], Z, [1, (h.ry / h.rx) * 0.98, (h.rz / h.rx) * 1.04]);
+    put(
+      Lg,
+      new THREE.SphereGeometry(h.rx * k, 18, 12, 0, TAU, 0, PI * 0.56),
+      WH,
+      [0, h.cy + 0.012 * s, h.cz - 0.016 * s],
+      Z,
+      [1, (h.ry / h.rx) * 0.98, (h.rz / h.rx) * 1.04],
+    );
     trimFace(Lg, st, h);
   };
   if (v === 1) {
     cap();
     put(Lg, sph(0.07 * s, 12, 9), WH, [0, h.cy + 0.15 * s, h.cz - 0.06 * s], Z, [1.1, 0.85, 1]);
     put(Lg, sph(0.045 * s, 10, 8), WH, [0, h.cy + 0.21 * s, h.cz - 0.06 * s]);
-    put(Lg, new THREE.TorusGeometry(0.066 * s, 0.01 * s, 5, 18), 0xe0b048, [0, h.cy + 0.135 * s, h.cz - 0.06 * s], [PI / 2, 0, 0]);
+    put(
+      Lg,
+      new THREE.TorusGeometry(0.066 * s, 0.01 * s, 5, 18),
+      0xe0b048,
+      [0, h.cy + 0.135 * s, h.cz - 0.06 * s],
+      [PI / 2, 0, 0],
+    );
     put(Lg, sph(0.012 * s, 6, 5), 0x2a56c8, [0, h.cy + 0.14 * s, h.cz + 0.008 * s]);
     for (const sd of [-1, 1])
       for (let k = 0; k < 3; k++)
-        put(Lg, sph((0.026 - k * 0.003) * s, 7, 5), WH, [sd * h.rx * 0.97, h.cy - (0.0 + k * 0.045) * s, h.cz - 0.01 * s], Z, [0.7, 1.3, 0.8]);
+        put(
+          Lg,
+          sph((0.026 - k * 0.003) * s, 7, 5),
+          WH,
+          [sd * h.rx * 0.97, h.cy - (0.0 + k * 0.045) * s, h.cz - 0.01 * s],
+          Z,
+          [0.7, 1.3, 0.8],
+        );
     return;
   }
   if (v === 2) {
     cap(1.1);
     // poni menyamping
     for (let k = 0; k < 5; k++)
-      put(Lg, sph(0.03 * s, 7, 5), WH, [(-0.05 + k * 0.022) * s, h.cy + 0.075 * s, h.cz + h.rz * 0.8], [0, 0, 0.5], [1.4, 0.55, 0.6]);
+      put(
+        Lg,
+        sph(0.03 * s, 7, 5),
+        WH,
+        [(-0.05 + k * 0.022) * s, h.cy + 0.075 * s, h.cz + h.rz * 0.8],
+        [0, 0, 0.5],
+        [1.4, 0.55, 0.6],
+      );
     for (let k = 0; k < 9; k++)
-      put(Lg, sph((0.04 - k * 0.0025) * s, 8, 6), WH, [Math.sin(k * 1.7) * 0.012 * s, h.cy - (0.1 + k * 0.06) * s, h.cz - h.rz * 1.0 - k * 0.004 * s], [0, 0, Math.sin(k * 1.7) * 0.5], [1, 1.3, 0.9]);
-    put(Lg, new THREE.TorusGeometry(0.02 * s, 0.006 * s, 4, 10), 0xe0b048, [0, h.cy - 0.64 * s, h.cz - h.rz * 1.03], [PI / 2, 0, 0]);
+      put(
+        Lg,
+        sph((0.04 - k * 0.0025) * s, 8, 6),
+        WH,
+        [
+          Math.sin(k * 1.7) * 0.012 * s,
+          h.cy - (0.1 + k * 0.06) * s,
+          h.cz - h.rz * 1.0 - k * 0.004 * s,
+        ],
+        [0, 0, Math.sin(k * 1.7) * 0.5],
+        [1, 1.3, 0.9],
+      );
+    put(
+      Lg,
+      new THREE.TorusGeometry(0.02 * s, 0.006 * s, 4, 10),
+      0xe0b048,
+      [0, h.cy - 0.64 * s, h.cz - h.rz * 1.03],
+      [PI / 2, 0, 0],
+    );
     return;
   }
   // kerudung: menutup kepala & menjuntai ke bahu/punggung, poni gelap di dahi
-  put(Lg, new THREE.SphereGeometry(h.rx * 1.2, 20, 14, 0, TAU, 0, PI * 0.62), WH, [0, h.cy + 0.01 * s, h.cz - 0.02 * s], Z, [1, (h.ry / h.rx) * 1.0, (h.rz / h.rx) * 1.06]);
+  put(
+    Lg,
+    new THREE.SphereGeometry(h.rx * 1.2, 20, 14, 0, TAU, 0, PI * 0.62),
+    WH,
+    [0, h.cy + 0.01 * s, h.cz - 0.02 * s],
+    Z,
+    [1, (h.ry / h.rx) * 1.0, (h.rz / h.rx) * 1.06],
+  );
   trimFace(Lg, st, h, 0.1);
-  put(Lg, new THREE.CylinderGeometry(h.rx * 1.12, h.rx * 1.7, 0.36 * s, 16, 1, true, PI * 0.72, PI * 1.56), WH, [0, h.cy - 0.18 * s, h.cz - 0.03 * s]);
+  put(
+    Lg,
+    new THREE.CylinderGeometry(
+      h.rx * 1.12,
+      h.rx * 1.7,
+      0.36 * s,
+      16,
+      1,
+      true,
+      PI * 0.72,
+      PI * 1.56,
+    ),
+    WH,
+    [0, h.cy - 0.18 * s, h.cz - 0.03 * s],
+  );
   for (let k = 0; k < 4; k++)
-    put(Lg, sph(0.024 * s, 6, 5), 0x2a1a10, [(-0.036 + k * 0.024) * s, h.cy + 0.07 * s, h.cz + h.rz * 0.86], Z, [1.3, 0.6, 0.6]);
-  put(Lg, new THREE.TorusGeometry(h.rx * 1.14, 0.006 * s, 4, 26), 0xd8a83a, [0, h.cy + 0.05 * s, h.cz - 0.02 * s], [PI / 2 - 0.3, 0, 0], [1, h.rz / h.rx, 1]);
+    put(
+      Lg,
+      sph(0.024 * s, 6, 5),
+      0x2a1a10,
+      [(-0.036 + k * 0.024) * s, h.cy + 0.07 * s, h.cz + h.rz * 0.86],
+      Z,
+      [1.3, 0.6, 0.6],
+    );
+  put(
+    Lg,
+    new THREE.TorusGeometry(h.rx * 1.14, 0.006 * s, 4, 26),
+    0xd8a83a,
+    [0, h.cy + 0.05 * s, h.cz - 0.02 * s],
+    [PI / 2 - 0.3, 0, 0],
+    [1, h.rz / h.rx, 1],
+  );
 }
 
 /** bentuk kepala prajurit (untuk bidang wajah) */
-export const warriorHeadShape = (cy: number): HeadShape => ({ cy, cz: 0.005, rx: 0.122, ry: 0.13, rz: 0.128 });
+export const warriorHeadShape = (cy: number): HeadShape => ({
+  cy,
+  cz: 0.005,
+  rx: 0.122,
+  ry: 0.13,
+  rz: 0.128,
+});
 /** kepala prajurit gagah: tengkorak halus berahang tegas, helm kerucut perunggu (pelindung pipi & hidung, jambul merah),
  *  janggut ikal. REVISI v30: TANPA geometri mata — wajah = bidang tekstur (faceDecalMesh / faceDecalGeometry sel prajurit) */
 export function addWarriorHead(
   Lg: L,
-  o: { cy: number; skin: number; bronze: number; gold: number; crest: number; beard: number; v?: number },
+  o: {
+    cy: number;
+    skin: number;
+    bronze: number;
+    gold: number;
+    crest: number;
+    beard: number;
+    v?: number;
+  },
 ) {
   const h = warriorHeadShape(o.cy);
   addSmoothHead(Lg, h, o.skin);
@@ -810,20 +1189,51 @@ export function addWarriorHead(
   // helm
   put(Lg, cone(0.148, 0.3, 28), o.bronze, [0, o.cy + 0.22, -0.005]);
   put(Lg, cyl(0.15, 0.152, 0.06, 28), o.bronze, [0, o.cy + 0.08, -0.005]);
-  put(Lg, new THREE.TorusGeometry(0.152, 0.011, 6, 36), o.gold, [0, o.cy + 0.055, -0.005], [PI / 2, 0, 0]);
-  put(Lg, new THREE.BoxGeometry(0.02, 0.07, 0.014), o.bronze, [0, o.cy + 0.04, faceZ(h, 0, o.cy + 0.04) + 0.012]);
+  put(
+    Lg,
+    new THREE.TorusGeometry(0.152, 0.011, 6, 36),
+    o.gold,
+    [0, o.cy + 0.055, -0.005],
+    [PI / 2, 0, 0],
+  );
+  put(Lg, new THREE.BoxGeometry(0.02, 0.07, 0.014), o.bronze, [
+    0,
+    o.cy + 0.04,
+    faceZ(h, 0, o.cy + 0.04) + 0.012,
+  ]);
   for (const sd of [-1, 1])
-    put(Lg, new THREE.BoxGeometry(0.022, 0.1, 0.085), o.bronze, [sd * 0.135, o.cy - 0.02, 0.03], [0, 0, sd * 0.1]);
+    put(
+      Lg,
+      new THREE.BoxGeometry(0.022, 0.1, 0.085),
+      o.bronze,
+      [sd * 0.135, o.cy - 0.02, 0.03],
+      [0, 0, sd * 0.1],
+    );
   for (let k = 0; k < 6; k++) {
     const a = -0.6 + (k / 5) * 1.5;
-    put(Lg, sph(0.035, 6, 5), o.crest, [0, o.cy + 0.36 + Math.cos(a) * 0.04, Math.sin(a) * 0.12 - 0.02], Z, [0.55, 1, 1.1]);
+    put(
+      Lg,
+      sph(0.035, 6, 5),
+      o.crest,
+      [0, o.cy + 0.36 + Math.cos(a) * 0.04, Math.sin(a) * 0.12 - 0.02],
+      Z,
+      [0.55, 1, 1.1],
+    );
   }
   put(Lg, sph(0.024, 10, 8), o.gold, [0, o.cy + 0.38, 0]);
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU;
-    put(Lg, new THREE.BoxGeometry(0.012, 0.24, 0.012), o.gold, [Math.sin(a) * 0.105, o.cy + 0.2, Math.cos(a) * 0.105 - 0.005], [Math.cos(a) * -0.42, 0, Math.sin(a) * 0.42]);
+    put(
+      Lg,
+      new THREE.BoxGeometry(0.012, 0.24, 0.012),
+      o.gold,
+      [Math.sin(a) * 0.105, o.cy + 0.2, Math.cos(a) * 0.105 - 0.005],
+      [Math.cos(a) * -0.42, 0, Math.sin(a) * 0.42],
+    );
   }
-  for (const sd of [-1, 1]) for (const dy of [0.01, -0.05]) put(Lg, sph(0.009, 6, 5), o.gold, [sd * 0.146, o.cy + dy, 0.05]);
+  for (const sd of [-1, 1])
+    for (const dy of [0.01, -0.05])
+      put(Lg, sph(0.009, 6, 5), o.gold, [sd * 0.146, o.cy + dy, 0.05]);
 }
 
 /** badan prajurit gagah (tanpa kaki): rok berumbai, zirah sisik, bahu lebar ber-pauldron, sabuk emas, jubah,
