@@ -36,10 +36,12 @@ const stubCanvas = () => {
 };
 
 describe("REVISI v72 — istana, fasilitas & patroli Uruk", () => {
-  it("rumah sakit & barak berada DI DALAM tembok, di belakang istana, tanpa rumah warga di atasnya", () => {
+  it("rumah sakit & barak berada DI DALAM tembok (REVISI v77: di kavling lapis 3), tanpa rumah warga di atasnya", () => {
     for (const F of W.facilities()) {
       expect(F.r1).toBeLessThan(W.WALL_R - W.WALL_T / 2 - 4);
-      expect(Math.cos(F.a)).toBeLessThan(-0.9); // belakang istana (θ ≈ π)
+      // REVISI v77: dulu belakang istana (θ ≈ π) — kini RS di kavling cadangan barat (samping), Barak di belakang
+      expect(F.r0).toBeGreaterThanOrEqual(W.PLOT_R.r0);
+      if (F.id === "barracks") expect(Math.cos(F.a)).toBeLessThan(-0.8);
       // lahan fasilitas tidak memotong jalan melingkar / jalan radial
       for (const b of F.solids) {
         const [f, s] = W.facPoint(F, b.u, b.t);
