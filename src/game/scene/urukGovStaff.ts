@@ -10,6 +10,7 @@ import {
   addBeard,
   addMaleHair,
   addSmoothHead,
+  addWavyHair,
   crowdMaterial,
   FACE_CELL,
   faceDecalGeometry,
@@ -38,9 +39,45 @@ export type StaffKind =
   // REVISI v73: staf RUMAH SAKIT URUK
   | "nurse"
   | "doctor"
-  | "patient";
+  | "patient"
+  // REVISI v78: warga & pekerja LUMBUNG, KEDAI BIR & BENGKEL KERAJINAN
+  | "steward"
+  | "porter"
+  | "driver"
+  | "citizen"
+  | "citizenF"
+  | "brewer"
+  | "drinker"
+  | "drinkerF"
+  | "musician"
+  | "potter"
+  | "weaver"
+  | "dyer"
+  | "smith";
 export type StaffAct =
-  "write" | "read" | "gesture" | "idle" | "hold" | "spear" | "count" | "listen" | "point";
+  | "write"
+  | "read"
+  | "gesture"
+  | "idle"
+  | "hold"
+  | "spear"
+  | "count"
+  | "listen"
+  | "point"
+  // REVISI v78
+  | "drink"
+  | "clap"
+  | "hammer"
+  | "pump"
+  | "wheel"
+  | "weave"
+  | "stir"
+  | "play"
+  | "drum"
+  | "reins"
+  | "carry";
+/** REVISI v78: benda di tangan kanan yang IKUT bergerak bersama lengan bawah (InstancedMesh per jenis) */
+export type StaffProp = "cup" | "hammer" | "tongs" | "paddle";
 export interface StaffSpec {
   /** posisi dunia (x, z), tinggi lantai (y), arah hadap yaw */
   x: number;
@@ -54,6 +91,8 @@ export interface StaffSpec {
   seed: number;
   /** REVISI v73: berbaring telentang (pasien di ranjang) — kaki di (x, z), kepala ke arah −yaw; y = tinggi kasur */
   lie?: boolean;
+  /** REVISI v78: benda di tangan (gelas bir, palu, penjepit, dayung pengaduk) */
+  prop?: StaffProp;
 }
 
 /** palet seragam istana per jabatan */
@@ -65,9 +104,17 @@ const UNI: Record<
     trim: number;
     skin: number[];
     hair: number;
-    hat: "judge" | "turban" | "cap" | "band" | "bald" | "helm" | "veil";
+    hat: "judge" | "turban" | "cap" | "band" | "bald" | "helm" | "veil" | "hairF" | "scarf";
     beard: number;
     fem?: boolean;
+    /** REVISI v78: tunik/rok pendek selutut + betis telanjang (pekerja) */
+    short?: boolean;
+    /** REVISI v78: dada tanpa baju + celemek kulit (pandai logam, kuli) */
+    bare?: boolean;
+    /** REVISI v78: celemek di depan badan */
+    apron?: number;
+    /** REVISI v78: palet warna baju (dipilih per seed → warga tidak berseragam) */
+    pal?: number[];
   }
 > = {
   // HAKIM: jubah merah tua 3 tingkat berumbai emas, kerah dada emas, topi tinggi merah bergaris emas
@@ -192,6 +239,157 @@ const UNI: Record<
     hat: "bald",
     beard: 0.6,
   },
+  // ---- REVISI v78
+  // JURU GUDANG LUMBUNG: jubah zaitun panjang berpita emas, ikat kepala lazuardi, segel di dada
+  steward: {
+    robe: 0x5e6a3a,
+    robe2: 0x434c28,
+    trim: 0xe0b048,
+    skin: [0xc89a74, 0xb88660],
+    hair: 0x22160e,
+    hat: "band",
+    beard: 1.1,
+  },
+  // KULI ANGKUT: tunik pendek linen kasar, kaki telanjang, kepala plontos berikat kain
+  porter: {
+    robe: 0xc8b48a,
+    robe2: 0xa8946a,
+    trim: 0x8a6a3a,
+    skin: [0xa87450, 0xb88660, 0x9a6a46],
+    hair: 0x1a120c,
+    hat: "bald",
+    beard: 0.6,
+    short: true,
+    pal: [0xc8b48a, 0xb8a27a, 0xd0c098],
+  },
+  // KUSIR KERETA: tunik pendek oker berpita merah, ikat kepala
+  driver: {
+    robe: 0xa8783a,
+    robe2: 0x7a5426,
+    trim: 0xa02a22,
+    skin: [0xb88660, 0xa87450],
+    hair: 0x1a120c,
+    hat: "band",
+    beard: 0.9,
+    short: true,
+  },
+  // WARGA PRIA (antrean jatah, penonton): tunik panjang berwarna tanah
+  citizen: {
+    robe: 0xb89a6a,
+    robe2: 0x8a7048,
+    trim: 0x7a5a32,
+    skin: [0xc49670, 0xd0a47c, 0xb4845e],
+    hair: 0x22160e,
+    hat: "band",
+    beard: 0.9,
+    pal: [0xb89a6a, 0x8a6a4a, 0x6a7a8a, 0xa86a4a, 0xd4c4a0],
+  },
+  // WARGA WANITA: gaun panjang, kerudung kain berwarna
+  citizenF: {
+    robe: 0x9a5a4a,
+    robe2: 0x7a4234,
+    trim: 0xe0b048,
+    skin: [0xe8c4a0, 0xdcb48e, 0xd0a47c],
+    hair: 0x2a1a10,
+    hat: "scarf",
+    beard: 0,
+    fem: true,
+    pal: [0x9a5a4a, 0x4a6a8a, 0x7a6a3a, 0x8a4a6a, 0x5a7a5a],
+  },
+  // PEMBUAT BIR: tunik pendek krem + celemek coklat, plontos berikat
+  brewer: {
+    robe: 0xd8c8a4,
+    robe2: 0xb8a884,
+    trim: 0x8a5a2a,
+    skin: [0xc49670, 0xb88660],
+    hair: 0x1a120c,
+    hat: "bald",
+    beard: 1.2,
+    short: true,
+    apron: 0x7a5432,
+  },
+  // PENGUNJUNG KEDAI (pria): tunik panjang aneka warna, janggut
+  drinker: {
+    robe: 0x8a5a3a,
+    robe2: 0x6a4228,
+    trim: 0xe0b048,
+    skin: [0xc49670, 0xd0a47c, 0xb4845e, 0xdab08a],
+    hair: 0x22160e,
+    hat: "band",
+    beard: 1,
+    pal: [0x8a5a3a, 0x4a5a7a, 0x7a3a3a, 0x5a6a4a, 0xa88a5a, 0x6a4a6a],
+  },
+  // PENGUNJUNG KEDAI (wanita): gaun berwarna, rambut ikal terurai
+  drinkerF: {
+    robe: 0x7a3a5a,
+    robe2: 0x5a2a42,
+    trim: 0xe0b048,
+    skin: [0xe8c4a0, 0xdcb48e, 0xf0d0b4],
+    hair: 0x2a1a10,
+    hat: "hairF",
+    beard: 0,
+    fem: true,
+    pal: [0x7a3a5a, 0x3a6a7a, 0x8a6a2a, 0x5a4a8a],
+  },
+  // PEMUSIK KEDAI: jubah merah berumbai emas, ikat kepala
+  musician: {
+    robe: 0x9a2a2a,
+    robe2: 0x6a1a1a,
+    trim: 0xe8bc58,
+    skin: [0xc89a74, 0xd4a880],
+    hair: 0x22160e,
+    hat: "band",
+    beard: 0.9,
+  },
+  // PEMBUAT TEMBIKAR: tunik pendek coklat tanah liat, celemek bernoda
+  potter: {
+    robe: 0x9a6a46,
+    robe2: 0x7a5034,
+    trim: 0x5a3a22,
+    skin: [0xb88660, 0xa87450, 0xc49670],
+    hair: 0x1a120c,
+    hat: "bald",
+    beard: 0.9,
+    short: true,
+    apron: 0xb07a54,
+  },
+  // PENENUN (wanita): gaun nila, kerudung krem
+  weaver: {
+    robe: 0x3a4a7a,
+    robe2: 0x2a3660,
+    trim: 0xe0b048,
+    skin: [0xe8c4a0, 0xdcb48e, 0xd0a47c],
+    hair: 0x2a1a10,
+    hat: "veil",
+    beard: 0,
+    fem: true,
+    pal: [0x3a4a7a, 0x8a3a3a, 0x6a5a2a],
+  },
+  // PENCELUP KAIN (wanita): gaun pendek merah madder + celemek, kerudung kain
+  dyer: {
+    robe: 0x8a2a2a,
+    robe2: 0x6a1a1a,
+    trim: 0x2a4a8a,
+    skin: [0xdcb48e, 0xd0a47c],
+    hair: 0x2a1a10,
+    hat: "scarf",
+    beard: 0,
+    fem: true,
+    apron: 0x3a4a7a,
+  },
+  // PANDAI LOGAM: dada telanjang, celemek kulit tebal, rok pendek, ikat kepala, janggut lebat
+  smith: {
+    robe: 0x5a4430,
+    robe2: 0x3e2e20,
+    trim: 0x8a6a3a,
+    skin: [0xa87450, 0x9a6a46, 0xb88660],
+    hair: 0x1a120c,
+    hat: "band",
+    beard: 1.25,
+    short: true,
+    bare: true,
+    apron: 0x4a3222,
+  },
 };
 
 const lathe = (pts: number[][], seg = 14) =>
@@ -306,6 +504,40 @@ function seatedSkirt(Lg: L, c: number, hem: number) {
   put(Lg, new THREE.BoxGeometry(0.44, 0.52, 0.1), c, [0, 0.31, 0.48], [0.06, 0, 0]);
   put(Lg, new THREE.BoxGeometry(0.45, 0.04, 0.12), hem, [0, 0.07, 0.5]);
 }
+/** REVISI v78: rok/tunik pendek selutut + betis & lutut telanjang (pekerja); duduk → paha ke depan */
+function shortKilt(Lg: L, c: number, hem: number, skin: number, sit: boolean) {
+  if (sit) {
+    seatedSkirt(Lg, c, hem);
+    return;
+  }
+  for (const sd of [-1, 1]) {
+    put(Lg, cyl(0.07, 0.056, 0.5, 12), skin, [sd * 0.1, 0.3, 0]);
+    put(Lg, sph(0.072, 10, 8), skin, [sd * 0.1, 0.56, 0.005], Z, [1, 0.9, 1]);
+  }
+  put(
+    Lg,
+    lathe([
+      [0.001, 0.52],
+      [0.27, 0.52],
+      [0.26, 0.6],
+      [0.23, 0.8],
+      [0.215, 0.92],
+      [0.2, 1.0],
+    ]),
+    c,
+    Z,
+    Z,
+    [1, 1, 0.84],
+  );
+  put(
+    Lg,
+    new THREE.TorusGeometry(0.265, 0.02, 4, 16),
+    hem,
+    [0, 0.54, 0],
+    [PI / 2, 0, 0],
+    [1, 0.84, 1],
+  );
+}
 function feet(Lg: L, skin: number, sit: boolean) {
   for (const sd of [-1, 1]) {
     const z = sit ? 0.52 : 0.06;
@@ -319,6 +551,9 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
   const U = UNI[sp.kind],
     r = (k: number) => (((Math.sin(sp.seed * 12.9898 + k * 78.233) * 43758.5453) % 1) + 1) % 1;
   const skin = U.skin[Math.floor(r(1) * U.skin.length)]!;
+  // REVISI v78: warna baju dari palet (warga beragam), kain kedua = nuansa lebih gelap
+  const robe = U.pal ? U.pal[Math.floor(r(7) * U.pal.length)]! : U.robe;
+  const robe2 = U.pal ? new THREE.Color(robe).multiplyScalar(0.74).getHex() : U.robe2;
   const dy = sp.sit ? -0.3 : 0;
   const up: L = [];
   // REVISI v72: PENGAWAL BALAI = prajurit Uruk sungguhan (sama gagahnya dengan prajurit patroli kota): zirah sisik,
@@ -351,8 +586,11 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
     return { dy: 0, skin };
   }
   // ---- BADAN BAWAH
-  if (sp.sit) {
-    seatedSkirt(Lg, U.robe, U.fem ? U.trim : U.robe2);
+  if (U.short) {
+    shortKilt(Lg, robe, U.trim, skin, sp.sit);
+    feet(Lg, skin, sp.sit);
+  } else if (sp.sit) {
+    seatedSkirt(Lg, robe, U.fem ? U.trim : robe2);
     feet(Lg, skin, true);
   } else if (
     sp.kind === "judge" ||
@@ -365,11 +603,35 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
     flounce(Lg, 0.66, 0.98, 0.205, 0.25, U.robe, U.trim);
     feet(Lg, skin, false);
   } else {
-    longSkirt(Lg, U.robe, U.fem || sp.kind === "scribe" ? U.trim : U.robe2, U.fem ? 0.36 : 0.3);
+    longSkirt(Lg, robe, U.fem || sp.kind === "scribe" ? U.trim : robe2, U.fem ? 0.36 : 0.3);
     feet(Lg, skin, false);
   }
   // ---- BADAN ATAS (bergeser turun bila duduk)
-  torso(up, U.robe, U.fem);
+  torso(up, U.bare ? skin : robe, U.fem);
+  // REVISI v78: celemek (pandai logam: kulit tebal setinggi dada; lainnya: pinggang ke lutut) & sabuk
+  if (U.apron !== undefined) {
+    if (U.bare) {
+      put(up, new THREE.BoxGeometry(0.36, 0.72, 0.035), U.apron, [0, 1.02, 0.205], [-0.05, 0, 0]);
+      for (const sd of [-1, 1])
+        put(up, cyl(0.012, 0.012, 0.34, 5), U.apron, [sd * 0.13, 1.42, 0.12], [0.5, 0, sd * 0.35]);
+    } else
+      put(up, new THREE.BoxGeometry(0.34, 0.5, 0.03), U.apron, [0, 0.84, 0.215], [-0.08, 0, 0]);
+    put(up, cyl(0.206, 0.208, 0.05, 14), U.trim, [0, 0.99, 0], Z, [1, 1, 0.82]);
+  }
+  if (U.pal && !U.fem) put(up, cyl(0.206, 0.208, 0.05, 14), U.trim, [0, 0.99, 0], Z, [1, 1, 0.82]);
+  if (U.fem && U.pal) {
+    // selendang menyilang dada (warga & pengunjung wanita)
+    for (let k = 0; k < 12; k++) {
+      const u = k / 11;
+      put(
+        up,
+        new THREE.BoxGeometry(0.07, 0.06, 0.02),
+        U.trim,
+        [0.16 - u * 0.32, 1.42 - u * 0.42, 0.19 + Math.sin(u * PI) * 0.02],
+        [0.1, 0, 0.75],
+      );
+    }
+  }
   if (
     sp.sit &&
     (sp.kind === "judge" || sp.kind === "elder" || sp.kind === "chief" || sp.kind === "treasurer")
@@ -602,6 +864,40 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         [0, top - 0.12, -0.01],
       );
       break;
+    case "hairF":
+      addWavyHair(up, H, U.hair, 1);
+      put(
+        up,
+        new THREE.TorusGeometry(0.128, 0.012, 4, 16),
+        U.trim,
+        [0, H.cy + 0.08, 0],
+        [PI / 2 + 0.25, 0, 0],
+      );
+      break;
+    case "scarf":
+      // kerudung kain berwarna (warna kain kedua) menutup rambut, menjuntai ke bahu
+      put(
+        up,
+        new THREE.SphereGeometry(0.15, 18, 10, 0, TAU, 0, PI * 0.55),
+        robe2,
+        [0, H.cy + 0.02, -0.015],
+        Z,
+        [1, 1.05, 1.02],
+      );
+      put(
+        up,
+        new THREE.CylinderGeometry(0.14, 0.22, 0.42, 18, 1, true, PI * 0.72, PI * 0.56),
+        robe2,
+        [0, H.cy - 0.2, -0.03],
+      );
+      put(
+        up,
+        new THREE.TorusGeometry(0.14, 0.012, 4, 14),
+        U.trim,
+        [0, H.cy + 0.07, 0],
+        [PI / 2 + 0.25, 0, 0],
+      );
+      break;
     case "veil":
       put(
         up,
@@ -633,18 +929,45 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
     put(up, new THREE.BoxGeometry(0.26, 0.34, 0.05), 0xc89a6a, [0, 1.12, 0.3], [-0.5, 0, 0]);
     put(up, new THREE.BoxGeometry(0.22, 0.02, 0.04), 0x9a6a3a, [0, 1.2, 0.32], [-0.5, 0, 0]);
   }
+  // REVISI v78: karung gandum dipanggul di bahu kanan (+x) — lengan kanan menahan di atas bahu
+  if (sp.act === "carry") {
+    put(up, sph(0.24, 14, 10), 0xd8c49a, [0.2, 1.6, -0.02], [0, 0, 0.5], [1.35, 0.72, 0.85]);
+    put(
+      up,
+      new THREE.TorusGeometry(0.06, 0.02, 4, 10),
+      0x8a6a3a,
+      [0.43, 1.73, -0.02],
+      [0, PI / 2, 0.4],
+    );
+  }
+  // REVISI v78: kecapi (pemusik "play") di pangkuan & rebana ("drum")
+  if (sp.act === "play") {
+    for (const sd of [-1, 1])
+      put(up, cyl(0.025, 0.03, 0.62, 8), 0x8a5a2a, [sd * 0.17, 1.02, 0.34], [-0.25, 0, -sd * 0.18]);
+    put(up, new THREE.BoxGeometry(0.46, 0.05, 0.06), 0x6a4020, [0, 1.3, 0.27], [-0.25, 0, 0]);
+    put(up, new THREE.BoxGeometry(0.4, 0.2, 0.12), 0x9a6a3a, [0, 0.78, 0.4], [-0.25, 0, 0]);
+    put(up, sph(0.05, 8, 6), 0xe0b048, [0, 0.9, 0.47]);
+    for (let k = 0; k < 7; k++)
+      put(up, cyl(0.004, 0.004, 0.46, 3), 0xf0e0b8, [-0.12 + k * 0.04, 1.06, 0.33], [-0.25, 0, 0]);
+  }
+  if (sp.act === "drum") {
+    put(up, cyl(0.21, 0.21, 0.07, 22), 0xe8d8b0, [0, 1.0, 0.36], [PI / 2 - 0.5, 0, 0]);
+    put(up, new THREE.TorusGeometry(0.21, 0.025, 5, 22), 0x8a5a2a, [0, 1.0, 0.36], [-0.5, 0, 0]);
+  }
   for (const g of up) g.translate(0, dy, 0);
   Lg.push(...up);
   // wajah
   const cell = fem
     ? FACE_CELL.female + Math.floor(r(5) * 4)
-    : sp.kind === "elder" || sp.kind === "judge"
-      ? r(5) > 0.5
-        ? FACE_CELL.elder
-        : FACE_CELL.noble
-      : sp.kind === "chief" || sp.kind === "treasurer"
-        ? FACE_CELL.noble
-        : FACE_CELL.male + Math.floor(r(5) * 4);
+    : sp.kind === "steward"
+      ? FACE_CELL.noble
+      : sp.kind === "elder" || sp.kind === "judge"
+        ? r(5) > 0.5
+          ? FACE_CELL.elder
+          : FACE_CELL.noble
+        : sp.kind === "chief" || sp.kind === "treasurer"
+          ? FACE_CELL.noble
+          : FACE_CELL.male + Math.floor(r(5) * 4);
   const fg = faceDecalGeometry(H, cell, 10);
   fg.translate(0, dy, 0);
   Lf.push(fg);
@@ -720,6 +1043,105 @@ function armPose(act: StaffAct, sd: number, t: number, ph: number, out: number[]
         sw = 0.04;
         ab = sd * 0.08;
         el = 0.2;
+      }
+      break;
+    // ---- REVISI v78
+    case "drink": {
+      // gelas bertumpu di meja, sesekali diangkat ke mulut (tangan kanan); tangan kiri di meja / berisyarat
+      const c = (t * 0.11 + ph * 0.13) % 1,
+        lift = c > 0.62 && c < 0.86 ? Math.sin(((c - 0.62) / 0.24) * PI) : 0;
+      if (sd > 0) {
+        sw = -0.5 - lift * 0.55;
+        ab = -sd * (0.12 + lift * 0.22);
+        el = 1.05 + lift * 1.05;
+      } else {
+        const g = Math.max(0, Math.sin(t * 0.9 + ph)) * 0.5;
+        sw = -0.45 - g * 0.4;
+        ab = -sd * 0.18 + sd * g * 0.3;
+        el = 1.15 - g * 0.4;
+      }
+      break;
+    }
+    case "clap": {
+      const c = (t * 0.2 + ph) % 1,
+        on = c < 0.55 ? 1 : 0,
+        k = on * (0.5 + 0.5 * Math.sin(t * 15 + ph));
+      sw = -0.7 - on * 0.15;
+      ab = -sd * (0.18 + k * 0.16);
+      el = 1.25 - k * 0.1;
+      break;
+    }
+    case "hammer": {
+      if (sd > 0) {
+        // ayun naik pelan → hantam cepat ke landasan (±0.95 dtk)
+        const c = (t * 1.05 + ph) % 1,
+          lift = c < 0.7 ? Math.sin((c / 0.7) * (PI / 2)) : 1 - (c - 0.7) / 0.3;
+        sw = -0.35 - lift * 1.5;
+        ab = -sd * 0.12;
+        el = 0.45 + lift * 1.1;
+      } else {
+        sw = -0.62;
+        ab = -sd * 0.22;
+        el = 0.95;
+      }
+      break;
+    }
+    case "pump": {
+      const k = 0.5 + 0.5 * Math.sin(t * 2.6 + ph);
+      sw = -0.35 - k * 0.35;
+      ab = -sd * 0.1;
+      el = 0.7 + k * 0.45;
+      break;
+    }
+    case "wheel":
+      sw = -0.72 + Math.sin(t * 1.7 + ph + sd) * 0.04;
+      ab = -sd * 0.3;
+      el = 1.05 + Math.sin(t * 2.3 + ph + sd * 0.7) * 0.07;
+      break;
+    case "weave": {
+      const k = Math.sin(t * 1.3 + ph);
+      sw = -0.85 + (sd > 0 ? k : -k) * 0.08;
+      ab = -sd * 0.22 + k * 0.26;
+      el = 0.75 + Math.abs(k) * 0.2;
+      break;
+    }
+    case "stir":
+      sw = -0.78 + Math.sin(t * 1.6 + ph) * 0.16;
+      ab = -sd * 0.18 + Math.cos(t * 1.6 + ph) * 0.16;
+      el = 0.95 + Math.sin(t * 1.6 + ph + 1) * 0.12;
+      break;
+    case "play":
+      if (sd > 0) {
+        sw = -0.58 + Math.sin(t * 5.2 + ph) * 0.05;
+        ab = -sd * 0.38 + Math.sin(t * 7.4 + ph) * 0.07;
+        el = 1.25 + Math.sin(t * 5.2 + ph) * 0.1;
+      } else {
+        sw = -0.78;
+        ab = -sd * 0.1;
+        el = 1.5 + Math.sin(t * 2.1 + ph) * 0.05;
+      }
+      break;
+    case "drum": {
+      const hit = Math.max(0, Math.sin(t * 6.4 + ph + (sd > 0 ? 0 : PI)));
+      sw = -0.62 - hit * 0.22;
+      ab = -sd * 0.2;
+      el = 1.25 + hit * 0.25;
+      break;
+    }
+    case "reins":
+      sw = -0.55 + Math.sin(t * 1.4 + ph) * 0.03;
+      ab = -sd * 0.12;
+      el = 1.15 + Math.sin(t * 1.4 + ph + sd) * 0.04;
+      break;
+    case "carry":
+      if (sd > 0) {
+        sw = -2.55;
+        ab = sd * 0.18;
+        el = 2.15;
+      } else {
+        sw = 0.08 + Math.sin(t * 1.2 + ph) * 0.02;
+        ab = sd * 0.1;
+        el = 0.25;
       }
       break;
     case "idle":
@@ -831,6 +1253,26 @@ export function buildStaff(specs: StaffSpec[], bodyMat: THREE.Material): StaffGr
   foreI.name = "gov-staff-forearm";
   upI.frustumCulled = foreI.frustumCulled = false;
   group.add(upI, foreI);
+  // REVISI v78: benda tangan yang ikut bergerak (gelas bir, palu, penjepit, dayung) — 1 InstancedMesh per jenis
+  const propSlots: { i: number; mesh: THREE.InstancedMesh; j: number }[] = [];
+  {
+    const byKind = new Map<StaffProp, number[]>();
+    specs.forEach((sp, i) => {
+      if (!sp.prop) return;
+      let a = byKind.get(sp.prop);
+      if (!a) byKind.set(sp.prop, (a = []));
+      a.push(i);
+    });
+    const pm = new THREE.MeshLambertMaterial({ vertexColors: true });
+    for (const [k, ids] of byKind) {
+      const mesh = new THREE.InstancedMesh(propGeo(k), pm, ids.length);
+      mesh.name = `gov-staff-prop-${k}`;
+      mesh.frustumCulled = false;
+      group.add(mesh);
+      ids.forEach((i, j) => propSlots.push({ i, mesh, j }));
+    }
+  }
+  const P = new THREE.Matrix4();
   const U = new THREE.Matrix4(),
     F = new THREE.Matrix4();
   const update = (t: number) => {
@@ -850,6 +1292,15 @@ export function buildStaff(specs: StaffSpec[], bodyMat: THREE.Material): StaffGr
         foreI.setColorAt(i * 2 + k, _col);
       }
     }
+    for (const ps of propSlots) {
+      const sp = specs[ps.i]!,
+        m = meta[ps.i]!;
+      armMats(sp, m.M, m.dy, 0, t, m.ph, U, F);
+      // telapak kanan = ujung lengan bawah (y −0.33); benda tegak lurus lengan bawah menghadap depan
+      P.copy(F).multiply(_t.makeTranslation(0, -0.33, 0.02));
+      ps.mesh.setMatrixAt(ps.j, P);
+      ps.mesh.instanceMatrix.needsUpdate = true;
+    }
     upI.count = foreI.count = N;
     upI.instanceMatrix.needsUpdate = foreI.instanceMatrix.needsUpdate = true;
     if (upI.instanceColor) upI.instanceColor.needsUpdate = true;
@@ -859,6 +1310,52 @@ export function buildStaff(specs: StaffSpec[], bodyMat: THREE.Material): StaffGr
   return { group, update };
 }
 
+/** REVISI v78: geometri benda tangan (lokal telapak: lengan bawah sepanjang −y, depan +z) */
+function propGeo(k: StaffProp) {
+  const L: L = [];
+  switch (k) {
+    case "cup":
+      // gelas bir tanah liat bergagang + sedotan buluh (cara minum bir Sumeria)
+      put(L, cyl(0.055, 0.045, 0.13, 14), 0xb07a4a, [0, -0.02, 0.05]);
+      put(L, cyl(0.048, 0.048, 0.01, 14), 0xd8a848, [0, 0.045, 0.05]);
+      put(
+        L,
+        new THREE.TorusGeometry(0.03, 0.009, 4, 10),
+        0x9a6a3a,
+        [0.06, -0.02, 0.05],
+        [0, PI / 2, 0],
+      );
+      put(L, cyl(0.005, 0.005, 0.3, 4), 0xd8c088, [0, 0.12, 0.07], [0.25, 0, 0]);
+      break;
+    case "hammer":
+      put(L, cyl(0.018, 0.02, 0.42, 8), 0x6a4426, [0, -0.06, 0.04], [PI / 2, 0, 0]);
+      put(L, new THREE.BoxGeometry(0.07, 0.07, 0.16), 0x5a5a5e, [0, -0.06, 0.26], [0, PI / 2, 0]);
+      put(
+        L,
+        new THREE.BoxGeometry(0.075, 0.075, 0.03),
+        0x8a8a90,
+        [0.085, -0.06, 0.26],
+        [0, PI / 2, 0],
+      );
+      break;
+    case "tongs":
+      for (const sd of [-1, 1])
+        put(
+          L,
+          cyl(0.008, 0.008, 0.48, 5),
+          0x3a3634,
+          [sd * 0.015, -0.05, 0.2],
+          [PI / 2, 0, sd * 0.06],
+        );
+      put(L, new THREE.BoxGeometry(0.06, 0.02, 0.1), 0xff8a3a, [0, -0.05, 0.46]);
+      break;
+    case "paddle":
+      put(L, cyl(0.016, 0.018, 1.1, 8), 0x8a6a3a, [0, -0.05, 0.12], [PI / 2 + 0.9, 0, 0]);
+      put(L, new THREE.BoxGeometry(0.1, 0.02, 0.22), 0x7a5a30, [0, -0.5, 0.48], [0.9, 0, 0]);
+      break;
+  }
+  return merge(L);
+}
 /** gabung geometri wajah (posisi, normal, uv) */
 function mergeFaces(list: L) {
   let n = 0;
