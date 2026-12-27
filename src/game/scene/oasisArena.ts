@@ -92,16 +92,6 @@ function blueMoonTexture() {
   x.strokeStyle = "rgba(200,225,255,0.55)"; x.lineWidth = 3; x.beginPath(); x.arc(c, c, R0 - 1.5, 0, TAU); x.stroke();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-/** halo bulan biru: cahaya lembut berlapis + cincin tipis (dipasang aditif, lebih besar dari piringan) */
-function blueHaloTexture() {
-  const S = 512, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
-  const x = cv.getContext("2d")!;
-  const g = x.createRadialGradient(c, c, c * 0.3, c, c, c);
-  g.addColorStop(0, "rgba(140,190,255,0.55)"); g.addColorStop(0.22, "rgba(90,150,255,0.3)"); g.addColorStop(0.5, "rgba(50,100,255,0.1)"); g.addColorStop(1, "rgba(30,70,255,0)");
-  x.fillStyle = g; x.fillRect(0, 0, S, S);
-  x.strokeStyle = "rgba(150,200,255,0.18)"; x.lineWidth = 6; x.beginPath(); x.arc(c, c, c * 0.62, 0, TAU); x.stroke();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 function moonTexture() {
   const S = 512, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
   const x = cv.getContext("2d")!;
@@ -1326,13 +1316,8 @@ export function createOasisArena(R: number) {
   // REVISI v38: bulan purnama biru (wujud bayangan Firman) — sprite terpisah, bulan biasa memudar
   const blueMoon = new THREE.Sprite(new THREE.SpriteMaterial({ map: blueMoonTexture(), transparent: true, opacity: 0, depthWrite: false, fog: false }));
   blueMoon.position.set(-190, 250, -600); blueMoon.scale.setScalar(150); blueMoon.visible = false; blueMoon.renderOrder = 1; group.add(blueMoon);
-  const blueHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: blueHaloTexture(), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  blueHalo.position.copy(blueMoon.position); blueHalo.scale.setScalar(520); blueHalo.visible = false; group.add(blueHalo);
-  // REVISI v50: langit lebih indah karena bulan biru — halo kedua lebih luas (cahaya bulan menyebar lembut ke langit)
-  //  + selimut cahaya biru muda yang sangat lebar di sekitar bulan (tanpa cincin)
-  const blueHalo2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: blueHaloTexture(), color: 0x6fa8ff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  blueHalo2.scale.setScalar(1100); blueHalo2.visible = false; group.add(blueHalo2);
-  const moonSky = glowSprite(0x3f7fe8, 0, 0); moonSky.material.fog = false; moonSky.material.depthWrite = false; moonSky.scale.setScalar(1900); moonSky.visible = false; group.add(moonSky);
+  // REVISI v74 (PERFORMA): sprite cincin halo, halo kedua & selimut cahaya bulan biru DIHAPUS dari scene — sejak v73
+  //  selalu disembunyikan (tampak seperti penghalang di langit), dulu tetap dibuat + 2 tekstur kanvas & diperbarui tiap frame.
   blueMoon.scale.setScalar(175);
   // REVISI v50: hamparan pasir cakrawala di balik pegunungan (dipakai saat kamera ulti Shadow dari atas)
   const horizonSkirt = new THREE.Mesh(new THREE.RingGeometry(R + 1150, R + 2900, 96, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a1a44, fog: true }));
@@ -1445,7 +1430,7 @@ export function createOasisArena(R: number) {
   const COL_KEYS = [...keys, "sun", "tint"] as const;
   const NUM_KEYS = ["hemiInt", "dlInt", "near", "far", "day", "night", "gold", "sunVis", "star", "rain", "fogK", "haze", "city", "lit"] as const;
   const shTmp = new THREE.Color();
-  let lastT = -1, first = true, flashV = 0, nextFlash = 4, lastCity = -1, lastLit = -1;
+  let shWas = false, lastT = -1, first = true, flashV = 0, nextFlash = 4, lastCity = -1, lastLit = -1;
   return { group, theme,
     /** t = waktu scene; cam = posisi kamera (untuk hujan); mode = pilihan waktu (-1 otomatis). */
     update(t: number, cam?: THREE.Vector3, mode = -1, rainOn = false, fogOn = false) {
@@ -1460,7 +1445,7 @@ export function createOasisArena(R: number) {
       // REVISI JELAJAH URUK: langit, bintang, bulan & matahari ikut kamera (tak "menabrak" kubah saat jalan jauh), kota hidup
       if (cam) {
         skyDome.position.set(cam.x, 0, cam.z); sky.position.set(cam.x, 0, cam.z);
-        moon.position.set(-190 + cam.x, 250, -600 + cam.z); blueMoon.position.set(-190 + cam.x, 250 + cam.y, -600 + cam.z); blueHalo.position.copy(blueMoon.position); blueHalo2.position.copy(blueMoon.position); moonSky.position.copy(blueMoon.position);
+        moon.position.set(-190 + cam.x, 250, -600 + cam.z); blueMoon.position.set(-190 + cam.x, 250 + cam.y, -600 + cam.z);
       }
       if (cam) bridgeCam.copy(cam);
       city.update(t, dt, cam ?? null);
@@ -1478,14 +1463,17 @@ export function createOasisArena(R: number) {
         //  Kini bulan biru PERMANEN & diam selama wujud bayangan (juga saat ulti — bulan gerhana dihapus).
         blueMoon.material.opacity = shK * (1 - Q.rain * 0.5) * (1 - shD * 0.3);
         blueMoon.visible = blueMoon.material.opacity > 0.01;
-        const pulse = 0.9 + 0.06 * Math.sin(performance.now() * 0.0005);
         // REVISI v73: cincin halo & selimut cahaya bulan biru DIHAPUS (tampak seperti penghalang di langit) — cakram bulan tetap
-        void pulse; blueHalo.visible = false; blueHalo2.visible = false; moonSky.visible = false;
         SU.uTop.value.lerp(SH_TOP, shK * 0.75); SU.uMid.value.lerp(SH_MID, shK * 0.65); SU.uBot.value.lerp(SH_BOT, shK * 0.55);
         SU.uTop.value.lerp(SH_BLK, shD * 0.9); SU.uMid.value.lerp(SH_BLK, shD * 0.85); SU.uBot.value.lerp(SH_BLK, shD * 0.75);
         moonLight.color.setHex(0xb8c8ff).lerp(SH_DL, shK); moonLight.intensity = (0.55 + 0.2 * shK) * Q.night * (1 - Q.rain * 0.7) * (1 - shD * 0.8) + shF * 3;
         SU.uFlash.value = Math.max(SU.uFlash.value, shF * 0.9);
-      } else if (blueMoon.visible) { blueMoon.visible = false; blueHalo.visible = false; blueHalo2.visible = false; moonSky.visible = false; moonLight.color.setHex(0xb8c8ff); }
+        shWas = true;
+      } else if (shWas || blueMoon.visible) {
+        // REVISI v74: keluar wujud bayangan / ulti / ganti mode → SEMUA sisa langit bayangan dipulihkan sekali (dulu warna
+        //  cahaya bulan hanya dipulihkan bila bulan biru sempat tampak → sisa gelap ulti bisa tertinggal)
+        shWas = false; blueMoon.visible = false; blueMoon.material.opacity = 0; moonLight.color.setHex(0xb8c8ff);
+      }
       // REVISI v50: hamparan cakrawala (hanya saat kamera ulti Shadow tinggi) → tak pernah tampak "ujung dunia"
       horizonSkirt.visible = shadowSky.ult > 0.01;
       if (horizonSkirt.visible && cam) (horizonSkirt.material as THREE.MeshBasicMaterial).color.copy(Q.fog).lerp(SH_FOG, shK).multiplyScalar(0.85);
