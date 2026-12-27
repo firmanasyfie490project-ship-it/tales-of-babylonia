@@ -700,7 +700,7 @@ export interface UrukPlot {
   /** warna panji penanda zona */
   color: number;
   /** REVISI v77: kavling yang SUDAH dibangun fasilitas (tanpa tugu, batu sudut & papan "kavling kosong") */
-  facility?: "hospital" | "barracks";
+  facility?: FacilityId;
 }
 /** setengah lebar badan jalan yang melintasi lapis 3 pada sudut a (radial, cabang kanal, gerbang samping, koridor pasar) */
 function beltStreetHalf(a: number): number {
@@ -713,9 +713,20 @@ function beltStreetHalf(a: number): number {
 /** REVISI v77: RUMAH SAKIT & BARAK pindah dari sabuk rumah warga ke kavling lapis 3 yang berhadapan dengan jalan
  *  lingkar luar — RS di Kavling Cadangan Barat (sisi tenang, dekat gerbang samping kiri), Barak di Kavling Cadangan
  *  Belakang Timur (belakang, menempel gerbang belakang 3π/4 → cepat keluar tembok untuk pertahanan). */
-const PLOT_FACILITY: Record<string, "hospital" | "barracks"> = {
+/** REVISI v78: 3 fasilitas baru di deret kavling KANAN-DEPAN yang saling bersebelahan (kedai → lumbung → bengkel):
+ *  · LUMBUNG & GUDANG DISTRIBUSI di Kavling Lumbung Pangan (π/4…3π/8) — tepat di tengah: ujung cabang kanal π/4
+ *    (perahu gandum), dekat gerbang samping kanan π/2 (ladang & pelabuhan), 1 kavling dari Kedai & Bengkel → kereta
+ *    kuda pengantar jatah cukup menempuh jalan lingkar luar yang pendek.
+ *  · KEDAI BIR "NINKASI" di Kavling Kedai Malam (π/8…π/4) — paling dekat Pasar Gerbang & jalan prosesi (ramai warga),
+ *    jelai untuk bir dikirim langsung dari lumbung sebelah.
+ *  · KAWASAN BENGKEL KERAJINAN di Kavling Pandai Besi (3π/8…π/2) — menempel gerbang samping kanan (bahan dari luar kota)
+ *    & bersebelahan lumbung (wol untuk penenun, jatah upah pengrajin). */
+const PLOT_FACILITY: Record<string, FacilityId> = {
   "cadangan-barat": "hospital",
   "cadangan-belakang": "barracks",
+  lumbung: "granary",
+  "kedai-malam": "tavern",
+  "pandai-besi": "crafts",
 };
 /** 16 kavling kosong rata. Kanan = arah pelabuhan/sungai (+s, HARBOR_A), kiri = arah tenang (−s, sisi Barak). */
 export const PLOTS: UrukPlot[] = (
@@ -729,16 +740,44 @@ export const PLOTS: UrukPlot[] = (
     ["lumbung", "Kavling Lumbung Pangan", "right", PI / 4, (3 * PI) / 8, 0xc8b060],
     ["pandai-besi", "Kavling Pandai Besi", "right", (3 * PI) / 8, PI / 2, 0x5a5a66],
     ["cadangan-timur", "Kavling Cadangan Timur", "right", PI / 2, (5 * PI) / 8, 0x9a8a70],
-    ["cadangan-pelabuhan", "Kavling Cadangan Gerbang Nelayan", "right", (5 * PI) / 8, (3 * PI) / 4, 0x3a7a9a],
+    [
+      "cadangan-pelabuhan",
+      "Kavling Cadangan Gerbang Nelayan",
+      "right",
+      (5 * PI) / 8,
+      (3 * PI) / 4,
+      0x3a7a9a,
+    ],
     // SAMPING KIRI (arah tenang)
     ["taman", "Kavling Taman Kota", "left", (-3 * PI) / 8, -PI / 4, 0x4a8a3a],
     ["pemandian", "Kavling Pemandian Umum", "left", -PI / 2, (-3 * PI) / 8, 0x3a8ab0],
     ["cadangan-barat", "Kavling Cadangan Barat", "left", (-5 * PI) / 8, -PI / 2, 0x9a8a70],
-    ["cadangan-barat-2", "Kavling Cadangan Gerbang Barat", "left", (-3 * PI) / 4, (-5 * PI) / 8, 0x9a8a70],
+    [
+      "cadangan-barat-2",
+      "Kavling Cadangan Gerbang Barat",
+      "left",
+      (-3 * PI) / 4,
+      (-5 * PI) / 8,
+      0x9a8a70,
+    ],
     // BELAKANG TENGAH (perluasan pelataran Kuil Agung Anu & Edubba)
-    ["pelataran-kuil", "Kavling Perluasan Pelataran Kuil Agung Anu", "back", (7 * PI) / 8, PI, 0xe8e0c8],
+    [
+      "pelataran-kuil",
+      "Kavling Perluasan Pelataran Kuil Agung Anu",
+      "back",
+      (7 * PI) / 8,
+      PI,
+      0xe8e0c8,
+    ],
     ["edubba", "Kavling Edubba (Rumah Tablet)", "back", -PI, (-7 * PI) / 8, 0x2856a8],
-    ["cadangan-belakang", "Kavling Cadangan Belakang Timur", "back", (3 * PI) / 4, (7 * PI) / 8, 0x9a8a70],
+    [
+      "cadangan-belakang",
+      "Kavling Cadangan Belakang Timur",
+      "back",
+      (3 * PI) / 4,
+      (7 * PI) / 8,
+      0x9a8a70,
+    ],
     // BELAKANG SAMPING (di belakang arah Barak)
     ["penjara", "Kavling Penjara", "backRight", (-7 * PI) / 8, (-3 * PI) / 4, 0x4a4040],
   ] as const
@@ -801,7 +840,13 @@ export function plotCorners(P: UrukPlot): [number, number][] {
 export const PLOT_MARKER = { hu: 0.55, hv: 1.1, h: 3.2 };
 /** LAPIS 4: lahan sunyi di luar tembok (seberang jembatan samping kiri) untuk MAKAM PAHLAWAN — dikosongkan dari ladang.
  *  a = sudut lokal pusat, r0..r1 radial, hw setengah lebar tangensial (m). */
-export const TOMB_SITE = { a: -1.86, r0: 392, r1: 432, hw: 34, name: "Lahan Makam Pahlawan (kosong)" };
+export const TOMB_SITE = {
+  a: -1.86,
+  r0: 392,
+  r1: 432,
+  hw: 34,
+  name: "Lahan Makam Pahlawan (kosong)",
+};
 export function tombSiteAt(f: number, s: number, pad = 0): boolean {
   const c = Math.cos(TOMB_SITE.a),
     sn = Math.sin(TOMB_SITE.a),
@@ -909,8 +954,13 @@ export interface FacSolid {
   h: number;
   kind: string;
 }
+/** REVISI v78: + lumbung & gudang distribusi, kedai bir, kawasan bengkel kerajinan */
+export type FacilityId = "hospital" | "barracks" | "granary" | "tavern" | "crafts";
+/** REVISI v78: benda padat RENDAH yang bisa DIPIJAK (tinggi lantai = CY + h, bukan dinding): bedeng herbal RS,
+ *  panggung penari kedai, dermaga muat gudang */
+export const STEP_KINDS: ReadonlySet<string> = new Set(["herb", "stage", "dock"]);
 export interface Facility {
-  id: "hospital" | "barracks";
+  id: FacilityId;
   name: string;
   a: number;
   r0: number;
@@ -956,6 +1006,365 @@ export function plotFacilityFrame(plotId: string, hw: number) {
   const a = (lo + hi) / 2;
   return { a, r0: R, r1: R + FAC_HALF_U * 2, clear: Math.min(...clr(a)) };
 }
+// ---------------------------------------------------------------- REVISI v78: LUMBUNG, KEDAI BIR, BENGKEL KERAJINAN
+/** kotak silinder (lumbung bundar, tungku) → 3 kotak bersilang (salib + inti) supaya tabrakan mengikuti lingkaran,
+ *  tidak ada "dinding tak terlihat" di sudut kotak. Kotak pertama (kind) yang digambar, sisanya (kind + "X") hanya tabrakan. */
+function _round(out: FacSolid[], uc: number, tc: number, R: number, h: number, kind: string) {
+  out.push(_box(uc - R, uc + R, tc - R * 0.45, tc + R * 0.45, h, kind));
+  out.push(_box(uc - R * 0.45, uc + R * 0.45, tc - R, tc + R, h, kind + "X"));
+  out.push(_box(uc - R * 0.8, uc + R * 0.8, tc - R * 0.8, tc + R * 0.8, h, kind + "X"));
+}
+/** pagar keliling fasilitas: depan (u −15.5) dengan bukaan gerbang `gates` [tengah, setengah lebar], belakang & 2 sisi */
+function _ring(
+  out: FacSolid[],
+  hw: number,
+  gates: [number, number][],
+  h: number,
+  wall: string,
+  post: string,
+) {
+  const cuts = [...gates].sort((a, b) => a[0] - b[0]);
+  let t0 = -hw;
+  for (const [tc, gw] of cuts) {
+    if (tc - gw - t0 > 0.2) out.push(_box(-15.5, -15.1, t0, tc - gw, h, wall));
+    for (const e of [-1, 1]) {
+      const tp = tc + e * (gw + 0.45);
+      out.push(_box(-15.75, -14.85, tp - 0.45, tp + 0.45, h + 1.3, post));
+    }
+    t0 = tc + gw;
+  }
+  out.push(_box(-15.5, -15.1, t0, hw, h, wall));
+  out.push(_box(15.1, 15.5, -hw, hw, h, wall));
+  out.push(_box(-15.1, 15.1, -hw, -hw + 0.4, h, wall), _box(-15.1, 15.1, hw - 0.4, hw, h, wall));
+}
+/** LUMBUNG & GUDANG DISTRIBUSI (72 × 31 m): 4 lumbung bundar berkubah (gandum & jelai), gudang distribusi panjang
+ *  (wol, kain, hasil panen) berdermaga muat, loket jatah & upah warga beratap, tumpukan karung, bal wol, rak guci,
+ *  palung minum kuda & jalur kereta di tengah halaman (gerbang lebar |t| < 5.5). */
+export const GRANARY_SILOS: [number, number][] = [
+  [10.4, -30.6],
+  [10.4, -23.2],
+  [10.4, -15.8],
+  [10.4, -8.4],
+];
+export const SILO_R = 3.2;
+function granaryFacility(): Facility {
+  const o: FacSolid[] = [];
+  _ring(o, 36, [[0, 5.5]], 2.4, "gwall", "gpost");
+  for (const [u, t] of GRANARY_SILOS) _round(o, u, t, SILO_R, 9.4, "silo");
+  o.push(_box(3, 14.6, 2.2, 33.6, 6.4, "depot"));
+  o.push(_box(0.6, 3, 4.2, 31.6, 0.9, "dock"));
+  // loket jatah: meja panjang + 4 tiang kanopi (antrean warga di depan, juru gudang & juru tulis di belakang)
+  o.push(_box(-8.6, -7.6, -27, -12, 1.1, "counter"));
+  for (const t of [-27.6, -19.5, -11.4])
+    for (const u of [-10.2, -3.4]) o.push(_box(u - 0.2, u + 0.2, t - 0.2, t + 0.2, 3.6, "cpost"));
+  o.push(_box(-14.2, -11.6, 26, 32.6, 1.7, "wool"));
+  o.push(_box(-14.2, -11.6, 16.4, 22, 1.4, "sacks"));
+  o.push(_box(9.4, 13, -3.8, 0.4, 1.5, "jars"));
+  o.push(_box(-12.6, -11.4, 8, 12.4, 0.9, "trough"));
+  o.push(_box(-14.2, -12.6, -34.8, -30.4, 1.3, "sacks"));
+  const { clear: _c, ...fr } = plotFacilityFrame("lumbung", 36);
+  void _c;
+  return { id: "granary", name: "Lumbung & Gudang Distribusi Uruk", ...fr, hw: 36, solids: o };
+}
+/** KEDAI BIR NINKASI (60 × 31 m): rumah seduh bir, aula kedai bertingkat, panggung penari beratap kain (bisa dinaiki),
+ *  meja bar & rak guci bir, 10 meja bundar berbangku untuk warga bersantai & bercengkerama. */
+export const TAVERN_TABLES: [number, number][] = [
+  [-10.5, -22],
+  [-10.5, -14],
+  [-4.5, -22],
+  [-4.5, -14],
+  [-10.5, 14],
+  [-10.5, 22],
+  [-4.5, 14],
+  [-4.5, 22],
+  [1, 14],
+  [1, 22],
+];
+export const TAVERN_STAGE = { u0: 4, u1: 12.6, t: 7, h: 0.55 };
+function tavernFacility(): Facility {
+  const o: FacSolid[] = [];
+  _ring(o, 30, [[0, 4.5]], 2.2, "twall", "gpost");
+  o.push(_box(6, 14.8, -29.6, -9, 6.4, "brew"));
+  o.push(_box(6, 14.8, 9, 29.6, 6.8, "thall"));
+  const S = TAVERN_STAGE;
+  o.push(_box(S.u0, S.u1, -S.t, S.t, S.h, "stage"));
+  o.push(_box(13.2, 14.8, -S.t, S.t, 4.8, "drape"));
+  for (const e of [-1, 1])
+    o.push(_box(4.05, 4.45, e * (S.t - 0.2) - 0.2, e * (S.t - 0.2) + 0.2, 4.8, "spost"));
+  o.push(_box(1.2, 2.6, -27, -12, 1.15, "bar"));
+  o.push(_box(4.9, 5.9, -27.6, -11.4, 2.1, "jarshelf"));
+  for (const [u, t] of TAVERN_TABLES)
+    o.push(_box(u - 1.45, u + 1.45, t - 1.45, t + 1.45, 0.82, "table"));
+  for (const t of [-28, 27.4]) o.push(_box(-14.6, -12.6, t - 1.2, t + 1.2, 1.3, "jars"));
+  for (const e of [-1, 1]) o.push(_box(-13.4, -12.8, e * 8.6 - 0.3, e * 8.6 + 0.3, 3.6, "lamp"));
+  const { clear: _c, ...fr } = plotFacilityFrame("kedai-malam", 30);
+  void _c;
+  return { id: "tavern", name: "Kedai Bir Ninkasi", ...fr, hw: 30, solids: o };
+}
+/** KAWASAN BENGKEL KERAJINAN (72 × 31 m): 3 bengkel bersekat tembok, masing-masing bergerbang & berpapan nama sendiri,
+ *  disatukan lorong depan (u −15 … −9):
+ *   · TEMBIKAR (t −36…−12): tungku bakar berkubah, gudang tanah liat, 3 roda putar, rak jemur gerabah, tumpukan guci
+ *   · TENUN (t −12…12): balai tenun beratap ilalang (6 alat tenun tegak), 3 bak celup warna, jemuran kain berwarna
+ *   · LOGAM (t 12…36): bengkel pandai berasap, 2 tungku tempa + landasan, bak celup, rak perkakas, tumpukan arang */
+export const CRAFT_ZONES = [
+  { id: "pottery", t: -24, name: "BENGKEL TEMBIKAR", sub: "gerabah · guci · tungku bakar" },
+  { id: "weaving", t: 0, name: "BENGKEL TENUN", sub: "wol · linen · celup warna" },
+  { id: "metal", t: 24, name: "BENGKEL PANDAI LOGAM", sub: "perunggu · tembaga · perkakas" },
+] as const;
+/** setengah lebar gerbang tiap bengkel (cukup lebar untuk rute warga melewati tiang gerbang) */
+export const CRAFT_GATE_W = 4.6;
+export const CRAFT_WHEELS: [number, number][] = [
+  [-1.2, -31],
+  [-1.2, -24.5],
+  [-1.2, -18],
+];
+export const CRAFT_LOOMS: [number, number][] = [
+  [0.4, -5.2],
+  [0.4, 0],
+  [0.4, 5.2],
+  [6.2, -5.2],
+  [6.2, 0],
+  [6.2, 5.2],
+];
+export const CRAFT_FORGES: [number, number][] = [
+  [4, 17.6],
+  [4, 27.4],
+];
+function craftsFacility(): Facility {
+  const o: FacSolid[] = [];
+  _ring(
+    o,
+    36,
+    CRAFT_ZONES.map((z) => [z.t, CRAFT_GATE_W] as [number, number]),
+    2.2,
+    "kwall",
+    "gpost",
+  );
+  for (const e of [-1, 1]) o.push(_box(-9, 15.1, e * 12 - 0.2, e * 12 + 0.2, 2.2, "kdiv"));
+  // TEMBIKAR
+  _round(o, 10.6, -30.4, 2.6, 4.6, "kiln");
+  o.push(_box(7.2, 14.6, -22.4, -13, 4.2, "pshed"));
+  for (const [u, t] of CRAFT_WHEELS)
+    o.push(_box(u - 0.45, u + 0.45, t - 0.45, t + 0.45, 0.7, "wheel"));
+  // rak jemur 2 bagian, celah lebar di depan gerbang (|t + 24| < 3.6) → jalan masuk ke roda putar & tungku
+  o.push(
+    _box(-6.6, -5.8, -34.4, -27.6, 1.9, "potrack"),
+    _box(-6.6, -5.8, -20.4, -14.6, 1.9, "potrack"),
+  );
+  o.push(_box(2.6, 4.8, -35.2, -31.4, 1.3, "pots"));
+  // TENUN: 6 tiang balai, alat tenun, bak celup, tiang jemuran
+  for (const u of [-3, 3, 9.2])
+    for (const e of [-1, 1])
+      o.push(_box(u - 0.2, u + 0.2, e * 9.4 - 0.2, e * 9.4 + 0.2, 4.2, "wpost"));
+  for (const [u, t] of CRAFT_LOOMS) o.push(_box(u - 0.3, u + 0.3, t - 1.15, t + 1.15, 2.3, "loom"));
+  for (const t of [-8, -4.6, -1.2])
+    o.push(_box(12.4 - 0.8, 12.4 + 0.8, t - 0.8, t + 0.8, 0.95, "vat"));
+  for (const t of [3.4, 10.6]) o.push(_box(12.8, 13.2, t - 0.2, t + 0.2, 3.0, "lpost"));
+  // LOGAM
+  o.push(_box(7.4, 14.6, 21.6, 35.4, 4.6, "smithy"));
+  for (const [u, t] of CRAFT_FORGES) {
+    o.push(_box(u - 1.1, u + 1.1, t - 1.6, t + 1.6, 1.15, "forge"));
+    o.push(_box(u - 3.9, u - 3.1, t - 0.45, t + 0.45, 0.85, "anvil"));
+  }
+  o.push(_box(-3.4, -2.2, 21.4, 23.8, 0.8, "quench"));
+  o.push(_box(-6.4, -1, 34.6, 35.4, 2.3, "toolrack"));
+  o.push(_box(9.8, 13.4, 13.4, 18.4, 1.2, "charcoal"));
+  const { clear: _c, ...fr } = plotFacilityFrame("pandai-besi", 36);
+  void _c;
+  return { id: "crafts", name: "Kawasan Bengkel Kerajinan Uruk", ...fr, hw: 36, solids: o };
+}
+
+// ---------------------------------------------------------------- REVISI v78: KERETA KUDA PENGANTAR JATAH
+/** Jalur kereta (lokal kota f, s), tertutup: mulai di petak muat lumbung → keluar gerbang lumbung → lajur LUAR jalan
+ *  lingkar luar (r 228.6) → berhenti di depan gerbang tujuan (bongkar muatan) → putar balik → lajur DALAM (r 223.6)
+ *  → masuk lagi ke halaman lumbung → putar balik di halaman. Lengkung dihaluskan (Chaikin) → belokan mulus. */
+export interface CartRoute {
+  id: string;
+  to: string;
+  /** titik jalur lokal (f, s) setelah dihaluskan */
+  pts: [number, number][];
+  /** panjang kumulatif tiap titik (m) */
+  cum: number[];
+  len: number;
+  /** jarak tempuh titik bongkar di tujuan (m dari titik muat) */
+  stop: number;
+  /** muatan: 0 karung gandum/jelai, 1 bal wol, 2 guci bir & jatah */
+  load: number;
+}
+export const CART_LANE = { out: 228.9, back: 224.7, stop: 232.9 };
+export const CART_SPEED = 2.2;
+/** lajur halaman lumbung (koordinat u fasilitas): petak muat di depan dermaga, lajur berangkat & lajur datang;
+ *  t gerbang keluar / masuk (kereta berangkat & datang lewat sisi gerbang berbeda) */
+export const CART_YARD = { park: -1.6, depart: -4.6, arrive: -9.4, gateOut: -2.6, gateIn: 2.6 };
+/** petak muat (t) tiap kereta di sepanjang dermaga gudang */
+export const CART_BAYS = [6.8, 16.6, 26.4];
+/** satu putaran jadwal semua kereta (detik) — tiap kereta berangkat bergiliran (offset) → tak pernah bertabrakan */
+export const CART_CYCLE = 300;
+/** giliran berangkat tiap kereta dalam satu putaran (detik) — dipilih supaya jarak antar kereta selalu > 4 m */
+export const CART_OFFSETS = [0, 276, 174];
+let _carts: CartRoute[] | null = null;
+function _chaikin(p: [number, number][], it: number, keep: Set<number>) {
+  let pts = p.map((q, i) => ({ q, k: keep.has(i) }));
+  for (let n = 0; n < it; n++) {
+    const o: { q: [number, number]; k: boolean }[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const A = pts[i]!,
+        B = pts[(i + 1) % pts.length]!;
+      if (A.k) o.push(A);
+      o.push({ q: [A.q[0] * 0.75 + B.q[0] * 0.25, A.q[1] * 0.75 + B.q[1] * 0.25], k: false });
+      o.push({ q: [A.q[0] * 0.25 + B.q[0] * 0.75, A.q[1] * 0.25 + B.q[1] * 0.75], k: false });
+    }
+    pts = o;
+  }
+  return pts;
+}
+export function cartRoutes(): CartRoute[] {
+  if (_carts) return _carts;
+  const G = facilities().find((F) => F.id === "granary")!;
+  const ring = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
+  const gA = G.a;
+  /** destinasi: sudut berhenti di jalan lingkar & arah tempuh dari lumbung */
+  const dest = (id: string, to: string, aStop: number, load: number, bay: number): CartRoute => {
+    const dir = Math.sign(aStop - gA);
+    const O = CART_LANE.out,
+      Bk = CART_LANE.back;
+    const dU = 5.2 / O; // panjang belokan putar balik (sudut)
+    const Y = CART_YARD;
+    const raw: [number, number][] = [];
+    const keep = new Set<number>();
+    // 0 = PETAK MUAT sendiri tiap kereta: sejajar dermaga gudang (menghadap −t), tak menghalangi kereta lain
+    raw.push(facPoint(G, Y.park, bay));
+    keep.add(0);
+    raw.push(facPoint(G, Y.park, bay - 2.4));
+    raw.push(facPoint(G, (Y.park + Y.depart) / 2, bay - 4.6));
+    raw.push(facPoint(G, Y.depart, bay - 7));
+    raw.push(facPoint(G, Y.depart, Y.gateOut + 2.6));
+    raw.push(facPoint(G, Y.depart - 2.6, Y.gateOut));
+    raw.push(facPoint(G, -13.5, Y.gateOut));
+    raw.push(facPoint(G, -17.2, Y.gateOut));
+    const [gf, gs] = facPoint(G, -17.2, Y.gateOut);
+    const aG = Math.atan2(gs, gf);
+    raw.push(ring(O, aG + dir * 0.006));
+    raw.push(ring(O, aG + dir * 0.03));
+    const aIn = aStop - dir * dU * 1.4;
+    const n = Math.max(2, Math.ceil((Math.abs(aIn - aG) * O) / 6));
+    for (let k = 1; k <= n; k++)
+      raw.push(ring(O, aG + dir * 0.03 + ((aIn - aG - dir * 0.03) * k) / n));
+    // menepi ke BAHU JALAN di depan gerbang tujuan (r 232.8, di luar lajur) → kereta lain tetap bisa lewat saat bongkar
+    raw.push(ring(CART_LANE.stop, aStop - dir * dU * 0.5));
+    raw.push(ring(CART_LANE.stop, aStop));
+    const iStop = raw.length - 1;
+    keep.add(iStop);
+    raw.push(ring(CART_LANE.stop, aStop + dir * dU * 0.7));
+    raw.push(ring(O, aStop + dir * dU * 1.5));
+    raw.push(ring((O + Bk) / 2, aStop + dir * dU * 1.75));
+    raw.push(ring(Bk, aStop + dir * dU * 1.3));
+    raw.push(ring(Bk, aStop));
+    const [hf, hs] = facPoint(G, -17.2, Y.gateIn);
+    const aH = Math.atan2(hs, hf);
+    const m = Math.max(2, Math.ceil((Math.abs(aH - aStop) * Bk) / 6));
+    for (let k = 1; k <= m; k++) raw.push(ring(Bk, aStop + ((aH + dir * 0.03 - aStop) * k) / m));
+    raw.push(ring(Bk, aH + dir * 0.006));
+    raw.push(facPoint(G, -17.2, Y.gateIn));
+    raw.push(facPoint(G, -13.5, Y.gateIn));
+    raw.push(facPoint(G, Y.arrive - 2.6, Y.gateIn));
+    raw.push(facPoint(G, Y.arrive, Y.gateIn + 2.6));
+    // lajur datang (u −8) menyusuri halaman ke ujung petak muat, lalu putar balik masuk petak (menghadap −t)
+    raw.push(facPoint(G, Y.arrive, bay + 1.6));
+    raw.push(facPoint(G, Y.arrive + 1.0, bay + 4.4));
+    raw.push(facPoint(G, Y.arrive + 3.0, bay + 5.6));
+    raw.push(facPoint(G, Y.park - 1.6, bay + 4.6));
+    raw.push(facPoint(G, Y.park, bay + 2.2));
+    const sm = _chaikin(raw, 3, keep);
+    const pts = sm.map((p) => p.q);
+    void iStop;
+    let iS = 0;
+    for (let i = 0; i < sm.length; i++) if (sm[i]!.k && i > 0) iS = i;
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++)
+      cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+    const len =
+      cum[pts.length - 1]! +
+      Math.hypot(pts[0]![0] - pts[pts.length - 1]![0], pts[0]![1] - pts[pts.length - 1]![1]);
+    void iStop;
+    return { id, to, pts, cum, len, stop: cum[iS]!, load };
+  };
+  const T = facilities().find((F) => F.id === "tavern")!,
+    C = facilities().find((F) => F.id === "crafts")!;
+  const aOf = (F: Facility) => {
+    const [f, s] = facPoint(F, -17.2, 0);
+    return Math.atan2(s, f);
+  };
+  return (_carts = [
+    dest("cart-kedai", "Kedai Bir Ninkasi", aOf(T) + 0.02, 2, CART_BAYS[0]!),
+    dest("cart-bengkel", "Kawasan Bengkel Kerajinan", aOf(C) - 0.03, 1, CART_BAYS[1]!),
+    // Pasar Gerbang (jatah warga dibagikan di ujung pasar, bahu jalan ≈ s 44)
+    dest("cart-pasar", "Pasar Gerbang Uruk", 0.19, 0, CART_BAYS[2]!),
+  ]);
+}
+/** waktu tempuh satu ruas jarak S dengan percepatan 0.9 m/s² sampai CART_SPEED (trapesium) */
+const CART_ACC = 0.9;
+export function cartLegTime(S: number) {
+  const v = CART_SPEED,
+    da = (v * v) / (2 * CART_ACC);
+  return S >= 2 * da ? S / v + v / CART_ACC : 2 * Math.sqrt(S / CART_ACC);
+}
+function _legD(S: number, tau: number) {
+  const v = CART_SPEED,
+    a = CART_ACC,
+    dur = cartLegTime(S);
+  if (tau <= 0) return 0;
+  if (tau >= dur) return S;
+  const ta = Math.min(v / a, dur / 2);
+  if (tau < ta) return 0.5 * a * tau * tau;
+  if (tau > dur - ta) return S - 0.5 * a * (dur - tau) ** 2;
+  return 0.5 * a * ta * ta + v * (tau - ta);
+}
+/** jeda bongkar di tujuan (detik) */
+export const CART_UNLOAD = 22;
+/** posisi jalur kereta i pada waktu t (detik): jarak tempuh d di jalur & sedang berhenti? */
+export function cartState(
+  i: number,
+  t: number,
+): { d: number; moving: boolean; phase: "load" | "out" | "unload" | "back" } {
+  const R = cartRoutes()[i]!;
+  const cyc = (((t + CART_OFFSETS[i]!) % CART_CYCLE) + CART_CYCLE) % CART_CYCLE;
+  const tOut = cartLegTime(R.stop),
+    tBack = cartLegTime(R.len - R.stop);
+  const load = CART_CYCLE - tOut - CART_UNLOAD - tBack;
+  if (cyc < load) return { d: 0, moving: false, phase: "load" };
+  let c = cyc - load;
+  if (c < tOut) return { d: _legD(R.stop, c), moving: true, phase: "out" };
+  c -= tOut;
+  if (c < CART_UNLOAD) return { d: R.stop, moving: false, phase: "unload" };
+  c -= CART_UNLOAD;
+  return { d: R.stop + _legD(R.len - R.stop, c), moving: true, phase: "back" };
+}
+/** titik lokal (f, s) & arah (df, ds) jalur kereta pada jarak d */
+export function cartPoint(R: CartRoute, d: number, out: [number, number, number, number]) {
+  const L = R.len;
+  d = ((d % L) + L) % L;
+  let lo = 0,
+    hi = R.pts.length - 1;
+  if (d >= R.cum[hi]!) lo = hi;
+  else
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (R.cum[m]! <= d) lo = m;
+      else hi = m;
+    }
+  const A = R.pts[lo]!,
+    B = R.pts[(lo + 1) % R.pts.length]!;
+  const seg = (lo + 1 < R.pts.length ? R.cum[lo + 1]! : L) - R.cum[lo]!;
+  const k = seg > 1e-6 ? (d - R.cum[lo]!) / seg : 0;
+  out[0] = A[0] + (B[0] - A[0]) * k;
+  out[1] = A[1] + (B[1] - A[1]) * k;
+  const dl = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+  out[2] = (B[0] - A[0]) / dl;
+  out[3] = (B[1] - A[1]) / dl;
+  return out;
+}
+
 let _fac: Facility[] | null = null;
 /** RUMAH SAKIT (tabib Rukkhadevata) & BARAK MILITER (Arthur, Heracles, Il Capitano) — REVISI v72: keduanya di DALAM tembok,
  *  di belakang istana (sisi kiri & kanan jalan radial belakang), menggantikan beberapa rumah warga */
@@ -1070,6 +1479,10 @@ export function facilities(): Facility[] {
       hw: 30,
       solids: bs,
     },
+    // REVISI v78 — fasilitas baru (urutan: RS & Barak tetap indeks 0 & 1)
+    granaryFacility(),
+    tavernFacility(),
+    craftsFacility(),
   ];
   return _fac;
 }
@@ -1082,6 +1495,12 @@ export function facPoint(F: Facility, u: number, t: number): [number, number] {
 }
 /** fasilitas yang memuat titik lokal (f, s) (pad = tepi tambahan) */
 export function facilityAt(f: number, s: number, pad = 0): Facility | null {
+  // REVISI v78 (KELANCARAN): semua fasilitas di kavling lapis 3 (r 234–278) → titik jauh dari sabuk itu langsung null
+  //  (fungsi ini dipanggil ribuan kali: tata rumah, lantai, ladang, prajurit berbaris) tanpa memutar 5 fasilitas
+  const rr = f * f + s * s,
+    lo = FAC_FRONT_R - 6 - pad,
+    hi = FAC_FRONT_R + FAC_HALF_U * 2 + 20 + pad;
+  if (rr < lo * lo || rr > hi * hi) return null;
   for (const F of facilities()) {
     const c = Math.cos(F.a),
       sn = Math.sin(F.a),
@@ -1094,6 +1513,22 @@ export function facilityAt(f: number, s: number, pad = 0): Facility | null {
 }
 /** REVISI v73: titik (f, s) terlalu dekat pagar / dinding fasilitas untuk peta rute 3 m (pagar tipis tak tertembus rute) */
 const ROUTE_WALL = new Set([
+  // REVISI v78: dinding & gedung lumbung, kedai, bengkel
+  "gwall",
+  "gpost",
+  "silo",
+  "siloX",
+  "depot",
+  "twall",
+  "brew",
+  "thall",
+  "drape",
+  "kwall",
+  "kdiv",
+  "kiln",
+  "kilnX",
+  "pshed",
+  "smithy",
   "hosp",
   "erback",
   "erbay",
@@ -1234,7 +1669,7 @@ export function borderGateAt(f: number, s: number): BorderRoad | null {
 export interface MapPoi {
   x: number;
   z: number;
-  k: "hospital" | "barracks" | "admin" | "temple" | "gate";
+  k: FacilityId | "admin" | "temple" | "gate";
   label: string;
 }
 let _pois: MapPoi[] | null = null;
@@ -1767,7 +2202,14 @@ function buildLayout() {
   for (const F of facilities())
     for (const b of F.solids) {
       const [cf, cs] = facPoint(F, b.u, b.t);
-      ob(cf, cs, b.hu, b.ht, F.a, CY + (b.kind === "herb" ? b.h : Math.max(b.h, STEP_UP + 0.1)));
+      ob(
+        cf,
+        cs,
+        b.hu,
+        b.ht,
+        F.a,
+        CY + (STEP_KINDS.has(b.kind) ? b.h : Math.max(b.h, STEP_UP + 0.1)),
+      );
     }
   // REVISI v70: RUANG ADMINISTRASI ISTANA di teras 1 (sisi kiri) — dinding luar, tiang ujung, meja & rak tablet
   {
@@ -1882,7 +2324,8 @@ export const isFishGate = (g: { a: number }) => Math.abs(g.a - FISH_GATE_A) < 1e
 /** gerbang yang tetap bisa dilewati malam hari */
 export const NIGHT_OPEN_GATES = GATES.filter(isFishGate);
 /** tinggi angkat jeruji (0 = turun penuh, 1 = naik penuh) gerbang g menurut status malam */
-export const gateLift = (g: { a: number }, night: boolean) => (!night ? 1 : isFishGate(g) ? 0.5 : 0);
+export const gateLift = (g: { a: number }, night: boolean) =>
+  !night ? 1 : isFishGate(g) ? 0.5 : 0;
 /** lateral (m) titik lokal terhadap sumbu gerbang g (+ = berlawanan jarum jam) */
 export function gateLat(g: { a: number }, f: number, s: number) {
   return -f * Math.sin(g.a) + s * Math.cos(g.a);
@@ -2800,7 +3243,11 @@ export function hospErDoor() {
   };
 }
 /** REVISI v75: pintu IGD di ruang dalam (dinding depan +v, u 18.4…21.6) */
-export const HOSP_ER = { door: [18.4, 21.6] as const, spawn: { u: 20, v: 18.2, du: 0, dv: -1 }, exitAt: [20, 19] as [number, number] };
+export const HOSP_ER = {
+  door: [18.4, 21.6] as const,
+  spawn: { u: 20, v: 18.2, du: 0, dv: -1 },
+  exitAt: [20, 19] as [number, number],
+};
 /** koordinat ruang (u, v) → dunia (x, z) */
 export function govWorld(G: GovRoom, u: number, v: number): [number, number] {
   return [G.x + u * SX + v * FX, G.z + u * SZ + v * FZ];
