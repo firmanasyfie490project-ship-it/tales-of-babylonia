@@ -2791,7 +2791,9 @@ export function createUrukLife(detail: number): UrukLife {
     palace.add(m);
     guards.push(m);
   });
-  // penjaga Gerbang Ishtar: TEPAT 2 prajurit di depan gerbang (kiri & kanan pintu), menghadap jembatan / pendatang
+  // penjaga Gerbang Ishtar: TEPAT 2 prajurit di depan gerbang (kiri & kanan pintu), menghadap jembatan / pendatang.
+  //  REVISI v75: malam hari (gerbang ditutup) keduanya MASUK ke dalam tembok & berjaga di POS JAGA kecil di balik gerbang.
+  const gateGuards: { m: THREE.Mesh; sd: number }[] = [];
   for (const sd of [-1, 1]) {
     const m = new THREE.Mesh(sd > 0 ? gBlue : gRed, gMat);
     m.add(new THREE.Mesh(WAR_FACE, faceMaterial()));
@@ -2799,7 +2801,20 @@ export function createUrukLife(detail: number): UrukLife {
     place(m, W.WALL_R + 9, sd * 7.5, CY, 1, 0);
     group.add(m);
     guards.push(m);
+    gateGuards.push({ m, sd });
   }
+  let gateGuardNight: boolean | null = null;
+  const placeGateGuards = () => {
+    const night = W.gateNightAt(civicView.hour);
+    if (night === gateGuardNight) return;
+    gateGuardNight = night;
+    for (const { m, sd } of gateGuards) {
+      if (night) {
+        const [f, s2] = W.GATE_BOOTH_GUARD(sd);
+        place(m, f, s2, CY, 1, 0);
+      } else place(m, W.WALL_R + 9, sd * 7.5, CY, 1, 0);
+    }
+  };
   // REVISI URUK HD v3: Siduri berartikulasi di samping singgasana (lantai = undakan teratas, tepat menapak)
   const sid = siduriRig();
   sid.root.scale.setScalar(1.06);
@@ -3165,8 +3180,10 @@ export function createUrukLife(detail: number): UrukLife {
       pts.push(P(bb.a, rb - W.RIVER_HALF_W - 7));
       aRef = bb.a;
     }
-    let g = W.GATES[0]!;
-    for (const q of W.GATES) if (angD(q.a, aRef) < angD(g.a, aRef)) g = q;
+    // REVISI v75: malam hari hanya gerbang nelayan yang terbuka (separuh) → warga pulang lewat sana
+    const open = W.gatesShut() ? W.NIGHT_OPEN_GATES : W.GATES;
+    let g = open[0]!;
+    for (const q of open) if (angD(q.a, aRef) < angD(g.a, aRef)) g = q;
     pts.push(P(g.a, W.WALL_R + 10), P(g.a, W.WALL_R - 14));
     return pts;
   };
@@ -3309,6 +3326,7 @@ export function createUrukLife(detail: number): UrukLife {
         sid.update(t, kingHolder.position);
       }
       gp.update(t, cam);
+      placeGateGuards();
       enk.update(t, dt, cam, civicView.enk);
       residents.update(t, dt, cam);
       CVX.update(t, dt, cam);
