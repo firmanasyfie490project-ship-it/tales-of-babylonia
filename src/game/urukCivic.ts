@@ -2754,6 +2754,11 @@ export const TELEPORT_SPOTS: readonly TeleportSpot[] = [
   { id: "granary", label: "Lumbung & Gudang Distribusi", group: "city" },
   { id: "tavern", label: "Kedai Bir Ninkasi", group: "city" },
   { id: "crafts", label: "Kawasan Bengkel Kerajinan", group: "city" },
+  // REVISI v79
+  { id: "customs", label: "Pos Bea Cukai & Penimbangan", group: "city" },
+  { id: "palmLeft", label: "Taman Kurma Kiri Gerbang", group: "city" },
+  { id: "palmRight", label: "Taman Kurma Kanan Gerbang", group: "city" },
+  { id: "bazaar", label: "Pasar Terbuka & Tenda Pedagang", group: "city" },
 ];
 /** Teleportasi aman ke tempat tujuan (memakai transisi halus, menaruh pemain di titik tanah yang bisa dipijak). */
 export function civicTeleport(c: CivicState, id: string): string | null {
@@ -2806,6 +2811,17 @@ export function civicTeleport(c: CivicState, id: string): string | null {
   } else if (id === "crafts") {
     target = facFront("crafts", -12, 0);
     name = "Kawasan Bengkel Kerajinan";
+  } else if (id === "customs") {
+    // REVISI v79: di halaman pos bea cukai, sisi pejalan (di luar jalur kereta)
+    target = facFront("customs", -12, 9);
+    name = "Pos Bea Cukai & Penimbangan Barang";
+  } else if (id === "palmLeft" || id === "palmRight") {
+    target = facFront(id, -12, 0);
+    name =
+      id === "palmLeft" ? "Taman Kurma & Sumur Umum (Kiri)" : "Taman Kurma & Sumur Umum (Kanan)";
+  } else if (id === "bazaar") {
+    target = facFront("bazaar", -14, 0);
+    name = "Pasar Terbuka — Bazar & Tenda Pedagang";
   }
   if (!target) return null;
   c.home = 0;
