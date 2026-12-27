@@ -1774,7 +1774,7 @@ export function buildGovInteriors(anim: ((t: number) => void)[], detail: number)
   let lastNight: boolean | null = null;
   anim.push((t) => {
     const [mx, mz] = civicView.me;
-    const here = mx > 1400 ? W.govAt(mx, mz) : null;
+    const here = mx > W.POCKET_X0 ? W.govAt(mx, mz) : null;
     for (let i = 0; i < floors.length; i++) {
       const f = floors[i]!,
         on = here === f.G;
