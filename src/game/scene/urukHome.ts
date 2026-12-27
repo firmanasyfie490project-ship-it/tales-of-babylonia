@@ -623,25 +623,32 @@ function buildLux(
     put(Lg, cyl(0.05, 0.06, 1.7, 16), 0xc0903a, at(H, u, 0.9, v));
     put(Lg, cyl(0.26, 0.12, 0.18, 24), GD, at(H, u, 1.8, v));
   }
-  // lampu gantung tengah
-  put(Lg, cyl(0.03, 0.03, 2.2, 12), 0xc0903a, at(H, -0.8, H.h - 1.1, 2.2));
-  put(Lg, cyl(0.5, 0.22, 0.3, 24), 0xc0903a, at(H, -0.8, H.h - 2.35, 2.2));
-  put(Lg, new THREE.TorusGeometry(0.5, 0.04, 6, 18), GD, at(H, -0.8, H.h - 2.2, 2.2), [
-    PI / 2,
-    0,
-    0,
-  ]);
+  // REVISI v76: lampu gantung tengah yang menyilaukan DIHAPUS — diganti lilin api hangat & ruang masuk diperindah
+  rug(Lg, H, 0, 6.45, 2.8, 3.1, 0x24408a, GD, 0x8a1c1c);
+  const candlePts: [number, number, number][] = [
+    [tu - 1.85, 0.87, tv],
+    [tu + 1.85, 0.87, tv],
+    [-2.05, 1.25, H.hz - 0.35],
+    [2.05, 1.25, H.hz - 0.35],
+  ];
+  for (const sd of [-1, 1]) {
+    const su = sd * 2.05,
+      sv = H.hz - 0.18;
+    bx(Lg, H, su, sv, 1.05, 0.28, 0.22, 0.22, 0xc0903a);
+    bx(Lg, H, su, sv - 0.16, 1.18, 0.32, 0.08, 0.32, GD);
+  }
+  for (const [cu2, cy2, cv2] of candlePts) {
+    put(Lg, cyl(0.11, 0.14, 0.05, 16), GD, at(H, cu2, cy2 + 0.02, cv2));
+    put(Lg, cyl(0.045, 0.05, 0.28, 12), 0xf6eed6, at(H, cu2, cy2 + 0.18, cv2));
+  }
   const Wg: L = [];
   luxWings(Lg, Wg, H, root, anim);
   const m = new THREE.Mesh(merge(Lg), mat);
   m.name = "home-lux";
   root.add(waterMesh(Wg, anim));
   root.add(m);
-  for (const [u, v] of lamps) addFire(root, anim, ...at(H, u, 1.98, v), 0.45, true);
-  addFire(root, anim, ...at(H, -0.8, H.h - 2.1, 2.2), 0.6, true);
-  const g = glowSprite(0xffc070, 11, 0.2);
-  g.position.set(...at(H, 0, 3.6, 0));
-  root.add(g);
+  for (const [u, v] of lamps) addFire(root, anim, ...at(H, u, 1.98, v), 0.36, true);
+  for (const [cu2, cy2, cv2] of candlePts) addFire(root, anim, ...at(H, cu2, cy2 + 0.36, cv2), 0.24, true);
 }
 
 /** REVISI v60: permukaan air bak (transparan, riak cahaya lembut) */
