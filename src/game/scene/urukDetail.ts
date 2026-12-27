@@ -1156,32 +1156,61 @@ export function stallDetail(
     s = Math.sin(st.yaw);
   const at = (du: number, dv: number) => P(st.f + c * du - s * dv, st.s + s * du + c * dv, 0);
   const FAB = [0x9a2a22, 0x2456b8, 0xd8a840, 0x6a2a7a, 0x2a7a5a];
-  // kain celup digantung di sisi kios
+  // REVISI v76: tampilan depan kios pasar lebih megah & rapi (lis kanopi emas, permadani depan, lentera kuningan, rempah)
+  {
+    const [rx, , rz] = at(1.78, 0);
+    put(L, new THREE.BoxGeometry(1.1, 0.025, 2.7), FAB[st.c % 5]!, [rx, CY + 0.015, rz], [0, yawL(st.yaw), 0]);
+    put(L, new THREE.BoxGeometry(0.95, 0.03, 2.45), 0xe0b048, [rx, CY + 0.017, rz], [0, yawL(st.yaw), 0]);
+    put(L, new THREE.BoxGeometry(0.82, 0.032, 2.25), FAB[(st.c + 2) % 5]!, [rx, CY + 0.019, rz], [0, yawL(st.yaw), 0]);
+  }
+  // rumbai emas & papan hias di tepi depan kanopi
+  {
+    const [vx, , vz] = at(1.52, 0);
+    put(L, new THREE.BoxGeometry(0.08, 0.22, 3.15), 0xe0b048, [vx, CY + 2.46, vz], [0, yawL(st.yaw), 0]);
+    for (let k = -2; k <= 2; k++) {
+      const [bx, , bz] = at(1.52, k * 0.6);
+      put(L, new THREE.BoxGeometry(0.09, 0.18, 0.34), FAB[(st.c + Math.abs(k)) % 5]!, [bx, CY + 2.28, bz], [0, yawL(st.yaw), 0]);
+    }
+  }
+  // lentera kuningan kecil tergantung di tiang depan kiri
+  {
+    const [lx, , lz] = at(1.42, -1.42);
+    put(L, cyl(0.09, 0.07, 0.22, 8), 0xe8b448, [lx, CY + 2.15, lz]);
+    put(L, cyl(0.02, 0.02, 0.26, 6), 0x5a3a1e, [lx, CY + 2.38, lz]);
+  }
+  // kain celup digantung rapi di kedua sisi kios
   for (const sd of [-1, 1]) {
     const [x, , z] = at(0.2, sd * 1.5);
     put(
       L,
-      new THREE.BoxGeometry(0.04, 1.4, 1.2),
+      new THREE.BoxGeometry(0.045, 1.45, 1.2),
       FAB[(st.c + (sd > 0 ? 1 : 3)) % 5]!,
       [x, CY + 1.55, z],
       [0, yawL(st.yaw), 0.04 * sd],
     );
   }
-  // keranjang buah & tumpukan gerabah di depan kios
-  for (const k of [-0.7, 0.7]) {
+  // keranjang buah, mangkuk rempah & tumpukan gerabah di depan kios
+  for (const k of [-0.82, 0.82]) {
     const [x, , z] = at(1.75, k);
-    put(L, cyl(0.32, 0.24, 0.32, 10), 0x9a7440, [x, CY + 0.16, z]);
+    put(L, cyl(0.32, 0.24, 0.32, 12), 0x9a7440, [x, CY + 0.16, z]);
     const FR = [0xd83a2a, 0xf0a030, 0x6a2a5a, 0xe8c040];
-    for (let j = 0; j < 6; j++)
-      put(L, new THREE.OctahedronGeometry(0.1, 0), FR[(j + st.c) % 4]!, [
+    for (let j = 0; j < 7; j++)
+      put(L, new THREE.OctahedronGeometry(0.095, 0), FR[(j + st.c) % 4]!, [
         x + (q() - 0.5) * 0.36,
         CY + 0.36 + q() * 0.06,
         z + (q() - 0.5) * 0.36,
       ]);
   }
-  const [px, , pz] = at(1.6, 0);
+  // mangkuk rempah warna-warni di atas tepi meja
+  const SP = [0xd85a1a, 0xe8c030, 0x8a2a1a, 0x5a8a3a];
+  for (let k = -1; k <= 1; k++) {
+    const [sx, , sz] = at(0.95, k * 0.62);
+    put(L, cyl(0.18, 0.14, 0.12, 10), 0xb88648, [sx, CY + 0.94, sz]);
+    put(L, sph(0.13, 8, 6), SP[(st.c + k + 4) % 4]!, [sx, CY + 1.0, sz], [0, 0, 0], [1, 0.45, 1]);
+  }
+  const [px, , pz] = at(1.65, 0);
   for (let j = 0; j < 3; j++)
-    put(L, cyl(0.18 - j * 0.03, 0.14 - j * 0.02, 0.22, 8), 0xb87848, [
+    put(L, cyl(0.18 - j * 0.03, 0.14 - j * 0.02, 0.22, 10), 0xb87848, [
       px,
       CY + 0.11 + j * 0.22,
       pz,
