@@ -301,7 +301,7 @@ function obsidianSpire(w: number, len: number, seg = 6, thick = 0.85) {
     new THREE.Vector2(w * 0.52, len * 0.66),
     new THREE.Vector2(0.0001, len),
   ], seg);
-  const geo = l.toNonIndexed();
+  const geo = l.index ? l.toNonIndexed() : l.clone(); // tanpa peringatan "already non-indexed"
   l.dispose();
   if (thick !== 1) geo.scale(1, 1, thick);
   geo.computeVertexNormals();
