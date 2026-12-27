@@ -7,7 +7,8 @@ const Z: V3 = [0, 0, 0];
 export function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 export function put(list: THREE.BufferGeometry[], geo: THREE.BufferGeometry, color: number, p: V3 = Z, r: V3 = Z, s: V3 | number = 1) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone(); geo.dispose();
+  // indexed → dilebur jadi segitiga lepas; sudah non-indexed → cukup clone() (tanpa peringatan toNonIndexed)
+  const g = geo.index !== null ? geo.toNonIndexed() : geo.clone(); geo.dispose();
   if (typeof s === "number") _s.set(s, s, s); else _s.set(s[0], s[1], s[2]);
   g.applyMatrix4(_m.compose(_v.set(p[0], p[1], p[2]), _q.setFromEuler(_e.set(r[0], r[1], r[2])), _s));
   if (!g.getAttribute("color")) {
@@ -207,7 +208,9 @@ function fireAtlas() {
   return _fireAtlas;
 }
 type FireBatch = { pos: number[]; data: number[]; mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry };
-const _batches = new WeakMap<THREE.Object3D, { flame: FireBatch; halo: FireBatch }>();
+/** REVISI v74 (PERFORMA): batch pendar (halo) dibuat HANYA bila ada api yang memakai pendar — dulu selalu dibuat
+ *  kosong (mesh "fire-halo-batch" tanpa atribut aPos/aData) di setiap induk api → objek & program sia-sia tiap frame. */
+const _batches = new WeakMap<THREE.Object3D, { flame: FireBatch }>();
 function makeBatch(parent: THREE.Object3D, anim: ((t: number) => void)[], halo: boolean, uT: { value: number }): FireBatch {
   const geo = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
@@ -254,7 +257,7 @@ export function addFire(parent: THREE.Object3D, anim: ((t: number) => void)[], x
   let B = _batches.get(parent);
   if (!B) {
     const uT = { value: 0 };
-    B = { flame: makeBatch(parent, anim, false, uT), halo: makeBatch(parent, anim, true, uT) };
+    B = { flame: makeBatch(parent, anim, false, uT) };
     _batches.set(parent, B);
     anim.push((t) => {
       uT.value = t;
@@ -264,5 +267,6 @@ export function addFire(parent: THREE.Object3D, anim: ((t: number) => void)[], x
   pushFire(B.flame, x, y, z, size, ph, 0);
   pushFire(B.flame, x, y, z, size, ph, 1);
   // REVISI v73: pendar (halo) api DIHAPUS — lingkaran cahaya besar tampak seperti penghalang di jalan & istana
+  //  (v74: batch pendar tidak lagi dibuat sama sekali; `halo` dibiarkan agar pemanggil lama tetap valid)
   void halo;
 }
