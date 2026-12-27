@@ -19,6 +19,7 @@ import {
 import {
   civicAct,
   civicSkipTo,
+  civicTeleport,
   civicBanPush,
   civicHud,
   civicPalacePush,
@@ -15084,6 +15085,18 @@ export function practiceTimeSkip(g: Game, hour: number) {
     return false;
   }
   g.banner = { text: msg, t: 2.2 };
+  civicSyncView(c, g.p.x, g.p.z, g.p.yaw);
+  return true;
+}
+/** REVISI v76: Jelajah Uruk — teleport cepat ke rumah atau tempat penting Uruk. */
+export function practiceTeleportTo(g: Game, spotId: string) {
+  const c = g.civic;
+  if (!g.explore || !c) return false;
+  const name = civicTeleport(c, spotId);
+  if (!name) {
+    g.banner = { text: "TIDAK BISA TELEPORT SEKARANG", t: 1.6 };
+    return false;
+  }
   civicSyncView(c, g.p.x, g.p.z, g.p.yaw);
   return true;
 }
