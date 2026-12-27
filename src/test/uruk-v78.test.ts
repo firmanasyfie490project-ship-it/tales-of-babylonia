@@ -36,22 +36,20 @@ const toFac = (F: W.Facility, f: number, s: number) => {
 };
 
 describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
-  it("letak strategis: lumbung di antara kedai & bengkel, kedai dekat Pasar Gerbang, bengkel dekat gerbang samping", () => {
+  it("letak strategis: lumbung di antara pos bea cukai & bengkel, bengkel dekat gerbang samping", () => {
+    // REVISI v79: kavling "kedai-malam" (dekat Pasar Gerbang) kini Pos Bea Cukai; kedai bir pindah ke Cadangan Timur
     const G = fac("granary"),
-      T = fac("tavern"),
+      X = fac("customs"),
       K = fac("crafts");
     expect(W.PLOTS.find((p) => p.id === "lumbung")!.facility).toBe("granary");
-    expect(W.PLOTS.find((p) => p.id === "kedai-malam")!.facility).toBe("tavern");
+    expect(W.PLOTS.find((p) => p.id === "kedai-malam")!.facility).toBe("customs");
     expect(W.PLOTS.find((p) => p.id === "pandai-besi")!.facility).toBe("crafts");
-    // urutan sudut: kedai (dekat pasar a≈0) < lumbung < bengkel (dekat gerbang samping kanan a = π/2)
-    expect(T.a).toBeLessThan(G.a);
+    expect(X.a).toBeLessThan(G.a);
     expect(G.a).toBeLessThan(K.a);
-    expect(T.a).toBeLessThan(PI / 4);
     expect(K.a).toBeGreaterThan((3 * PI) / 8);
-    // kavling bertetangga langsung → jarak antar gerbang pendek untuk kereta pengantar
     const gate = (F: W.Facility) => W.facPoint(F, -16, 0);
     const d = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-    expect(d(gate(G), gate(T))).toBeLessThan(110);
+    expect(d(gate(G), gate(X))).toBeLessThan(110);
     expect(d(gate(G), gate(K))).toBeLessThan(110);
     // tiga bengkel punya gerbang & papan nama sendiri
     expect(W.CRAFT_ZONES.map((z) => z.id)).toEqual(["pottery", "weaving", "metal"]);
@@ -97,8 +95,9 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
     const road = (F: W.Facility, t: number) => W.facPoint(F, -20, t);
     expect(routeBetween(road(G, 0), W.facPoint(G, -10.5, -20))).not.toBeNull();
     expect(routeBetween(road(G, 0), W.facPoint(G, -3, 12))).not.toBeNull();
-    expect(routeBetween(road(T, 0), W.facPoint(T, -7.5, 18))).not.toBeNull();
-    expect(routeBetween(road(T, 0), W.facPoint(T, 2, 0))).not.toBeNull();
+    // REVISI v79: kedai baru — lorong meja & depan meja bar
+    expect(routeBetween(road(T, 0), W.facPoint(T, -6, 18))).not.toBeNull();
+    expect(routeBetween(road(T, 0), W.facPoint(T, -10, 0))).not.toBeNull();
     for (const z of W.CRAFT_ZONES)
       expect(routeBetween(road(K, z.t), W.facPoint(K, -3, z.t + 3))).not.toBeNull();
   });
@@ -108,7 +107,7 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
     expect(R.map((r) => r.to)).toEqual([
       "Kedai Bir Ninkasi",
       "Kawasan Bengkel Kerajinan",
-      "Pasar Gerbang Uruk",
+      "Pos Bea Cukai & Penimbangan Barang",
     ]);
     const o: [number, number, number, number] = [0, 0, 0, 0];
     for (const r of R) {
@@ -169,9 +168,10 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
 
   it("NPC berdiri di lantai yang benar (tak tertanam di dinding/meja) & tak menghalangi jalur kereta", async () => {
     const V = await import("../game/scene/urukFacilitiesV78");
+    const V9 = await import("../game/scene/urukFacilitiesV79");
     const lists = [
       ...Object.values(V.granaryStaff(fac("granary"))),
-      ...Object.values(V.tavernStaff(fac("tavern"))),
+      ...Object.values(V9.tavernStaff(fac("tavern"))),
       ...Object.values(V.craftStaff(fac("crafts"))),
     ].flat();
     expect(lists.length).toBeGreaterThan(70);
