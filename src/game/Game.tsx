@@ -673,6 +673,9 @@ function Scene({
           ratio: gl.getPixelRatio(),
         }),
         sweep: () => probe.sweep(scene, camera),
+        scene,
+        camera,
+        gl,
       };
     }
     scene.fog = world.fog;
