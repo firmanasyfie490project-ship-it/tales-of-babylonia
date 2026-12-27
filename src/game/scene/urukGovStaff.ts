@@ -34,7 +34,11 @@ export type StaffKind =
   | "treasurer"
   | "clerk"
   | "guard"
-  | "librarian";
+  | "librarian"
+  // REVISI v73: staf RUMAH SAKIT URUK
+  | "nurse"
+  | "doctor"
+  | "patient";
 export type StaffAct =
   "write" | "read" | "gesture" | "idle" | "hold" | "spear" | "count" | "listen" | "point";
 export interface StaffSpec {
@@ -48,6 +52,8 @@ export interface StaffSpec {
   act: StaffAct;
   /** variasi (wajah, janggut, warna) */
   seed: number;
+  /** REVISI v73: berbaring telentang (pasien di ranjang) — kaki di (x, z), kepala ke arah −yaw; y = tinggi kasur */
+  lie?: boolean;
 }
 
 /** palet seragam istana per jabatan */
@@ -154,6 +160,37 @@ const UNI: Record<
     hat: "veil",
     beard: 0,
     fem: true,
+  },
+  // REVISI v73 — PERAWAT: gaun linen putih berpita hijau herbal, kerudung putih
+  nurse: {
+    robe: 0xf4f0e6,
+    robe2: 0xdcd6c6,
+    trim: 0x4a8a4a,
+    skin: [0xe8c4a0, 0xdcb48e, 0xd0a47c],
+    hair: 0x2a1a10,
+    hat: "veil",
+    beard: 0,
+    fem: true,
+  },
+  // TABIB / DOKTER: jubah putih panjang bertepi hijau tua, ikat kepala hijau
+  doctor: {
+    robe: 0xf0ece0,
+    robe2: 0xcfc8b4,
+    trim: 0x2e6a3a,
+    skin: [0xc89a74, 0xd4a880],
+    hair: 0x22160e,
+    hat: "band",
+    beard: 0.9,
+  },
+  // PASIEN: tunik krem polos tanpa hiasan
+  patient: {
+    robe: 0xd8ccb0,
+    robe2: 0xbcae90,
+    trim: 0xa89a7c,
+    skin: [0xc49670, 0xd0a47c, 0xb4845e, 0xdab08a],
+    hair: 0x2a1a10,
+    hat: "bald",
+    beard: 0.6,
   },
 };
 
@@ -297,7 +334,15 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
       put(Lg, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [sd * 0.1, 0.04, 0.04]);
     }
     addWarriorBody(Lg, { tunic: 0x8a1c1c, cape: 0x2a3e8a, skin: SK, bronze: BR, gold: GL });
-    addWarriorHead(Lg, { cy: 1.66, skin: SK, bronze: BR, gold: GL, crest: RD, beard: 0x1e140c, v: 1 });
+    addWarriorHead(Lg, {
+      cy: 1.66,
+      skin: SK,
+      bronze: BR,
+      gold: GL,
+      crest: RD,
+      beard: 0x1e140c,
+      v: 1,
+    });
     addSpearArm(Lg, { skin: SK, gold: GL, crest: RD });
     // pedang pendek bersarung di pinggang kiri
     put(Lg, new THREE.BoxGeometry(0.05, 0.42, 0.09), 0x4a2e1a, [0.24, 0.78, 0.06], [0, 0, 0.15]);
@@ -393,6 +438,28 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
       put(up, cyl(0.21, 0.212, 0.06, 14), U.trim, [0, 0.99, 0], Z, [1, 1, 0.82]);
       // tempat stylus buluh di sabuk
       put(up, cyl(0.025, 0.025, 0.26, 6), 0xc8a86a, [0.17, 0.95, 0.12], [0.2, 0, 0.3]);
+      break;
+    // REVISI v73: perawat (celemek linen + sabuk hijau), tabib (selempang hijau + kantong herbal), pasien (sabuk tali)
+    case "nurse":
+      put(up, new THREE.BoxGeometry(0.3, 0.5, 0.03), 0xffffff, [0, 0.98, 0.2], [-0.06, 0, 0]);
+      put(up, cyl(0.205, 0.207, 0.06, 14), U.trim, [0, 1.0, 0], Z, [1, 1, 0.82]);
+      break;
+    case "doctor":
+      for (let k = 0; k < 16; k++) {
+        const u = k / 15;
+        put(
+          up,
+          new THREE.BoxGeometry(0.075, 0.065, 0.022),
+          U.trim,
+          [0.18 - u * 0.38, 1.42 - u * 0.48, 0.2 + Math.sin(u * PI) * 0.02],
+          [0.1, 0, 0.78],
+        );
+      }
+      put(up, cyl(0.212, 0.214, 0.07, 14), U.trim, [0, 0.99, 0], Z, [1, 1, 0.82]);
+      put(up, sph(0.07, 8, 6), 0x7a5a30, [-0.2, 0.9, 0.08], Z, [1, 1.2, 0.7]);
+      break;
+    case "patient":
+      put(up, cyl(0.205, 0.207, 0.04, 14), 0x8a7a5a, [0, 1.0, 0], Z, [1, 1, 0.82]);
       break;
     case "official":
     case "clerk":
@@ -676,11 +743,14 @@ const _m = new THREE.Matrix4(),
   _col = new THREE.Color(),
   _pose = [0, 0, 0];
 function figMatrix(sp: StaffSpec, out: THREE.Matrix4) {
-  return out.compose(
+  out.compose(
     _v.set(sp.x, sp.y, sp.z),
     _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw),
     _s,
   );
+  // REVISI v73: berbaring → diputar −90° pada sumbu X lokal (muka menghadap ke atas), punggung 0,2 m di atas kasur
+  if (sp.lie) out.multiply(_t.makeTranslation(0, 0.2, 0)).multiply(_a.makeRotationX(-PI / 2));
+  return out;
 }
 /** matriks lengan atas & bawah satu sisi (k 0 = +x) */
 function armMats(
