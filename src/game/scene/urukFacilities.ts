@@ -18,6 +18,8 @@ import { residentPose, blankPose, onPatrol, RES_WALK } from "../urukRoutes";
 import { buildStaff, type StaffSpec } from "./urukGovStaff";
 import { GUARD_HIP, guardGeo, guardLegGeo, indexed, WAR_FACE } from "./urukLife";
 import { faceMaterial } from "./npcFace";
+import { PBRKit, type PK } from "./urukPBR";
+import { cityBrickMat } from "./urukBrickMat";
 
 const { CY, CITY_ROT } = W;
 /** permukaan lapangan barak (bidang tanah padat) */
@@ -29,6 +31,7 @@ function frameWriter(
   L: THREE.BufferGeometry[],
   at: (u: number, t: number) => [number, number],
   yaw: number,
+  kit?: PBRKit,
 ) {
   const Q = (u: number, t: number, y: number): V3 => {
     const [x, z] = at(u, t);
@@ -36,6 +39,18 @@ function frameWriter(
   };
   return {
     Q,
+    /** REVISI v75: kotak bertekstur PBR (plester, bata glasir, emas, paving) — warna polos bila tanpa kit */
+    pbox(k: PK, u: number, t: number, y: number, wt: number, h: number, du: number, col: number) {
+      const g = new THREE.BoxGeometry(wt, h, du);
+      g.rotateY(yaw);
+      if (kit) kit.add(k, g, col, Q(u, t, y));
+      else put(L, g, col, Q(u, t, y));
+    },
+    pgeo(k: PK, g: THREE.BufferGeometry, u: number, t: number, y: number, col: number) {
+      g.rotateY(yaw);
+      if (kit) kit.add(k, g, col, Q(u, t, y));
+      else put(L, g, col, Q(u, t, y));
+    },
     /** kotak: lebar wt (arah t), tinggi h, dalam du (arah u); y = pusat */
     box(
       u: number,
@@ -97,43 +112,144 @@ function facStaff(
   });
 }
 
-/** rak kayu bertingkat berisi guci / tablet di sepanjang sumbu terpanjang kotak b */
-function buildHospital(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
+// ---------------------------------------------------------------------------------------------- PAPAN NAMA BERTULISAN
+const _signTex = new Map<string, THREE.Texture | null>();
+/** REVISI v75: papan nama bertulisan sungguhan (kanvas 1024 px, huruf menyesuaikan lebar) — dulu papan depan rumah sakit
+ *  hanya garis-garis emas "simbolik" */
+function signTex(text: string, sub: string, bg0: string, bg1: string, fg: string, aspect: number) {
+  const key = `${text}|${sub}|${bg0}|${aspect}`;
+  if (_signTex.has(key)) return _signTex.get(key)!;
+  if (typeof document === "undefined") return _signTex.set(key, null).get(key)!;
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = Math.round(1024 / aspect);
+  const g = c.getContext("2d");
+  if (!g) return _signTex.set(key, null).get(key)!;
+  const H = c.height;
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, bg0);
+  gr.addColorStop(1, bg1);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 1024, H);
+  g.strokeStyle = "#e8b84a";
+  g.lineWidth = Math.max(8, H * 0.05);
+  g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, 1024 - g.lineWidth, H - g.lineWidth);
+  const fit = (t: string, max: number, fs: number) => {
+    g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+    while (fs > 18 && (g.measureText?.(t)?.width ?? 0) > max) {
+      fs -= 3;
+      g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+    }
+  };
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  fit(text, 900, Math.round(H * (sub ? 0.42 : 0.56)));
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.fillText(text, 515, H * (sub ? 0.4 : 0.52) + 3);
+  g.fillStyle = fg;
+  g.fillText(text, 512, H * (sub ? 0.4 : 0.52));
+  if (sub) {
+    fit(sub, 860, Math.round(H * 0.2));
+    g.fillStyle = "#f6e6b8";
+    g.fillText(sub, 512, H * 0.76);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  _signTex.set(key, t);
+  return t;
+}
+/** bidang papan nama menghadap −u fasilitas (ke halaman / jalan) */
+function facSign(
+  F: W.Facility,
+  out: THREE.Object3D[],
+  u: number,
+  t: number,
+  y: number,
+  w: number,
+  h: number,
+  text: string,
+  sub: string,
+  bg: [string, string],
+  fg = "#fff6e0",
+) {
+  const tx = signTex(text, sub, bg[0], bg[1], fg, w / h);
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tx, color: tx ? 0xeeeeee : 0x2a5aa0, toneMapped: false }),
+  );
+  const [x, z] = W.toWorld(...W.facPoint(F, u, t));
+  m.position.set(x, y, z);
+  m.rotation.y = facYaw(F, -1, 0);
+  m.name = `uruk-fac-sign-${text}`;
+  out.push(m);
+}
+
+/** REVISI v75 — RUMAH SAKIT HD: dinding plester, alas batu, pita bata glasir lazuardi & lis emas kini bertekstur PBR;
+ *  halaman berpaving batu (tanpa bidang tipis bertumpuk yang dulu berkedip), JALAN MASUK berpaving dari jalan melingkar
+ *  ke gerbang utama & gerbang IGD (berlampu), papan nama bertulisan, dan SERAMBI IGD terbuka di sayap kanan gedung. */
+function buildHospital(
+  F: W.Facility,
+  L: THREE.BufferGeometry[],
+  fires: V3[],
+  kit: PBRKit,
+  extra: THREE.Object3D[],
+) {
   const yaw = CITY_ROT - F.a,
     at = (u: number, t: number) => W.toWorld(...W.facPoint(F, u, t));
-  const B = frameWriter(L, at, yaw);
-  const WASH = 0xf2e8d4,
-    WASH2 = 0xfaf4e8,
-    WOOD = 0x7a5432,
+  const B = frameWriter(L, at, yaw, kit);
+  const WOOD = 0x7a5432,
     WOOD2 = 0x5e3e22,
     LAPIS = 0x2a5aa0,
     GREEN = 0x4a8a4a,
     GOLD = 0xe0b048,
-    STONE = 0xd8c8a8;
-  // halaman berpaving (top CY+0.02) + jalan setapak gerbang → pintu (keramik krem bergaris lazuardi)
-  B.box(0, 0, CY + 0.005, 60.4, 0.03, 30.6, 0xd8c4a0);
-  B.box(-11.8, 0, CY + 0.012, 3.4, 0.03, 6.8, 0xeadcc0);
-  for (const e of [-1, 1]) B.box(-11.8, e * 1.6, CY + 0.016, 3.4, 0.02, 0.14, LAPIS);
+    RED = 0xa8302a;
+  // HALAMAN: satu lapis paving batu (atas CY+0.02) + jalur keramik krem ke pintu utama & jalur IGD (atas CY+0.045)
+  B.pbox("pave", 0, 0, CY + 0.005, 60.4, 0.03, 30.6, 0xf2e6d0);
+  B.pbox("pave", -11.9, 0, CY + 0.0225, 4.2, 0.045, 6.8, 0xfff6e6);
+  for (const e of [-1, 1]) B.box(-11.9, e * 2.0, CY + 0.047, 0.16, 0.01, 6.8, LAPIS);
+  B.pbox("pave", -11.6, -21, CY + 0.0225, 7.0, 0.045, 7.4, 0xfff0e4);
+  for (const e of [-1, 1]) B.box(-11.6, -21 + e * 3.4, CY + 0.047, 0.2, 0.01, 7.4, RED);
+  // JALAN MASUK di luar pagar (dari jalan melingkar) ke dua gerbang, bertepi batu kapur & lampu tiang
+  for (const [tc, w] of [
+    [0, 8],
+    [-21, 7.4],
+  ] as const) {
+    B.pbox("pave", -17.6, tc, CY + 0.02, w, 0.04, 4.0, 0xf4ead6);
+    for (const e of [-1, 1]) B.pbox("lime", -17.6, tc + e * (w / 2 + 0.15), CY + 0.06, 0.3, 0.12, 4.0, 0xfff4e0);
+    for (const e of [-1, 1]) {
+      const lt = tc + e * (w / 2 + 0.6);
+      B.geo(cyl(0.1, 0.13, 3.2, 8), -18.8, lt, CY + 1.6, WOOD2);
+      B.geo(cyl(0.26, 0.16, 0.3, 10), -18.8, lt, CY + 3.3, GOLD);
+      fires.push(B.Q(-18.8, lt, CY + 3.55));
+    }
+  }
   for (const b of F.solids) {
     const wt = b.ht * 2,
       du = b.hu * 2;
     if (b.kind === "cwall") {
-      B.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, 0xe4d4b4);
-      B.box(b.u, b.t, CY + b.h + 0.08, wt + 0.12, 0.16, du + 0.12, 0xf6eedc);
-      B.box(b.u, b.t, CY + 0.35, wt + 0.04, 0.7, du + 0.04, 0xc8a070);
+      B.pbox("lime", b.u, b.t, CY + b.h / 2, wt, b.h, du, 0xf2e6cc);
+      B.pbox("lime", b.u, b.t, CY + b.h + 0.08, wt + 0.12, 0.16, du + 0.12, 0xfff8ea);
+      B.pbox("sand", b.u, b.t, CY + 0.35, wt + 0.04, 0.7, du + 0.04, 0xe8c8a0);
+      B.pbox("lapis", b.u, b.t, CY + b.h - 0.35, wt + 0.03, 0.18, du + 0.03, 0xffffff);
     } else if (b.kind === "post") {
-      B.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, 0xe8dcc0);
-      B.box(b.u, b.t, CY + b.h + 0.12, wt + 0.2, 0.24, du + 0.2, GOLD);
+      B.pbox("lime", b.u, b.t, CY + b.h / 2, wt, b.h, du, 0xf6eedc);
+      B.pbox("gold", b.u, b.t, CY + b.h + 0.12, wt + 0.2, 0.24, du + 0.2, 0xffffff);
       B.geo(cyl(0.36, 0.22, 0.5, 10), b.u, b.t, CY + b.h + 0.5, 0x8a6a3a);
       fires.push(B.Q(b.u, b.t, CY + b.h + 0.78));
-    } else if (b.kind === "pillar") {
+    } else if (b.kind === "pillar" || b.kind === "erpillar") {
       // tiang serambi: alas batu, batang lazuardi bergelang emas, kepala tiang roset
-      B.box(b.u, b.t, CY + 0.3, wt + 0.2, 0.6, du + 0.2, STONE);
-      B.geo(cyl(0.34, 0.38, b.h - 1.1, 16), b.u, b.t, CY + 0.6 + (b.h - 1.1) / 2, LAPIS);
-      for (const k of [1.4, 2.8, 4.0]) B.geo(cyl(0.4, 0.4, 0.08, 16), b.u, b.t, CY + k, GOLD);
-      B.box(b.u, b.t, CY + b.h - 0.25, wt + 0.3, 0.5, du + 0.3, WASH2);
+      B.pbox("sand", b.u, b.t, CY + 0.3, wt + 0.2, 0.6, du + 0.2, 0xffffff);
+      B.pgeo("lapis", cyl(0.3, 0.34, b.h - 1.1, 16), b.u, b.t, CY + 0.6 + (b.h - 1.1) / 2, 0xffffff);
+      for (const k of [1.4, 2.8, 4.0]) B.pgeo("gold", cyl(0.36, 0.36, 0.08, 16), b.u, b.t, CY + k, 0xffffff);
+      B.pbox("lime", b.u, b.t, CY + b.h - 0.25, wt + 0.3, 0.5, du + 0.3, 0xfff8ea);
     } else if (b.kind === "hosp") hospBody(B, b, fires);
-    else if (b.kind === "herb") {
+    else if (b.kind === "erback") hospErBlock(B, b, fires);
+    else if (b.kind === "erbay") hospErBay(B, b, fires);
+    else if (b.kind === "erwall") {
+      B.pbox("lime", b.u, b.t, CY + b.h / 2, wt, b.h, du, 0xfaf2e4);
+      B.pbox("lapis", b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, 0xffffff);
+    } else if (b.kind === "herb") {
       B.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, 0x9a6a42);
       B.box(b.u, b.t, CY + b.h - 0.02, wt - 0.2, 0.06, du - 0.2, 0x5a3e22);
       for (let a = -b.ht + 0.5; a < b.ht - 0.3; a += 0.7)
@@ -146,33 +262,28 @@ function buildHospital(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
             (a * 3 + e) % 2 > 0.6 ? 0x6a9a3a : GREEN,
           );
     } else if (b.kind === "well") {
-      B.geo(cyl(0.8, 0.85, b.h, 14), b.u, b.t, CY + b.h / 2, 0xc8b08a);
+      B.pgeo("sand", cyl(0.8, 0.85, b.h, 16), b.u, b.t, CY + b.h / 2, 0xf0e0c4);
       B.geo(cyl(0.62, 0.62, 0.04, 14), b.u, b.t, CY + b.h - 0.1, 0x3a5a6a);
       for (const e of [-1, 1]) B.box(b.u, b.t + e * 0.75, CY + 1.4, 0.1, 2.0, 0.1, WOOD2);
       B.box(b.u, b.t, CY + 2.4, 1.8, 0.12, 0.14, WOOD);
     }
   }
-  // atap serambi (kanopi cedar di atas 2 tiang) + papan nama besar + obor kiri-kanan pintu
-  B.box(-9.6, 0, CY + 5.35, 9.4, 0.3, 2.6, 0x8a5a32);
-  B.box(-9.6, 0, CY + 5.55, 9.6, 0.12, 2.8, GOLD);
+  // atap serambi pintu utama (kanopi cedar di atas 2 tiang) + papan nama BERTULISAN + obor kiri-kanan pintu
+  B.pbox("cedar", -9.6, 0, CY + 5.35, 9.4, 0.3, 2.6, 0xc89a6a);
+  B.pbox("gold", -9.6, 0, CY + 5.55, 9.6, 0.12, 2.8, 0xffffff);
   for (let t = -4.4; t <= 4.4; t += 0.8)
     B.geo(cyl(0.07, 0.07, 2.6, 6), -9.6, t, CY + 5.2, WOOD2, PI / 2);
-  B.box(-8.62, 0, CY + 6.5, 6.2, 1.5, 0.1, LAPIS);
-  B.box(-8.66, 0, CY + 6.5, 6.5, 0.12, 0.06, GOLD);
-  B.box(-8.66, 0, CY + 7.28, 6.5, 0.08, 0.06, GOLD);
-  B.box(-8.66, 0, CY + 5.72, 6.5, 0.08, 0.06, GOLD);
-  B.geo(sph(0.42, 12, 8), -8.7, -2.2, CY + 6.5, GREEN);
-  B.geo(sph(0.42, 12, 8), -8.7, 2.2, CY + 6.5, GREEN);
-  // tulisan simbolik (garis-garis emas) di papan
-  for (let k = -1.2; k <= 1.2; k += 0.4) B.box(-8.7, k, CY + 6.5, 0.22, 0.6, 0.04, 0xf6e6b8);
+  B.pbox("lapis", -8.62, 0, CY + 6.5, 7.0, 1.6, 0.1, 0xffffff);
+  B.pbox("gold", -8.66, 0, CY + 6.5, 7.3, 1.82, 0.04, 0xffffff);
+  facSign(F, extra, -8.71, 0, CY + 6.5, 6.6, 1.4, "RUMAH SAKIT URUK", "tabib · apotek · rawat inap", ["#2d62bd", "#163674"]);
   for (const e of [-1, 1]) {
-    B.geo(cyl(0.12, 0.08, 0.22, 8), -8.75, e * 2.4, CY + 3.0, 0x8a6a3a);
-    fires.push(B.Q(-8.85, e * 2.4, CY + 3.18));
+    B.geo(cyl(0.12, 0.08, 0.22, 8), -8.75, e * 2.6, CY + 3.0, 0x8a6a3a);
+    fires.push(B.Q(-8.85, e * 2.6, CY + 3.18));
   }
   // pintu ganda cedar berpaku perunggu (tertutup; tombol MASUK membuka ruang dalam)
-  B.box(-8.55, 0, CY + 1.9, 3.6, 3.8, 0.12, WOOD);
+  B.pbox("cedar", -8.55, 0, CY + 1.9, 3.6, 3.8, 0.12, 0xb07a4a);
   for (const e of [-1, 1]) {
-    B.box(-8.6, e * 0.82, CY + 1.85, 1.56, 3.5, 0.08, 0x6a4428);
+    B.pbox("cedar", -8.6, e * 0.82, CY + 1.85, 1.56, 3.5, 0.08, 0x8a5a36);
     for (let k = 0; k < 5; k++)
       for (const q of [-0.45, 0, 0.45])
         B.geo(sph(0.045, 6, 4), -8.66, e * 0.82 + q, CY + 0.5 + k * 0.7, 0xc89a4a);
@@ -186,16 +297,17 @@ function buildHospital(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
       PI / 2,
     );
   }
-  B.box(-8.58, 0, CY + 3.95, 4.0, 0.3, 0.2, GOLD);
+  B.pbox("gold", -8.58, 0, CY + 3.95, 4.0, 0.3, 0.2, 0xffffff);
+  // PAPAN IGD besar di lis serambi IGD (merah terang, terlihat dari jalan melingkar)
+  facSign(F, extra, -9.29, -21, CY + 6.05, 8.4, 1.15, "IGD · GAWAT DARURAT", "", ["#c83a2e", "#8a1e16"]);
+  // papan arah kecil di gerbang IGD
+  B.box(-15.9, -21, CY + 3.0, 0.1, 0.1, 0.1, GOLD);
 }
 /** badan gedung rumah sakit (tertutup): alas batu, dinding plester bertiang semu, jendela kisi, parapet bergerigi,
  *  ATAP lebih tinggi: atap datar CY+8.6 + bangunan clerestory tengah CY+11 + kubah lazuardi ber-ujung emas di depan */
 function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]) {
-  const WASH = 0xf2e8d4,
-    LAPIS = 0x2a5aa0,
-    GOLD = 0xe0b048,
+  const LAPIS = 0x2a5aa0,
     WOOD = 0x7a5432,
-    TERRA = 0xc8a070,
     u0 = b.u - b.hu,
     u1 = b.u + b.hu,
     t0 = b.t - b.ht,
@@ -203,17 +315,16 @@ function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[])
     H = b.h;
   const wt = b.ht * 2,
     du = b.hu * 2;
-  // alas batu & badan
-  B.box(b.u, b.t, CY + 0.35, wt + 0.5, 0.7, du + 0.5, 0xc8b490);
-  B.box(b.u, b.t, CY + H / 2, wt, H, du, WASH);
-  // pita dado tanah liat, pita lazuardi, pita emas tipis, kornis
-  B.box(b.u, b.t, CY + 1.0, wt + 0.06, 0.6, du + 0.06, TERRA);
-  B.box(b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, LAPIS);
-  B.box(b.u, b.t, CY + 4.82, wt + 0.07, 0.06, du + 0.07, GOLD);
-  B.box(b.u, b.t, CY + H - 0.2, wt + 0.4, 0.4, du + 0.4, 0xfaf4e8);
-  // tiang semu (relung khas Mesopotamia) di semua sisi + jendela kisi di antaranya
+  // alas batu & badan (PBR: batu pasir & plester kapur)
+  B.pbox("sand", b.u, b.t, CY + 0.35, wt + 0.5, 0.7, du + 0.5, 0xf4e2c4);
+  B.pbox("lime", b.u, b.t, CY + H / 2, wt, H, du, 0xfaf0de);
+  // pita dado tanah liat, pita bata glasir lazuardi, pita emas tipis, kornis
+  B.pbox("brick", b.u, b.t, CY + 1.0, wt + 0.06, 0.6, du + 0.06, 0xf0c8a0);
+  B.pbox("lapis", b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, 0xffffff);
+  B.pbox("gold", b.u, b.t, CY + 4.82, wt + 0.08, 0.06, du + 0.08, 0xffffff);
+  B.pbox("lime", b.u, b.t, CY + H - 0.2, wt + 0.4, 0.4, du + 0.4, 0xfff8ec);
+  // tiang semu (relung khas Mesopotamia) + jendela kisi di antaranya
   const sides: [number, number, number, number][] = [
-    // [titik tengah u, t, arah normal u, t]
     [u0, 0, -1, 0],
     [u1, 0, 1, 0],
     [0, t0, 0, -1],
@@ -222,14 +333,17 @@ function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[])
   for (const [su, st, nu, nt] of sides) {
     const alongT = nu !== 0,
       len = alongT ? wt : du;
+    // sisi −t menempel sayap IGD (tak terlihat) → tanpa relung & jendela
+    if (!alongT && nt < 0) continue;
     for (let a = -len / 2 + 1.5; a <= len / 2 - 1.4; a += 4.5) {
       const u = alongT ? su + nu * 0.18 : b.u + a,
         t = alongT ? b.t + a : st + nt * 0.18;
-      B.box(u, t, CY + H / 2, alongT ? 0.8 : 0.36, H - 0.4, alongT ? 0.36 : 0.8, 0xf8f0e0);
-      // jendela di tengah relung berikutnya
+      // tiang semu tidak menutupi pintu & papan nama di muka depan (t ±4,6)
+      if (!(alongT && nu < 0 && Math.abs(b.t + a) < 4.6))
+        B.pbox("lime", u, t, CY + H / 2, alongT ? 0.8 : 0.36, H - 0.4, alongT ? 0.36 : 0.8, 0xfffaf0);
       const a2 = a + 2.25;
       if (a2 > len / 2 - 1.5) continue;
-      if (alongT && nu < 0 && Math.abs(a2) < 4.6) continue; // serambi pintu
+      if (alongT && nu < 0 && Math.abs(b.t + a2) < 4.6) continue; // serambi pintu (t = 0)
       const wu = alongT ? su + nu * 0.04 : b.u + a2,
         wtt = alongT ? b.t + a2 : st + nt * 0.04;
       for (const yy of [2.7, 6.4]) {
@@ -277,8 +391,8 @@ function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[])
   }
   // parapet bergerigi bertingkat di keliling atap
   const mer = (u: number, t: number, alongT: boolean) => {
-    B.box(u, t, CY + H + 0.35, alongT ? 0.8 : 0.5, 0.7, alongT ? 0.5 : 0.8, 0xf6eedc);
-    B.box(u, t, CY + H + 0.85, alongT ? 0.5 : 0.5, 0.3, alongT ? 0.5 : 0.5, 0xf6eedc);
+    B.pbox("lime", u, t, CY + H + 0.35, alongT ? 0.8 : 0.5, 0.7, alongT ? 0.5 : 0.8, 0xfff6e6);
+    B.pbox("lime", u, t, CY + H + 0.85, 0.5, 0.3, 0.5, 0xfff6e6);
   };
   for (let t = t0 + 0.6; t <= t1 - 0.5; t += 1.5) {
     mer(u0 + 0.25, t, true);
@@ -288,29 +402,33 @@ function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[])
     mer(u, t0 + 0.25, false);
     mer(u, t1 - 0.25, false);
   }
-  // bangunan atas (clerestory) — atap lebih tinggi & berlapis
+  // bangunan atas (clerestory) — di tengah badan gedung
   const cu = b.u + 0.5,
-    cH = 2.6;
-  B.box(cu, 0, CY + H + cH / 2, 36, cH, 13, 0xf6ecdc);
-  B.box(cu, 0, CY + H + cH - 0.12, 36.6, 0.24, 13.6, 0xfaf4e8);
-  B.box(cu, 0, CY + H + 0.9, 36.1, 0.2, 13.1, LAPIS);
-  for (let t = -16.5; t <= 16.5; t += 3)
-    for (const e of [-1, 1]) B.box(cu + e * 6.53, t, CY + H + 1.6, 0.04, 0.9, 1.4, 0x22303c);
-  for (let t = -17.6; t <= 17.6; t += 1.6)
-    for (const e of [-1, 1]) B.box(cu + e * 6.3, t, CY + H + cH + 0.3, 0.45, 0.6, 0.6, 0xf6eedc);
-  // kubah lazuardi berujung emas + lambang daun di menara kecil depan
+    cH = 2.6,
+    cT = b.t,
+    cW = wt - 10;
+  B.pbox("lime", cu, cT, CY + H + cH / 2, cW, cH, 13, 0xfaf0e0);
+  B.pbox("lime", cu, cT, CY + H + cH - 0.12, cW + 0.6, 0.24, 13.6, 0xfff8ec);
+  B.pbox("lapis", cu, cT, CY + H + 0.9, cW + 0.1, 0.2, 13.1, 0xffffff);
+  for (let t = -cW / 2 + 1.5; t <= cW / 2 - 1.5; t += 3)
+    for (const e of [-1, 1]) B.box(cu + e * 6.53, cT + t, CY + H + 1.6, 0.04, 0.9, 1.4, 0x22303c);
+  for (let t = -cW / 2 + 0.4; t <= cW / 2 - 0.4; t += 1.6)
+    for (const e of [-1, 1])
+      B.pbox("lime", cu + e * 6.3, cT + t, CY + H + cH + 0.3, 0.45, 0.6, 0.6, 0xfff6e6);
+  // kubah lazuardi berujung emas + lambang daun di menara kecil depan (tepat di atas pintu utama t = 0)
   const du0 = u0 + 4.2;
-  B.geo(cyl(2.2, 2.4, 2.2, 20), du0, 0, CY + H + cH + 1.1, 0xf6ecdc);
-  B.geo(cyl(2.45, 2.45, 0.2, 20), du0, 0, CY + H + cH + 2.25, GOLD);
-  B.geo(
-    new THREE.SphereGeometry(2.15, 20, 12, 0, PI * 2, 0, PI / 2),
+  B.pgeo("lime", cyl(2.2, 2.4, 2.2, 24), du0, 0, CY + H + cH + 1.1, 0xfaf0e0);
+  B.pgeo("gold", cyl(2.45, 2.45, 0.2, 24), du0, 0, CY + H + cH + 2.25, 0xffffff);
+  B.pgeo(
+    "lapis",
+    new THREE.SphereGeometry(2.15, 24, 12, 0, PI * 2, 0, PI / 2),
     du0,
     0,
     CY + H + cH + 2.3,
-    LAPIS,
+    0xffffff,
   );
-  B.geo(cyl(0.06, 0.12, 1.4, 8), du0, 0, CY + H + cH + 5.1, GOLD);
-  B.geo(sph(0.3, 10, 8), du0, 0, CY + H + cH + 5.9, GOLD);
+  B.pgeo("gold", cyl(0.06, 0.12, 1.4, 8), du0, 0, CY + H + cH + 5.1, 0xffffff);
+  B.pgeo("gold", sph(0.3, 12, 8), du0, 0, CY + H + cH + 5.9, 0xffffff);
   B.geo(sph(0.35, 10, 8), du0 - 2.42, 0, CY + H + cH + 1.2, 0x4a8a4a);
   // lampu minyak di sudut atap
   for (const [u, t] of [
@@ -322,17 +440,133 @@ function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[])
     B.geo(cyl(0.2, 0.14, 0.3, 8), u, t, CY + H + 1.2, 0x8a6a3a);
     fires.push(B.Q(u, t, CY + H + 1.42));
   }
-  void du;
+  void LAPIS;
 }
-/** staf luar rumah sakit: 1 prajurit di gerbang halaman (staf medis kini di ruang dalam) */
+/** REVISI v75: bangunan belakang sayap IGD (ruang tindakan) — plester, pita lazuardi & merah, parapet */
+function hospErBlock(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]) {
+  const wt = b.ht * 2,
+    du = b.hu * 2,
+    H = b.h;
+  B.pbox("sand", b.u, b.t, CY + 0.35, wt + 0.5, 0.7, du + 0.5, 0xf4e2c4);
+  B.pbox("lime", b.u, b.t, CY + H / 2, wt, H, du, 0xfaf0de);
+  B.pbox("brick", b.u, b.t, CY + 1.0, wt + 0.06, 0.6, du + 0.06, 0xf0c8a0);
+  B.pbox("lapis", b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, 0xffffff);
+  B.box(b.u, b.t, CY + 4.2, wt + 0.05, 0.22, du + 0.05, 0xb8342a);
+  B.pbox("lime", b.u, b.t, CY + H - 0.2, wt + 0.4, 0.4, du + 0.4, 0xfff8ec);
+  for (let t = b.t - b.ht + 0.6; t <= b.t + b.ht - 0.5; t += 1.5)
+    B.pbox("lime", b.u + b.hu - 0.25, t, CY + H + 0.35, 0.8, 0.7, 0.5, 0xfff6e6);
+  for (let u = b.u - b.hu + 0.6; u <= b.u + b.hu - 0.5; u += 1.5)
+    B.pbox("lime", u, b.t - b.ht + 0.25, CY + H + 0.35, 0.5, 0.7, 0.8, 0xfff6e6);
+  // jendela kisi di sisi luar (−t)
+  for (const u of [b.u - 3, b.u + 3]) {
+    B.box(u, b.t - b.ht - 0.03, CY + 2.8, 0.04, 1.8, 1.4, 0x22303c);
+    B.box(u, b.t - b.ht - 0.06, CY + 3.8, 0.1, 0.16, 1.7, 0x7a5432);
+  }
+  fires.push(B.Q(b.u + b.hu - 0.3, b.t - b.ht + 0.3, CY + H + 1.2));
+}
+/** REVISI v75 — SERAMBI IGD TERBUKA: lantai keramik putih, plafon terang & lampu gantung, 3 ranjang bertirai, troli obat,
+ *  rak obat di dinding, pita merah, pagar cedar rendah + tirai pintu (masuk lewat layar transisi). Bagian kotak b =
+ *  ruang ranjang (padat); serambi u −8.5…−6 tetap bisa dipijak di bawah kanopi. */
+function hospErBay(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]) {
+  const u0 = -8.5,
+    u1 = b.u + b.hu,
+    t0 = b.t - b.ht,
+    t1 = b.t + b.ht,
+    tc = b.t,
+    H = b.h,
+    WOOD2 = 0x5e3e22,
+    RED = 0xb8342a;
+  const RAIL = b.u - b.hu; // garis pagar (−6)
+  // lantai: ruang ranjang (atas CY+0.15) & serambi (atas CY+0.04 = setinggi jalur halaman)
+  B.pbox("pave", (RAIL + u1) / 2, tc, CY + 0.075, t1 - t0, 0.15, u1 - RAIL, 0xffffff);
+  B.pbox("pave", (u0 + RAIL) / 2, tc, CY + 0.02, t1 - t0, 0.04, RAIL - u0, 0xfff4ea);
+  // dinding dalam: pita merah & dado hijau pucat di dinding belakang (u = 1) dan sisi (t = −26.6 / −15)
+  B.box(u1 - 0.02, tc, CY + 0.8, t1 - t0, 1.3, 0.04, 0xd4e8d8);
+  B.box(u1 - 0.03, tc, CY + 1.55, t1 - t0, 0.22, 0.05, RED);
+  for (const [tt, sg] of [
+    [t0 + 0.42, 1],
+    [t1 - 0.02, -1],
+  ] as const) {
+    B.box((u0 + u1) / 2, tt + sg * 0.01, CY + 0.8, 0.04, 1.3, u1 - u0, 0xd4e8d8);
+    B.box((u0 + u1) / 2, tt + sg * 0.02, CY + 1.55, 0.05, 0.22, u1 - u0, RED);
+  }
+  // atap + kanopi menjorok 1 m ke halaman, plafon terang, lis merah besar (tempat papan IGD)
+  B.pbox("lime", (u0 - 0.6 + u1) / 2, tc, CY + H + 0.2, t1 - t0 + 0.4, 0.4, u1 - u0 + 1.2, 0xfff8ec);
+  B.box((u0 + u1) / 2, tc, CY + H - 0.03, t1 - t0 - 0.5, 0.04, u1 - u0, 0xfff6e6);
+  B.box(u0 - 0.6, tc, CY + H - 0.35, t1 - t0 + 0.4, 1.5, 0.3, 0xfaf2e4);
+  B.pbox("gold", u0 - 0.76, tc, CY + H + 0.43, t1 - t0 + 0.44, 0.06, 0.04, 0xffffff);
+  for (let t = t0 + 0.8; t <= t1 - 0.5; t += 1.5)
+    B.pbox("lime", u0 - 0.4, t, CY + H + 0.75, 0.8, 0.7, 0.5, 0xfff6e6);
+  // pagar cedar rendah di garis RAIL + tirai linen di pintu tengah (t −22.2…−19.8)
+  for (const [a, c] of [
+    [t0 + 0.4, -22.2],
+    [-19.8, t1],
+  ] as const) {
+    B.pbox("cedar", RAIL + 0.2, (a + c) / 2, CY + 0.55, c - a, 1.1, 0.24, 0xb07a4a);
+    B.pbox("gold", RAIL + 0.2, (a + c) / 2, CY + 1.13, c - a + 0.04, 0.06, 0.3, 0xffffff);
+  }
+  for (const tt of [-22.3, -19.7]) B.pbox("cedar", RAIL + 0.2, tt, CY + 1.6, 0.2, 3.2, 0.24, 0x8a5a36);
+  B.pbox("cedar", RAIL + 0.2, -21, CY + 3.25, 2.8, 0.16, 0.26, 0x8a5a36);
+  for (let k = 0; k < 7; k++)
+    B.box(RAIL + 0.2 + (k % 2 ? 0.04 : -0.04), -22.1 + (k + 0.5) * (2.2 / 7), CY + 1.65, 2.2 / 7 + 0.02, 3.0, 0.03, k % 2 ? 0xe8f2e4 : 0xd8e8d8);
+  // 3 ranjang (kepala di +u, menempel dinding belakang) + tirai pemisah + meja samping
+  for (const t of [-25.2, -21, -16.8]) {
+    const bu = u1 - 1.25,
+      fy = CY + 0.15;
+    for (const eu of [-1, 1])
+      for (const et of [-1, 1]) B.box(bu + eu * 1.02, t + et * 0.44, fy + 0.23, 0.08, 0.46, 0.08, WOOD2);
+    B.pbox("cedar", bu, t, fy + 0.41, 1.0, 0.1, 2.2, 0xc8925a);
+    B.box(bu, t, fy + 0.535, 0.92, 0.15, 2.12, 0xf6f2e8);
+    B.box(bu + 0.8, t, fy + 0.66, 0.75, 0.12, 0.45, 0xffffff);
+    B.box(bu - 0.3, t, fy + 0.64, 0.98, 0.06, 1.4, 0xbcd8c0);
+    B.pbox("cedar", u1 - 0.1, t, fy + 0.52, 1.0, 1.05, 0.07, 0x9a6a42);
+    B.box(bu + 0.1, t + 1.1, fy + 0.3, 0.5, 0.6, 0.5, 0x8a5a32);
+    B.geo(cyl(0.06, 0.07, 0.18, 8), bu + 0.1, t + 1.1, fy + 0.69, 0xb8704a);
+  }
+  for (const t of [-23.1, -18.9]) {
+    for (let k = 0; k < 7; k++)
+      B.box(u1 - 0.4 - (k + 0.5) * (3.0 / 7), t + (k % 2 ? 0.03 : -0.03), CY + 1.2, 0.03, 2.0, 3.0 / 7 + 0.02, k % 2 ? 0xd8eadc : 0xc8dccc);
+    B.box(u1 - 1.9, t, CY + 2.3, 0.05, 0.05, 3.0, WOOD2);
+  }
+  // rak obat di dinding sisi luar & troli
+  B.pbox("cedar", (RAIL + u1) / 2 + 0.5, t0 + 0.7, CY + 1.25, 0.5, 2.2, 3.2, 0x7a5232);
+  for (let y = 0.55; y < 2.2; y += 0.5)
+    for (let k = 0; k < 6; k++)
+      B.geo(cyl(0.07, 0.08, 0.2, 8), (RAIL + u1) / 2 - 0.85 + k * 0.5, t0 + 0.75, CY + 0.25 + y, [0xb8704a, 0x5a8a5a, 0x2a5aa0, 0xd8c8a0][k % 4]!);
+  B.box(-3.6, -17.6, CY + 0.85, 1.0, 0.05, 0.8, 0xd8d4cc);
+  B.box(-3.6, -17.6, CY + 0.45, 1.0, 0.05, 0.8, 0xb0b8b8);
+  // lampu gantung perunggu (menyala → serambi IGD tampak terang dari kejauhan)
+  for (const t of [-24, -18]) {
+    B.box(-2.6, t, CY + H - 0.6, 0.04, 1.2, 0.04, 0x6a4a2a);
+    B.geo(cyl(0.3, 0.16, 0.26, 10), -2.6, t, CY + H - 1.3, 0xc89a4a);
+    fires.push(B.Q(-2.6, t, CY + H - 1.12));
+  }
+  for (const t of [-25.5, -16.5]) {
+    B.geo(cyl(0.12, 0.08, 0.22, 8), u0 + 0.3, t, CY + 3.0, 0x8a6a3a);
+    fires.push(B.Q(u0 + 0.2, t, CY + 3.18));
+  }
+}
+/** staf luar rumah sakit: 1 prajurit di gerbang halaman + REVISI v75 tim IGD di serambi terbuka (terlihat dari luar) */
 function hospitalStaff(F: W.Facility) {
   const always: StaffSpec[] = [];
   facStaff(F, always, -14.3, 3.1, CY + 0.02, -1, 0, "guard", false, "spear");
+  const fy = CY + 0.15;
+  // pasien berbaring di ranjang kiri & kanan (kaki di ujung kaki ranjang, kepala di bantal dekat dinding)
+  for (const t of [-25.2, -16.8]) facStaff(F, always, 1 - 1.25 - 0.95, t, fy + 0.6, -1, 0, "patient", false, "idle", true);
+  facStaff(F, always, -3.4, -23.2, fy, 1, 0, "nurse", false, "hold");
+  facStaff(F, always, -3.2, -18.6, fy, 1, 0.3, "doctor", false, "gesture");
   return { always };
 }
 
-function buildBarracks(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
+function buildBarracks(
+  F: W.Facility,
+  L: THREE.BufferGeometry[],
+  fires: V3[],
+  LB: THREE.BufferGeometry[] = L,
+) {
   const B = frameWriter(L, (u, t) => W.toWorld(...W.facPoint(F, u, t)), CITY_ROT - F.a);
+  // REVISI v75: dinding, kaki batu & tembok bangunan barak memakai material BATA LUMPUR HD yang sama dengan rumah warga
+  const BB = frameWriter(LB, (u, t) => W.toWorld(...W.facPoint(F, u, t)), CITY_ROT - F.a);
   const WOOD = 0x7a5432,
     WOOD2 = 0x5e3e22,
     LOG = 0x8a6a44,
@@ -404,8 +638,8 @@ function buildBarracks(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
       // bangunan bata lumpur berplester: dinding, kaki batu, pita (merah asrama / lazuardi komandan), atap kayu menjorok,
       //  ujung balok, pintu & jendela di muka depan (−u, menghadap lapangan)
       const band = b.kind === "hut" ? LAPIS : b.kind === "armory" ? BRONZE : RED;
-      B.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, b.kind === "store" ? MUD2 : MUD);
-      B.box(b.u, b.t, CY + 0.35, wt + 0.08, 0.7, du + 0.08, 0x9a8462);
+      BB.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, b.kind === "store" ? MUD2 : MUD);
+      BB.box(b.u, b.t, CY + 0.35, wt + 0.08, 0.7, du + 0.08, 0x9a8462);
       B.box(b.u, b.t, CY + b.h - 0.6, wt + 0.06, 0.3, du + 0.06, band);
       B.box(b.u, b.t, CY + b.h + 0.14, wt + 0.9, 0.28, du + 0.9, WOOD2);
       B.box(b.u, b.t, CY + b.h + 0.36, wt + 0.5, 0.16, du + 0.5, 0x8a6a48);
@@ -562,7 +796,7 @@ function buildBarracks(F: W.Facility, L: THREE.BufferGeometry[], fires: V3[]) {
         B.box(
           u + rnd() - 0.5,
           t + rnd() - 0.5,
-          CY + 0.012,
+          CY + 0.021,
           1.6 + rnd() * 1.6,
           0.014,
           1.6 + rnd() * 1.6,
@@ -1024,20 +1258,31 @@ function buildSquad(group: THREE.Group, anim: ((t: number) => void)[]) {
 }
 
 /** bangun semua fasilitas v70 ke `group` (dipanggil sekali bersama detail kota) */
-export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[]) {
+export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[], detail = 1) {
   const L: THREE.BufferGeometry[] = [];
+  const LB: THREE.BufferGeometry[] = [];
   const fires: V3[] = [];
+  const extra: THREE.Object3D[] = [];
+  // REVISI v75: material PBR (plester, bata glasir, emas, paving) untuk gedung & halaman rumah sakit
+  const kit = new PBRKit(detail);
   let hospF: W.Facility | null = null;
   for (const F of W.facilities()) {
     if (F.id === "hospital") {
       hospF = F;
-      buildHospital(F, L, fires);
-    } else buildBarracks(F, L, fires);
+      buildHospital(F, L, fires, kit, extra);
+    } else buildBarracks(F, L, fires, LB);
   }
   const roads = buildBorderRoads(L, fires);
   const m = new THREE.Mesh(merge(L), lam());
   m.name = "uruk-facilities";
   group.add(m);
+  if (LB.length) {
+    const mb = new THREE.Mesh(merge(LB), cityBrickMat());
+    mb.name = "uruk-facilities-brick";
+    group.add(mb);
+  }
+  kit.build(group);
+  for (const o of extra) group.add(o);
   const rm = new THREE.Mesh(
     roads,
     new THREE.MeshLambertMaterial({
