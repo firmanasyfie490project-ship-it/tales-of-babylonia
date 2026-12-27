@@ -211,11 +211,16 @@ describe("REVISI v74 — gerbang besi, tembok, tangga", () => {
   it("jalan patroli keliling di puncak tembok menembus menara (lorong), gerigi & pagar tetap padat", () => {
     const r = W.WALL_R - 0.6;
     let tunnels = 0;
-    for (let a = 0.2; a < 2.15; a += 0.002) {
-      const [x, z] = W.toWorld(Math.cos(a) * r, Math.sin(a) * r);
-      expect(W.exploreFloor(x, z)).toBe(W.CY + W.WALL_H);
-      if (W.inWallTower(a)) tunnels++;
-    }
+    // REVISI TAHAP 1: gerbang samping baru di π/2 memutus jalan patroli → diuji 2 ruas (Gerbang Ishtar → π/2 → 3π/4)
+    for (const [a0, a1] of [
+      [0.2, 1.45],
+      [1.7, 2.2],
+    ] as const)
+      for (let a = a0; a < a1; a += 0.002) {
+        const [x, z] = W.toWorld(Math.cos(a) * r, Math.sin(a) * r);
+        expect(W.exploreFloor(x, z)).toBe(W.CY + W.WALL_H);
+        if (W.inWallTower(a)) tunnels++;
+      }
     expect(tunnels).toBeGreaterThan(20);
     // tepi luar (gerigi) padat
     const [ox, oz] = W.toWorld(Math.cos(1) * (W.WALL_R + 3.6), Math.sin(1) * (W.WALL_R + 3.6));
