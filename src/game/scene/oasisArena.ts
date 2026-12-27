@@ -1479,9 +1479,8 @@ export function createOasisArena(R: number) {
         blueMoon.material.opacity = shK * (1 - Q.rain * 0.5) * (1 - shD * 0.3);
         blueMoon.visible = blueMoon.material.opacity > 0.01;
         const pulse = 0.9 + 0.06 * Math.sin(performance.now() * 0.0005);
-        blueHalo.material.opacity = blueMoon.material.opacity * 0.85 * pulse; blueHalo.visible = blueMoon.visible;
-        blueHalo2.material.opacity = blueMoon.material.opacity * 0.5 * pulse; blueHalo2.visible = blueMoon.visible;
-        moonSky.material.opacity = blueMoon.material.opacity * 0.55; moonSky.visible = blueMoon.visible;
+        // REVISI v73: cincin halo & selimut cahaya bulan biru DIHAPUS (tampak seperti penghalang di langit) — cakram bulan tetap
+        void pulse; blueHalo.visible = false; blueHalo2.visible = false; moonSky.visible = false;
         SU.uTop.value.lerp(SH_TOP, shK * 0.75); SU.uMid.value.lerp(SH_MID, shK * 0.65); SU.uBot.value.lerp(SH_BOT, shK * 0.55);
         SU.uTop.value.lerp(SH_BLK, shD * 0.9); SU.uMid.value.lerp(SH_BLK, shD * 0.85); SU.uBot.value.lerp(SH_BLK, shD * 0.75);
         moonLight.color.setHex(0xb8c8ff).lerp(SH_DL, shK); moonLight.intensity = (0.55 + 0.2 * shK) * Q.night * (1 - Q.rain * 0.7) * (1 - shD * 0.8) + shF * 3;
