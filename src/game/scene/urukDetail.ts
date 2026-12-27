@@ -736,7 +736,8 @@ export function buildCityDetail(
       for (let k = 0; k < 9; k++) {
         const aa = rs() * TAU,
           el = rs() * 1.2;
-        put(L, new THREE.OctahedronGeometry(0.1, 0), fc, [   // REVISI v24: kuntum bunga mikro = oktahedron (8 segitiga, dulu ±30)
+        put(L, new THREE.OctahedronGeometry(0.1, 0), fc, [
+          // REVISI v24: kuntum bunga mikro = oktahedron (8 segitiga, dulu ±30)
           x + Math.cos(aa) * Math.cos(el) * sz * 1.05,
           CY + sz * 0.75 + Math.sin(el) * sz * 0.9,
           z + Math.sin(aa) * Math.cos(el) * sz * 1.05,
@@ -833,7 +834,16 @@ export function buildCityDetail(
     for (const a of W.CANAL_DOCKS) {
       const c = Math.cos(a),
         s = Math.sin(a);
-      dock(c * (C.r1 + 1.2), s * (C.r1 + 1.2), -c, -s, 5.2, CY + 0.32, () => W.CHANNEL_FLOOR, W.CITY_WATER_Y);
+      dock(
+        c * (C.r1 + 1.2),
+        s * (C.r1 + 1.2),
+        -c,
+        -s,
+        5.2,
+        CY + 0.32,
+        () => W.CHANNEL_FLOOR,
+        W.CITY_WATER_Y,
+      );
     }
     // Eufrat: dermaga di tepi kota, dekat jembatan sungai
     for (const b of W.RIVER_BRIDGES)
@@ -866,7 +876,7 @@ export function buildCityDetail(
         );
       }
     // REVISI v34: pelabuhan ikan kecil (lapak penjual ikan, gudang, rak jemur, perahu nelayan tertambat)
-    buildHarbor(group, anim);
+    buildHarbor(group, anim, detail); // REVISI v80: kualitas grafis → resolusi tekstur HD pelabuhan
     // REVISI v70: rumah sakit, barak militer, jalan perbatasan & barisan prajurit Il Capitano
     buildFacilities(group, anim, detail);
     anim.push((t) => {
@@ -890,7 +900,14 @@ export function buildCityDetail(
       const cS = new THREE.Color(0xc9a24e),
         cE = new THREE.Color(0xf4dc98),
         cL = new THREE.Color(0x9a9a48);
-      const tri = (a: number[], b: number[], c: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color) => {
+      const tri = (
+        a: number[],
+        b: number[],
+        c: number[],
+        ca: THREE.Color,
+        cb: THREE.Color,
+        cc: THREE.Color,
+      ) => {
         tp.push(...a, ...b, ...c);
         tc.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
       };
@@ -913,7 +930,10 @@ export function buildCityDetail(
         // bulir (2 belah ketupat bersilang) + duri
         const el = 0.2,
           ew = 0.045;
-        for (const [ox, oz] of [[px, pz], [-pz, px]] as [number, number][]) {
+        for (const [ox, oz] of [
+          [px, pz],
+          [-pz, px],
+        ] as [number, number][]) {
           const s = ew / 0.018;
           const L0 = [tx, ty - 0.02, tz],
             L1 = [tx + ox * s, ty + el * 0.45, tz + oz * s],
@@ -922,12 +942,26 @@ export function buildCityDetail(
           tri(L0, L1, L2, cE, cE, cE);
           tri(L0, L2, L3, cE, cE, cE);
         }
-        tri([tx - px, ty + el, tz - pz], [tx + px, ty + el, tz + pz], [tx, ty + el + 0.16, tz], cE, cE, cE);
+        tri(
+          [tx - px, ty + el, tz - pz],
+          [tx + px, ty + el, tz + pz],
+          [tx, ty + el + 0.16, tz],
+          cE,
+          cE,
+          cE,
+        );
         // daun melengkung
         if (k % 3 === 0) {
           const ldx = Math.cos(la + 1.2) * 0.32,
             ldz = Math.sin(la + 1.2) * 0.32;
-          tri([bx, 0.15, bz], [bx + px * 2, 0.32, bz + pz * 2], [bx + ldx, 0.42, bz + ldz], cL, cL, cS);
+          tri(
+            [bx, 0.15, bz],
+            [bx + px * 2, 0.32, bz + pz * 2],
+            [bx + ldx, 0.42, bz + ldz],
+            cL,
+            cL,
+            cS,
+          );
         }
       }
       const g = new THREE.BufferGeometry();
@@ -966,7 +1000,11 @@ export function buildCityDetail(
     }
     const m = new THREE.InstancedMesh(
       tuft,
-      swayMat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.18, true),
+      swayMat(
+        new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+        0.18,
+        true,
+      ),
       spots.length,
     );
     const _m = new THREE.Matrix4(),
@@ -982,7 +1020,11 @@ export function buildCityDetail(
       //  tepi tebing). Rumpun yang terlalu dekat air dikecilkan ke nol (tidak tumbuh di lereng sungai).
       const wet = W.riverDist(x, z) < W.RIVER_HALF_W + 9;
       const gy = Math.max(CY + 0.02, W.urukSurfaceY(x, z) + 0.02);
-      _m.compose(_p.set(x, gy, z), _q.setFromAxisAngle(up, rt() * TAU), wet ? _s.set(0, 0, 0) : _s.set(sc, sc, sc));
+      _m.compose(
+        _p.set(x, gy, z),
+        _q.setFromAxisAngle(up, rt() * TAU),
+        wet ? _s.set(0, 0, 0) : _s.set(sc, sc, sc),
+      );
       m.setMatrixAt(i, _m);
       m.setColorAt(
         i,
@@ -1162,17 +1204,47 @@ export function stallDetail(
   // REVISI v76: tampilan depan kios pasar lebih megah & rapi (lis kanopi emas, permadani depan, lentera kuningan, rempah)
   {
     const [rx, , rz] = at(1.78, 0);
-    put(L, new THREE.BoxGeometry(1.1, 0.025, 2.7), FAB[st.c % 5]!, [rx, CY + 0.015, rz], [0, yawL(st.yaw), 0]);
-    put(L, new THREE.BoxGeometry(0.95, 0.03, 2.45), 0xe0b048, [rx, CY + 0.017, rz], [0, yawL(st.yaw), 0]);
-    put(L, new THREE.BoxGeometry(0.82, 0.032, 2.25), FAB[(st.c + 2) % 5]!, [rx, CY + 0.019, rz], [0, yawL(st.yaw), 0]);
+    put(
+      L,
+      new THREE.BoxGeometry(1.1, 0.025, 2.7),
+      FAB[st.c % 5]!,
+      [rx, CY + 0.015, rz],
+      [0, yawL(st.yaw), 0],
+    );
+    put(
+      L,
+      new THREE.BoxGeometry(0.95, 0.03, 2.45),
+      0xe0b048,
+      [rx, CY + 0.017, rz],
+      [0, yawL(st.yaw), 0],
+    );
+    put(
+      L,
+      new THREE.BoxGeometry(0.82, 0.032, 2.25),
+      FAB[(st.c + 2) % 5]!,
+      [rx, CY + 0.019, rz],
+      [0, yawL(st.yaw), 0],
+    );
   }
   // rumbai emas & papan hias di tepi depan kanopi
   {
     const [vx, , vz] = at(1.52, 0);
-    put(L, new THREE.BoxGeometry(0.08, 0.22, 3.15), 0xe0b048, [vx, CY + 2.46, vz], [0, yawL(st.yaw), 0]);
+    put(
+      L,
+      new THREE.BoxGeometry(0.08, 0.22, 3.15),
+      0xe0b048,
+      [vx, CY + 2.46, vz],
+      [0, yawL(st.yaw), 0],
+    );
     for (let k = -2; k <= 2; k++) {
       const [bx, , bz] = at(1.52, k * 0.6);
-      put(L, new THREE.BoxGeometry(0.09, 0.18, 0.34), FAB[(st.c + Math.abs(k)) % 5]!, [bx, CY + 2.28, bz], [0, yawL(st.yaw), 0]);
+      put(
+        L,
+        new THREE.BoxGeometry(0.09, 0.18, 0.34),
+        FAB[(st.c + Math.abs(k)) % 5]!,
+        [bx, CY + 2.28, bz],
+        [0, yawL(st.yaw), 0],
+      );
     }
   }
   // lentera kuningan kecil tergantung di tiang depan kiri
