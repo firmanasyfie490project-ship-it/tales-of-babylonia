@@ -2,7 +2,13 @@
 // REVISI v26 — KEHIDUPAN KOTA URUK (mode Jelajah): emas/shekel, status buronan, hukuman Penjaga → Enkidu → Gilgamesh,
 //  quest kerja harian & rumah pribadi. SIMULASI MURNI (tanpa three.js) → bisa diuji; disimpan 100% offline (localStorage).
 import { DAY_SEC, jobHoursLabel, jobOpen, QUEST_JOB, questOpen, urukWeather } from "./urukSchedule";
-import { residentPose, blankPose, routeBetween, type ResidentPlan, type ResidentPose } from "./urukRoutes";
+import {
+  residentPose,
+  blankPose,
+  routeBetween,
+  type ResidentPlan,
+  type ResidentPose,
+} from "./urukRoutes";
 import {
   BLOCK,
   CANAL,
@@ -379,7 +385,8 @@ let _squad: ResidentPlan | null = null;
 export function squadPlan(): ResidentPlan {
   if (_squad) return _squad;
   const B = facilities().find((F) => F.id === "barracks")!;
-  const work = settle(...facPoint(B, 8, -8));
+  // REVISI v73: titik apel Capitano di depan asrama prajurit (barisannya berdiri menghadapnya)
+  const work = settle(...facPoint(B, 6.2, -22));
   // REVISI v72: 07.00–14.00 Il Capitano & barisannya PATROLI KELILING LUAR TEMBOK Uruk — keluar lewat gerbang samping
   //  kanan, menyusuri kaki luar tembok satu putaran penuh (lewat depan Gerbang Ishtar), masuk lagi ke barak.
   const G = -(3 * PI) / 4,
@@ -397,6 +404,25 @@ export function squadPlan(): ResidentPlan {
     patrol: { from: 7, to: 14, loop, speed: 0.9 },
   };
   return _squad;
+}
+/** REVISI v73: tiga REGU prajurit barak — masing-masing dipimpin komandannya (rencana jalan yang sama dengan sang hero):
+ *  Il Capitano (luar tembok 07–14), Arthur (dalam kota 14–21), Heracles (dalam kota 21–07). `muster` = titik apel di barak
+ *  (u, t fasilitas) tempat regu berbaris menghadap komandan saat tidak berpatroli. */
+export interface SquadLeader {
+  id: "capitano" | "arthur" | "heracles";
+  plan: ResidentPlan;
+  muster: [number, number];
+}
+let _leaders: SquadLeader[] | null = null;
+export function squadLeaders(): SquadLeader[] {
+  if (_leaders) return _leaders;
+  const R = civicPlaces().residents;
+  const planOf = (id: string) => R.find((r) => r.id === id)?.plan ?? squadPlan();
+  return (_leaders = [
+    { id: "capitano", plan: squadPlan(), muster: [6.2, -22] },
+    { id: "heracles", plan: planOf("heracles"), muster: [6.2, -13] },
+    { id: "arthur", plan: planOf("arthur"), muster: [6.2, 24] },
+  ]);
 }
 /** REVISI v72: rute patroli DALAM KOTA — dari barak ke jalan melingkar, satu putaran penuh (arah dir), kembali ke barak */
 function cityLoop(start: [number, number], dir: 1 | -1, a0: number): [number, number][] {
@@ -709,9 +735,10 @@ export function civicPlaces() {
   const adminA: [number, number] = [(ADMIN.deskA.f0 + ADMIN.deskA.f1) / 2, ADMIN.deskA.s1 + 1.1],
     adminP: [number, number] = [(ADMIN.deskP.f0 + ADMIN.deskP.f1) / 2, ADMIN.deskP.s1 + 1.1];
   const temple: [number, number] = settle(TEMPLE.stair.f0 + 5, TEMPLE.s + 6);
-  const hosp = facAt("hospital", -0.6, 1.3),
-    yardA = facAt("barracks", 3.2, 9),
-    yardH = facAt("barracks", 3.2, 13.4);
+  // REVISI v73: Rukkhadevata merawat pasien di BANGSAL (sisi ranjang), Arthur & Heracles di titik apel regunya
+  const hosp = facAt("hospital", 3, -23.3),
+    yardA = facAt("barracks", 6.2, 24),
+    yardH = facAt("barracks", 6.2, -13);
   const squad = squadPlan();
   const residents: Resident[] = [
     {
@@ -737,17 +764,25 @@ export function civicPlaces() {
       name: "Rukkhadevata",
       hero: 8,
       at: hosp,
-      face: facAt("hospital", -0.6, 3.5),
+      face: facAt("hospital", 3, -25.4),
       act: "read",
       rom: true,
     },
-    { id: "arthur", name: "Arthur", hero: 5, at: yardA, face: yardH, act: "train", rom: false },
+    {
+      id: "arthur",
+      name: "Arthur",
+      hero: 5,
+      at: yardA,
+      face: facAt("barracks", 0, 24),
+      act: "train",
+      rom: false,
+    },
     {
       id: "heracles",
       name: "Heracles",
       hero: 11,
       at: yardH,
-      face: yardA,
+      face: facAt("barracks", 0, -13),
       act: "train",
       rom: false,
     },
@@ -830,7 +865,7 @@ export function civicPlaces() {
   const JOBS: Record<string, { role: string; out: [number, number] | null }> = {
     anastasya: { role: "Bendahara Ruang Administrasi Istana", out: null },
     rinnedottir: { role: "Pendeta Agung Kuil Anu", out: bank(0.42) },
-    rukkha: { role: "Tabib Kepala Rumah Sakit Uruk", out: bank(-0.62) },
+    rukkha: { role: "Tabib Kepala Rumah Sakit Uruk", out: null },
     arthur: { role: "Komandan Barak Militer Uruk", out: null },
     heracles: { role: "Pelatih Prajurit di Barak", out: front(14) },
     ali: { role: "Saudagar Kafilah Rempah", out: outFront(40, -12) },
@@ -868,17 +903,19 @@ export function civicPlaces() {
       r.plan = squad;
       return;
     }
+    // REVISI v73: Rukkhadevata tinggal di rumah sakit (06.00–18.30 di bangsal; malam diganti tabib & perawat jaga malam)
+    if (r.id === "rukkha") {
+      r.plan = { id: r.id, home: null, work: r.at, out: null, shift: 0 };
+      return;
+    }
     // REVISI v72: JADWAL JAGA — Arthur 14.00–21.00 & Heracles 21.00–07.00 berpatroli keliling DALAM kota
     const bA = facilities().find((F) => F.id === "barracks")!.a;
+    // REVISI v73: Arthur & Heracles TIDAK keluyuran di luar giliran — tetap di barak (melatih regunya), lalu saat
+    //  gilirannya memimpin REGU 20 prajurit berpatroli keliling dalam kota (lihat squadLeaders / scene/urukFacilities.ts)
     if (r.id === "arthur") {
-      const h =
-        housesNear(r.at, 6, 0, 10).find(
-          (d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36) && routeBetween(d, r.at) !== null,
-        ) ?? null;
-      if (h) taken.push(h);
       r.plan = {
         id: r.id,
-        home: h,
+        home: null,
         work: r.at,
         out: null,
         shift: 0.3,
@@ -892,8 +929,9 @@ export function civicPlaces() {
         id: r.id,
         home: null,
         work: r.at,
-        out: j.out,
+        out: null,
         shift: 1.0,
+        offAt: 14,
         patrol: { from: 21, to: 7, loop: cityLoop(r.at, -1, bA), speed: 0.7 },
       };
       return;
@@ -2244,7 +2282,11 @@ const SAY: Record<string, Resident["say"]> = {
       "Prajurit Uruk tidak boleh lengah sedetik pun.",
       "Mau ikut berlatih? Pedangku tidak akan menahan diri.",
     ],
-    walk: ["Barak menungguku.", "Patroli sore. Laporkan apa pun yang mencurigakan.", "Jalanan Uruk aman selama aku berjaga."],
+    walk: [
+      "Barak menungguku.",
+      "Patroli sore. Laporkan apa pun yang mencurigakan.",
+      "Jalanan Uruk aman selama aku berjaga.",
+    ],
     rest: ["Istirahat juga bagian dari latihan."],
   },
   heracles: {
@@ -2253,7 +2295,11 @@ const SAY: Record<string, Resident["say"]> = {
       "Seratus putaran lagi sebelum makan siang!",
       "Kau kuat, Firman? Buktikan di lapangan latihan.",
     ],
-    walk: ["Aku lapar. Pasar pasti punya daging bakar.", "Malam ini aku yang menjaga kota. Tidurlah tenang.", "Pencuri? Biar kuangkat dia dengan satu tangan."],
+    walk: [
+      "Aku lapar. Pasar pasti punya daging bakar.",
+      "Malam ini aku yang menjaga kota. Tidurlah tenang.",
+      "Pencuri? Biar kuangkat dia dengan satu tangan.",
+    ],
     rest: ["Sedikit kurma dan anggur, lalu kembali latihan."],
   },
   capitano: {
@@ -2262,7 +2308,11 @@ const SAY: Record<string, Resident["say"]> = {
       "Prajurit, periksa tombak dan perisai kalian.",
       "Pasukan Uruk siap menjaga kota siang dan malam.",
     ],
-    walk: ["Barisan, maju! Jaga langkah!", "Patroli luar tembok. Periksa ladang dan tepi sungai!", "Jangan menghalangi barisan."],
+    walk: [
+      "Barisan, maju! Jaga langkah!",
+      "Patroli luar tembok. Periksa ladang dan tepi sungai!",
+      "Jangan menghalangi barisan.",
+    ],
     rest: ["Prajuritku, tetap waspada."],
   },
   pierro: {
@@ -2317,9 +2367,9 @@ function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
               ? "Patroli dalam kota (14.00–21.00)"
               : r.id === "heracles" && ps.phase === 6
                 ? "Patroli malam dalam kota (21.00–07.00)"
-            : out && ps.phase === 4
-              ? "Bersantai di luar Uruk"
-              : DOING[ps.phase]!,
+                : out && ps.phase === 4
+                  ? "Bersantai di luar Uruk"
+                  : DOING[ps.phase]!,
         say: L && L.length ? L[Math.floor(hr * 2) % L.length]! : null,
       };
     }
