@@ -14,6 +14,7 @@
 //    (kepala menoleh, memberi hormat), Siduri berartikulasi dengan nampan & piala emas, Gilgamesh bersandar dengan
 //    lengan di sandaran singgasana, dan ENKIDU berlalu-lalang di kota (urukPeople.ts).
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { cone, cyl, glowSprite, sph, outline, type V3 } from "./builders";
 import { merge, put, rng } from "./oasisKit";
 import { taper } from "./heroKit";
@@ -618,6 +619,14 @@ const HAIR = [0x1a120c, 0x2a1a10, 0x140e0a, 0x3a2414, 0x4a2e18, 0x241810];
 const LOADC = [0xa0603a, 0x8a5a30, 0xc8b090];
 
 // ---------------------------------------------------------------- penjaga Babilonia (helm perunggu, tunik, perisai, tombak)
+/** REVISI v74 (PERFORMA GPU): geometri hasil merge() non-indexed (3 titik per segitiga) → titik yang posisi, normal DAN
+ *  warnanya identik digabung jadi satu (index buffer). Bentuk, shading & warna sama persis; vertex shader jauh lebih ringan. */
+export function indexed(g: THREE.BufferGeometry) {
+  const m = mergeVertices(g, 1e-6);
+  if (m !== g) g.dispose();
+  m.computeBoundingSphere();
+  return m;
+}
 /** tinggi sendi pinggul prajurit (poros ayun kaki saat melangkah) */
 export const GUARD_HIP = 0.58;
 export function guardGeo(tunic: number, legs = true, arm = true) {
@@ -652,7 +661,7 @@ export function guardGeo(tunic: number, legs = true, arm = true) {
   });
   // REVISI v73: tanpa lengan tombak → prajurit latihan barak memakai lengan tombak bergerak terpisah (tusukan)
   if (arm) addSpearArm(L, { skin: SK, gold: GL, crest: RD });
-  return merge(L);
+  return indexed(merge(L));
 }
 /** REVISI v30: bidang wajah prajurit (kepala y 1.66 di lokal badan) — satu geometri dipakai bersama */
 export const WAR_FACE = faceDecalGeometry(warriorHeadShape(1.66), FACE_CELL.warrior);
@@ -663,7 +672,7 @@ export function guardLegGeo() {
   put(L, cyl(0.075, 0.06, 0.55, 12), SK, [0, 0.3 - GUARD_HIP, 0]);
   put(L, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [0, 0.04 - GUARD_HIP, 0.04]);
   put(L, cyl(0.085, 0.075, 0.2, 12), 0x5a3a20, [0, 0.16 - GUARD_HIP, 0]);
-  return merge(L);
+  return indexed(merge(L));
 }
 
 // ---------------------------------------------------------------- KERETA KUDA
