@@ -1,5 +1,6 @@
 // ARENA LATIHAN (bukan story) — panel lobby, papan damage di layar, dan cincin Energi Ea Gilgamesh.
 import { useEffect, useRef, useState } from "react";
+import { TELEPORT_SPOTS } from "./urukCivic";
 import { L } from "./i18nGame";
 import { useSettings } from "./settings";
 import {
@@ -15,6 +16,7 @@ import {
   Home,
   LogOut,
   Map as MapIcon,
+  MapPin,
   Moon,
   RefreshCw,
   RotateCcw,
@@ -56,6 +58,7 @@ import {
   practiceSkill,
   practiceTele,
   practiceTime,
+  practiceTeleport,
 } from "./Game";
 import { withLoading } from "./loading";
 
@@ -737,6 +740,33 @@ function TimeSkipPanel({ hour, onPick, onClose }: { hour: number; onPick: (h: nu
     </div>
   );
 }
+function TeleportPanel({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
+  return (
+    <div className="explore-time pointer-events-auto absolute z-30 w-[13.5rem] rounded-xl border border-amber-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl backdrop-blur-sm">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="flex items-center gap-1 font-display text-[10px] font-black tracking-[0.14em] text-amber-200 uppercase">
+          <MapPin className="size-3" /> {L("Teleport Uruk")}
+        </span>
+        <button type="button" onClick={onClose} className="rounded px-1 text-[11px] text-primary-foreground/60 hover:text-primary-foreground" aria-label={L("Tutup")}>
+          ✕
+        </button>
+      </div>
+      <div className="flex flex-col gap-1">
+        {TELEPORT_SPOTS.map((sp) => (
+          <button
+            key={sp.id}
+            type="button"
+            onClick={() => onPick(sp.id)}
+            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-[10px] font-bold transition-colors ${sp.group === "home" ? "border-emerald-300/40 bg-emerald-950/60 text-emerald-100 hover:bg-emerald-900/70" : "border-primary-foreground/15 bg-primary-foreground/5 text-primary-foreground/90 hover:border-amber-300/60 hover:bg-amber-950/50"}`}
+          >
+            {sp.group === "home" ? <Home className="size-3 shrink-0 text-emerald-300" /> : <MapPin className="size-3 shrink-0 text-amber-300" />}
+            <span>{L(sp.label)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   useSettings((st) => st.lang);
   // REVISI v26: peta mini di KIRI ATAS (dulu kanan → menabrak tombol skill di HP landscape). 3 mode: dunia → dekat → sembunyi
@@ -749,6 +779,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   const [socialOpen, setSocialOpen] = useState(false);
   // REVISI v39: tombol kecil LOMPAT WAKTU — pemain memilih sendiri jam tujuan
   const [timeOpen, setTimeOpen] = useState(false);
+  const [teleOpen, setTeleOpen] = useState(false);
   const guideOn = useBriefKey(cv?.guide ? `${cv.guide.name}|${cv.summon ? 1 : 0}` : null, 5000);
   const nearOn = useBriefKey(cv?.near ? cv.near.name : null, 3000);
   const relOn = useBriefKey(cv?.rel ? `${cv.rel.name}|${cv.rel.stage}|${cv.rel.p}|${cv.rel.mood ?? ""}` : null, 3800);
@@ -807,10 +838,25 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             type="button"
             aria-label={L("Lompat waktu")}
             title={L("Lompat waktu")}
-            onClick={() => setTimeOpen((v) => !v)}
+            onClick={() => {
+              setTimeOpen((v) => !v);
+              setTeleOpen(false);
+            }}
             className={`pointer-events-auto flex items-center rounded-lg border px-1 py-0.5 transition-colors ${timeOpen ? "border-sky-300 bg-sky-900/80 text-sky-100" : "border-primary-foreground/25 bg-ink/65 text-primary-foreground/85 hover:border-sky-300/70"}`}
           >
             <Clock className="size-3" />
+          </button>
+          <button
+            type="button"
+            aria-label={L("Teleport Uruk")}
+            title={L("Teleport Uruk")}
+            onClick={() => {
+              setTeleOpen((v) => !v);
+              setTimeOpen(false);
+            }}
+            className={`pointer-events-auto flex items-center rounded-lg border px-1 py-0.5 transition-colors ${teleOpen ? "border-amber-300 bg-amber-900/80 text-amber-100" : "border-primary-foreground/25 bg-ink/65 text-primary-foreground/85 hover:border-amber-300/70"}`}
+          >
+            <MapPin className="size-3" />
           </button>
           {cv.house && (
             <span className="flex items-center rounded-lg border border-emerald-300/40 bg-ink/65 px-1 py-0.5 text-emerald-200">
@@ -845,6 +891,15 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             setTimeOpen(false);
           }}
           onClose={() => setTimeOpen(false)}
+        />
+      )}
+      {cv && teleOpen && (
+        <TeleportPanel
+          onPick={(id) => {
+            practiceTeleport(id);
+            setTeleOpen(false);
+          }}
+          onClose={() => setTeleOpen(false)}
         />
       )}
       <div className="explore-map pointer-events-auto absolute z-20 flex items-start gap-1.5">
