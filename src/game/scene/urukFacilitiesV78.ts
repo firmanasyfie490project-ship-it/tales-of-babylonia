@@ -53,7 +53,7 @@ function ctx(
   const at = (u: number, t: number) => W.toWorld(...W.facPoint(F, u, t));
   return {
     F,
-    B: frameWriter(L, at, CITY_ROT - F.a, kit),
+    B: frameWriter(L, at, CITY_ROT - F.a, kit, {}), // REVISI v80: tekstur HD otomatis
     BB: frameWriter(LB, at, CITY_ROT - F.a),
     fires,
     extra,
