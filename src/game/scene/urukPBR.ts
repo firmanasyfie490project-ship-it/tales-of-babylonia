@@ -30,7 +30,15 @@ export type PK =
   | "cedar"
   | "relief"
   | "reliefB"
-  | "plant";
+  | "plant"
+  // REVISI v80: tekstur NETRAL (abu-abu terang) → warna diambil dari tint benda, detail HD dari tekstur
+  | "plaster"
+  | "plank"
+  | "weave"
+  | "thatch"
+  | "stone"
+  | "leaf"
+  | "mosaic";
 interface Spec {
   /** meter per satu ulangan tekstur */
   tile: number;
@@ -52,6 +60,13 @@ const SPEC: Record<PK, Spec> = {
   relief: { tile: 1, big: false, normal: 1.6, metal: 0, env: 0.9 },
   reliefB: { tile: 1, big: false, normal: 1.6, metal: 0, env: 0.9 },
   plant: { tile: 2, big: false, normal: 0.9, metal: 0, env: 0.1 },
+  plaster: { tile: 3, big: false, normal: 0.75, metal: 0, env: 0.12 },
+  plank: { tile: 1.6, big: false, normal: 0.9, metal: 0, env: 0.15 },
+  weave: { tile: 0.6, big: false, normal: 0.6, metal: 0, env: 0.08 },
+  thatch: { tile: 1.4, big: false, normal: 1.1, metal: 0, env: 0.05 },
+  stone: { tile: 3, big: false, normal: 1.0, metal: 0, env: 0.12 },
+  leaf: { tile: 1.5, big: false, normal: 1.0, metal: 0, env: 0.08 },
+  mosaic: { tile: 0.9, big: false, normal: 1.2, metal: 0, env: 0.5 },
 };
 
 // ------------------------------------------------------------------ derau berulang (tileable)
@@ -555,6 +570,205 @@ function genRelief(N: number, bull = false): Buf {
   return B;
 }
 
+// ------------------------------------------------------------------ REVISI v80: TEKSTUR NETRAL HD (diwarnai tint benda)
+//  Nilai warna ±200–245 (abu-abu hangat) → tint 0xd2b48a tetap terbaca d2b48a, tapi kini dengan detail plester,
+//  serat kayu, anyaman kain, ikatan alang-alang, balok batu & dedaunan. Dibuat SEKALI per kualitas (512 / 256 px).
+const gray = (v: number, warm = 0): RGB => [v + warm, v + warm * 0.4, v - warm * 0.6];
+/** plester lumpur / kapur: bekas sapuan sendok, butir halus, retak rambut & serpih jerami */
+function genPlaster(N: number): Buf {
+  const B = buf(N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = x / N,
+        v = y / N;
+      const g = fbm(u, v, 6, 3, 81),
+        fine = vn(u * 220, v * 220, 220, 82),
+        trowel = 0.5 + 0.5 * Math.sin((u * 5 + v * 3 + g * 2.4) * PI * 2);
+      const crack = Math.pow(
+        1 - Math.abs(Math.sin((u * 2.2 - v * 1.4 + fbm(u, v, 12, 2, 83) * 1.6) * PI * 2)),
+        40,
+      );
+      const straw = vn(u * 90, v * 30, 90, 84) > 0.93 ? 1 : 0;
+      let c = 226 + (g - 0.5) * 34 + (fine - 0.5) * 14 + trowel * 6 - crack * 60;
+      c = Math.max(120, Math.min(250, c));
+      const col = straw ? mix3(gray(c, 4), [232, 206, 140], 0.45) : gray(c, 4);
+      setPx(
+        B,
+        y * N + x,
+        col,
+        0.55 + (g - 0.5) * 0.18 + trowel * 0.05 - crack * 0.35 + fine * 0.03,
+        0.86 + fine * 0.1,
+      );
+    }
+  return B;
+}
+/** papan kayu: 5 bilah per ulangan, serat memanjang, mata kayu, celah gelap & paku */
+function genPlank(N: number): Buf {
+  const B = buf(N);
+  const NP = 5;
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = x / N,
+        v = y / N;
+      const pl = Math.floor(u * NP),
+        pu = u * NP - pl;
+      const hb = hash(pl, 3, 91);
+      const vv = v + hb * 3.1;
+      const kx = (pu - 0.5) * 3,
+        ky = ((((vv * 2.3) % 1) + 1) % 1) - 0.5;
+      const knot = hb > 0.55 ? Math.exp(-(kx * kx + ky * ky * 9) * 14) : 0;
+      const grain =
+        0.5 + 0.5 * Math.sin((pu * 7 + fbm(u, vv, 3, 3, pl + 92) * 5 + knot * 6) * PI * 2 + vv * 2);
+      const fine = vn(u * 300, v * 40, 300, 93);
+      const px = N / NP,
+        lw = Math.max(1.2, N / 300);
+      const gap = Math.min(pu, 1 - pu) * px < lw ? 1 : 0;
+      const nail = Math.hypot((pu - 0.5) * px, (((v * 4) % 1) - 0.5) * (N / 4)) < lw * 1.3 ? 1 : 0;
+      let c = 214 + (hb - 0.5) * 30 - grain * 34 + fine * 14 - knot * 70;
+      if (gap) c = 70;
+      if (nail) c = 110;
+      setPx(
+        B,
+        y * N + x,
+        gray(Math.max(50, Math.min(248, c)), 6),
+        gap ? 0.1 : 0.6 + grain * 0.12 - knot * 0.1 + fine * 0.03,
+        gap ? 0.95 : 0.72 + grain * 0.12,
+      );
+    }
+  return B;
+}
+/** kain tenun: lungsin & pakan selang-seling, benang kasar, sedikit belang celup */
+function genWeave(N: number): Buf {
+  const B = buf(N);
+  const T = 48;
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = x / N,
+        v = y / N;
+      const cu = u * T,
+        cv = v * T;
+      const iu = Math.floor(cu),
+        iv = Math.floor(cv);
+      const over = (iu + iv) % 2 === 0;
+      const fu = cu - iu,
+        fv = cv - iv;
+      const th = over ? Math.sin(fv * PI) : Math.sin(fu * PI);
+      const slub = vn(u * 24, v * 300, 24, 101);
+      const dye = fbm(u, v, 3, 2, 102);
+      const c = 196 + th * 44 + (slub - 0.5) * 16 + (dye - 0.5) * 18;
+      setPx(B, y * N + x, gray(Math.min(250, c), 3), 0.35 + th * 0.5, 0.92);
+    }
+  return B;
+}
+/** atap alang-alang / buluh: ikatan helai vertikal berlapis, ujung berjenjang, tali pengikat */
+function genThatch(N: number): Buf {
+  const B = buf(N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = x / N,
+        v = y / N;
+      const strand = vn(u * 160, v * 6, 160, 111),
+        strand2 = vn(u * 340, v * 10, 340, 112);
+      const row = (v * 6) % 1;
+      const tie = Math.abs(row - 0.08) < 0.012 ? 1 : 0;
+      const shade = smooth(0.0, 0.9, row);
+      const c = 160 + strand * 60 + strand2 * 30 - (1 - shade) * 40 - tie * 50;
+      setPx(
+        B,
+        y * N + x,
+        gray(Math.max(80, Math.min(245, c)), 8),
+        0.3 + strand * 0.4 + shade * 0.25 - tie * 0.2,
+        0.95,
+      );
+    }
+  return B;
+}
+/** balok batu potong (netral): baris balok bervariasi, nat cekung, pori & aus */
+function genStone(N: number): Buf {
+  const B = buf(N);
+  const R = blockRows(5, 0.2, 0.42, 121);
+  const m = Math.max(1.2, N / 380);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const i = y * N + x,
+        c = blockCell(x, y, N, 5, R);
+      const hb = hash(c.id, 2, 122),
+        g = fbm(x / N, y / N, 10, 3, 123),
+        fine = vn((x / N) * 260, (y / N) * 260, 260, 124);
+      if (c.e < m) {
+        setPx(B, i, gray(120, 2), 0.12, 0.96);
+        continue;
+      }
+      const v = 214 + (hb - 0.5) * 34 + (g - 0.5) * 30 + (fine - 0.5) * 16;
+      setPx(
+        B,
+        i,
+        gray(Math.min(248, v), 3),
+        0.55 + 0.3 * smooth(m, m + N / 160, c.e) + (g - 0.5) * 0.12 + fine * 0.04,
+        0.85 + fine * 0.1,
+      );
+    }
+  return B;
+}
+/** dedaunan rapat (pagar tanaman, rumput, rambatan anggur) — netral, diwarnai hijau oleh tint */
+function genLeaf(N: number): Buf {
+  const B = buf(N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = x / N,
+        v = y / N;
+      const g = fbm(u, v, 10, 3, 131),
+        leaf = vn(u * 70, v * 70, 70, 132),
+        leaf2 = vn(u * 150, v * 150, 150, 133);
+      const k = smooth(0.45, 0.8, leaf) * 0.6 + smooth(0.5, 0.85, leaf2) * 0.4;
+      const c = 150 + k * 90 + (g - 0.5) * 40;
+      setPx(B, y * N + x, gray(Math.min(245, c), 0), 0.25 + k * 0.6, 0.9);
+    }
+  return B;
+}
+/** MOSAIK KERUCUT URUK (Eanna): ribuan kepala kerucut tanah liat merah · hitam · putih membentuk zigzag & belah ketupat */
+function genMosaic(N: number): Buf {
+  const B = buf(N);
+  const C = 24,
+    cell = N / C;
+  const RED: RGB = hex(0xb0402a),
+    BLK: RGB = hex(0x2a2420),
+    WHT: RGB = hex(0xeee4cc);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const row = Math.floor(y / cell),
+        off = row % 2 ? 0.5 : 0;
+      const cx = x / cell + off,
+        col = ((Math.floor(cx) % C) + C) % C;
+      const fu = cx - Math.floor(cx) - 0.5,
+        fv = y / cell - row - 0.5;
+      const r = Math.hypot(fu, fv);
+      // pola: zigzag (baris 0–11) & belah ketupat (baris 12–23)
+      let k: number;
+      if (row < 12) k = (col + Math.abs((row % 6) - 3)) % 6 < 3 ? 0 : 1;
+      else {
+        const d = Math.abs(((col + 0.5) % 8) - 4) + Math.abs(((row + 0.5) % 8) - 4);
+        k = d < 2.5 ? 2 : d < 4.2 ? 0 : 1;
+      }
+      const base = k === 0 ? RED : k === 1 ? WHT : BLK;
+      const n = vn((x / N) * 200, (y / N) * 200, 200, 141);
+      if (r > 0.44) {
+        setPx(B, y * N + x, mix3(hex(0x6a5a48), [40, 34, 28], n * 0.4), 0.1, 0.96);
+        continue;
+      }
+      const dome = Math.sqrt(Math.max(0, 1 - (r / 0.44) ** 2));
+      const col3 = mix3(base, [255, 250, 240], Math.max(0, dome - 0.85) * 0.8);
+      setPx(
+        B,
+        y * N + x,
+        mix3(col3, [0, 0, 0], (1 - dome) * 0.25 + n * 0.06),
+        0.3 + dome * 0.65,
+        0.45 + n * 0.2,
+      );
+    }
+  return B;
+}
+
 const GEN: Record<PK, (N: number) => Buf> = {
   brick: genBrick,
   sand: genSand,
@@ -568,6 +782,13 @@ const GEN: Record<PK, (N: number) => Buf> = {
   relief: (N) => genRelief(N),
   reliefB: (N) => genRelief(N, true),
   plant: genPlant,
+  plaster: genPlaster,
+  plank: genPlank,
+  weave: genWeave,
+  thatch: genThatch,
+  stone: genStone,
+  leaf: genLeaf,
+  mosaic: genMosaic,
 };
 
 // ------------------------------------------------------------------ Buf → DataTexture (warna sRGB, normal, roughness/metalness)
@@ -708,6 +929,7 @@ export class PBRKit {
     r: V3 = ZV,
     s: V3 | number = 1,
     keepUV = false,
+    keepColor = false,
   ) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     geo.dispose();
@@ -719,14 +941,16 @@ export class PBRKit {
     if (!g.getAttribute("normal")) g.computeVertexNormals();
     const pos = g.getAttribute("position") as THREE.BufferAttribute,
       n = pos.count;
-    _c.set(tint);
-    const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      col[i * 3] = _c.r;
-      col[i * 3 + 1] = _c.g;
-      col[i * 3 + 2] = _c.b;
+    if (!keepColor || !g.getAttribute("color")) {
+      _c.set(tint);
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        col[i * 3] = _c.r;
+        col[i * 3 + 1] = _c.g;
+        col[i * 3 + 2] = _c.b;
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     if (!keepUV || !g.getAttribute("uv"))
       g.setAttribute("uv", new THREE.BufferAttribute(projUV(pos, SPEC[k].tile), 2));
     for (const key of Object.keys(g.attributes))
@@ -749,6 +973,18 @@ export class PBRKit {
     this.lists.clear();
     return out;
   }
+}
+/** REVISI v80: beri UV proyeksi meter (untuk mesh bergerak yang memakai pbrMaterial langsung, mis. lambung perahu).
+ *  Geometri harus non-indexed (hasil merge()). */
+export function pbrUV(k: PK, g: THREE.BufferGeometry) {
+  g.setAttribute(
+    "uv",
+    new THREE.BufferAttribute(
+      projUV(g.getAttribute("position") as THREE.BufferAttribute, SPEC[k].tile),
+      2,
+    ),
+  );
+  return g;
 }
 /** UV proyeksi kotak per segitiga di sumbu kota (f, y, s), dalam satuan ulangan tekstur */
 function projUV(pos: THREE.BufferAttribute, tile: number) {
