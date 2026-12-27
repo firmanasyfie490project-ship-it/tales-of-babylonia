@@ -12,16 +12,122 @@ const { CITY_ROT } = W;
 void CITY_ROT;
 export type FrameWriter = ReturnType<typeof frameWriter>;
 
+/** REVISI v80 — HD OTOMATIS: kotak & benda berwarna polos dipetakan ke material PBR bertekstur menurut warnanya
+ *  (kayu → papan, lumpur/kapur → plester, batu → balok batu, kain berwarna & kain tipis → anyaman tenun, hijau →
+ *  dedaunan, emas/perunggu → logam tempa). Benda KECIL (< 0,2 m) tetap warna polos & masuk daftar DETAIL (Ld) yang
+ *  disembunyikan saat jauh → grafis naik, beban HP justru turun. */
+export interface HDOpts {
+  /** daftar geometri detail kecil (warna polos, disembunyikan saat pemain jauh) */
+  Ld?: THREE.BufferGeometry[];
+}
+const _bb = new THREE.Box3(),
+  _sz = new THREE.Vector3(),
+  _hc = new THREE.Color(),
+  _hsl = { h: 0, s: 0, l: 0 };
+const GOLDS = new Set([
+  0xe0b048, 0xe8bc58, 0xd8a848, 0xd8a838, 0xf6d070, 0xf2cb6b, 0xc89a48, 0xe0a83a,
+]);
+const BRONZES = new Set([0xb07a3a, 0xc0903a, 0xb8863a, 0xa07028, 0xb08840, 0xd89a3a]);
+const CLOTHS = new Set([0xd6c094, 0xece2cc, 0xd8ccb0, 0xd8c49a, 0xc8bc98, 0xd8c8a0]);
+/** warna air, kaca menyala, cahaya → biarkan polos (bukan bahan bangunan) */
+const KEEP = new Set([
+  0x3a8ab8, 0x1a3a4a, 0xcfe8f4, 0xffca72, 0xffd890, 0x22160c, 0x1e120a, 0x2a1a10, 0x3a2414,
+]);
+/** REVISI v80: hanya geometri TERTUTUP yang boleh ke material PBR satu sisi (FrontSide) — bidang, mangkuk setengah
+ *  bola & silinder terbuka tetap di material polos dua sisi (tidak ada permukaan yang "hilang" dilihat dari belakang) */
+export function closedGeo(g: THREE.BufferGeometry) {
+  const P =
+    (g as THREE.BufferGeometry & { parameters?: Record<string, number | boolean> }).parameters ??
+    {};
+  const full = (v: unknown, m: number) => v === undefined || (v as number) >= m - 1e-4;
+  switch (g.type) {
+    case "BoxGeometry":
+    case "TorusGeometry":
+    case "IcosahedronGeometry":
+    case "OctahedronGeometry":
+    case "DodecahedronGeometry":
+    case "ExtrudeGeometry":
+      return true;
+    case "CylinderGeometry":
+    case "ConeGeometry":
+      return !P["openEnded"] && full(P["thetaLength"], Math.PI * 2);
+    case "SphereGeometry":
+      return (
+        full(P["phiLength"], Math.PI * 2) && !P["thetaStart"] && full(P["thetaLength"], Math.PI)
+      );
+    default:
+      return false;
+  }
+}
+/** ukuran terbesar geometri (m) */
+export function geoSize(g: THREE.BufferGeometry) {
+  g.computeBoundingBox();
+  _bb.copy(g.boundingBox!).getSize(_sz);
+  return { max: Math.max(_sz.x, _sz.y, _sz.z), min: Math.min(_sz.x, _sz.y, _sz.z) };
+}
+/** jenis tekstur HD untuk warna `col` (null = tetap warna polos) */
+export function hdKind(col: number, size: { max: number; min: number }, isBox = true): PK | null {
+  if (KEEP.has(col)) return null;
+  if (GOLDS.has(col)) return "gold";
+  if (BRONZES.has(col)) return "bronze";
+  _hc.setHex(col).getHSL(_hsl, THREE.SRGBColorSpace); // HSL dalam ruang sRGB (sesuai warna yang ditulis)
+  const { h, s, l } = _hsl;
+  const thin = size.min < 0.07 && size.max > 0.5;
+  if (l < 0.07) return null;
+  if (s > 0.7 && l > 0.5) return null; // cahaya / bara / lentera menyala
+  // hijau: pagar tanaman, rumput, rambatan
+  if (h > 0.17 && h < 0.45 && s > 0.2) return "leaf";
+  // kain berwarna (merah, biru, ungu, toska, oranye terang) — tipis = kain, tebal biru = bata glasir
+  if (s > 0.42 && (h < 0.04 || h > 0.5 || (h > 0.04 && h < 0.13 && l > 0.42 && s > 0.62))) {
+    if (!thin && isBox && h > 0.55 && h < 0.7) return "lapis";
+    return "weave";
+  }
+  // kayu (coklat gelap–sedang)
+  if (h >= 0.03 && h <= 0.13 && l < 0.46) return "plank";
+  // karung, wol & kain krem
+  if (CLOTHS.has(col)) return "weave";
+  // kain polos / karung / wol tipis
+  if (thin && l > 0.6) return "weave";
+  // batu abu-abu hangat (saturasi rendah)
+  if (s < 0.22 && l >= 0.35) return "stone";
+  // lumpur, kapur, tanah liat, pasir
+  if (h >= 0.02 && h <= 0.17) return "plaster";
+  return null;
+}
+/** tint untuk jenis berwarna sendiri (lapis/emas/perunggu): dekatkan ke putih supaya warna tekstur tetap terbaca */
+export function hdTint(k: PK, col: number) {
+  if (k === "gold" || k === "bronze") return 0xfff4e0;
+  if (k === "lapis") return _hc.setHex(col).lerp(new THREE.Color(0xffffff), 0.55).getHex();
+  return col;
+}
+
 /** penulis kotak & benda pada kerangka lokal (u maju, t samping) yang diputar `yaw` di titik dunia `at(u,t)` */
 export function frameWriter(
   L: THREE.BufferGeometry[],
   at: (u: number, t: number) => [number, number],
   yaw: number,
   kit?: PBRKit,
+  hd?: HDOpts,
 ) {
   const Q = (u: number, t: number, y: number): V3 => {
     const [x, z] = at(u, t);
     return [x, y, z];
+  };
+  /** REVISI v80: salurkan benda ke tekstur HD / daftar detail / warna polos */
+  const emit = (g: THREE.BufferGeometry, col: number, p: V3) => {
+    if (hd && kit) {
+      const sz = geoSize(g);
+      if (sz.max < 0.2 && hd.Ld) {
+        put(hd.Ld, g, col, p);
+        return;
+      }
+      const k = sz.max >= 0.2 && closedGeo(g) ? hdKind(col, sz, g.type === "BoxGeometry") : null;
+      if (k) {
+        kit.add(k, g, hdTint(k, col), p);
+        return;
+      }
+    }
+    put(L, g, col, p);
   };
   return {
     Q,
@@ -53,11 +159,16 @@ export function frameWriter(
       if (rx) g.rotateX(rx);
       if (rz) g.rotateZ(rz);
       g.rotateY(yaw);
-      put(L, g, col, Q(u, t, y));
+      emit(g, col, Q(u, t, y));
     },
     geo(g: THREE.BufferGeometry, u: number, t: number, y: number, col: number, rx = 0, rz = 0) {
       if (rx) g.rotateX(rx);
       if (rz) g.rotateZ(rz);
+      g.rotateY(yaw);
+      emit(g, col, Q(u, t, y));
+    },
+    /** REVISI v80: benda selalu warna polos (lampu menyala, air, terpal bergantian) */
+    flat(g: THREE.BufferGeometry, u: number, t: number, y: number, col: number) {
       g.rotateY(yaw);
       put(L, g, col, Q(u, t, y));
     },
