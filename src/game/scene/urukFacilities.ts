@@ -1417,7 +1417,7 @@ export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[
   anim.push((t) => {
     const hr = civicView.hour,
       me = civicView.me;
-    const on = hr >= 0 && civicView.home === 0 && me[0] < 1400;
+    const on = hr >= 0 && civicView.home === 0 && me[0] < W.POCKET_X0;
     const nearA =
       (hx - me[0]) ** 2 + (hz - me[1]) ** 2 < STAFF_R2 ||
       (gx - me[0]) ** 2 + (gz - me[1]) ** 2 < STAFF_R2;
