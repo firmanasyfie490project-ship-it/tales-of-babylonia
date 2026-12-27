@@ -44,43 +44,9 @@ import {
   slabTexture,
 } from "./urukTextures";
 
-/** REVISI v22: MATERIAL BANGUNAN KOTA HD — tembok, gerbang, menara, rumah & lapak dulu warna polos (Lambert tanpa
- *  tekstur). Kini warna tiap kotak dikalikan pola BATA LUMPUR triplanar (sumbu dunia, 2.4 m per ulangan) → bata, nat &
- *  retak terlihat dari dekat, memudar halus dari jauh (tanpa kedip moiré). Satu material, tanpa UV → tetap ringan. */
-/** REVISI v23: diekspor → jembatan Eufrat juga bertekstur bata HD */
-export function cityBrickMat() {
-  const tex = brickDetailTexture();
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  if (!tex) return m;
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms["uBrick"] = { value: tex };
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vBkP;\nvarying vec3 vBkN;")
-      .replace(
-        "#include <project_vertex>",
-        "#include <project_vertex>\nvBkP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvBkN = normalize(mat3(modelMatrix) * objectNormal);",
-      );
-    sh.fragmentShader = sh.fragmentShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nuniform sampler2D uBrick;\nvarying vec3 vBkP;\nvarying vec3 vBkN;",
-      )
-      .replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-        {
-          vec3 an = abs(normalize(vBkN));
-          float top = step(max(an.x, an.z), an.y);
-          vec2 uvB = top > 0.5 ? vBkP.xz * 0.3 : (an.x > an.z ? vBkP.zy : vBkP.xy) * 0.4167;
-          float bk = texture2D(uBrick, uvB).r * 1.22;
-          float fade = clamp(1.0 - distance(vBkP, cameraPosition) / 260.0, 0.0, 1.0);
-          diffuseColor.rgb *= mix(1.0, bk, fade * mix(0.9, 0.35, top));
-        }`,
-      );
-  };
-  m.customProgramCacheKey = () => "uruk-city-brick-v22";
-  return m;
-}
+/** REVISI v75: material bata kota dipindah ke ./urukBrickMat (dipakai juga oleh barak tanpa memuat seluruh kota) */
+export { cityBrickMat } from "./urukBrickMat";
+import { cityBrickMat } from "./urukBrickMat";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -696,28 +662,101 @@ export function buildUrukCity(
           [0, CITY_ROT, PI / 4],
         );
     }
-    // gerbang belakang
+    // REVISI v75 — GERBANG SAMPING kini bergaya GERBANG ISHTAR (versi lebih kecil, skala 0,78): menara kembar berglasir
+    //  lazuardi, pita & relief banteng/naga emas-putih, gerigi bertingkat, lengkung emas, obor besar — satu jeruji besi.
     for (const g of W.GATES) {
       if (g.main) continue;
-      const ca = Math.cos(g.a),
-        sa = Math.sin(g.a);
+      const k = 0.78,
+        ca = Math.cos(g.a),
+        sa = Math.sin(g.a),
+        RY: V3 = [0, yawL(g.a), 0];
+      /** titik dunia di kerangka gerbang: u = radial dari pusat tembok (+ keluar), l = lateral */
+      const Pg = (u: number, l: number, y: number) =>
+        P(ca * (W.WALL_R + u) - sa * l, sa * (W.WALL_R + u) + ca * l, y);
+      const gb = (u: number, l: number, y0: number, wl: number, h: number, du: number, col: number) =>
+        put(L, new THREE.BoxGeometry(wl, h, du), col, Pg(u, l, y0 + h / 2), RY);
+      const TW = 13.5 * k,
+        TH = 29 * k,
+        TD = 14 * k,
+        LT = 13.3; // bawah ambang (tinggi bukaan)
       for (const sd of [-1, 1]) {
-        const off = g.w + 4,
-          fc = ca * W.WALL_R - sa * off * sd,
-          sc = sa * W.WALL_R + ca * off * sd;
-        put(L, new THREE.BoxGeometry(10, 24, 10), 0xb08758, P(fc, sc, CY + 11.5), [
-          0,
-          yawL(g.a),
-          0,
-        ]);
-        put(L, new THREE.BoxGeometry(10.5, 0.9, 10.5), 0x2456b8, P(fc, sc, CY + 19.5), [
-          0,
-          yawL(g.a),
-          0,
-        ]);
+        const sc = sd * (g.w + TW / 2 - 0.55);
+        gb(0, sc, CY - 0.5, TW, TH, TD, LAP);
+        gb(0, sc, CY - 0.5, TW + 0.6, 1.5, TD + 0.5, 0x8a6c48); // alas batu
+        for (const hy of [4.4, 9.0, 13.6, 18.2]) gb(0, sc, CY + hy, TW + 0.3, 0.4, TD + 0.3, GLD);
+        // relief banteng & naga (2 baris × 2) di muka luar & dalam
+        for (const face of [1, -1])
+          for (let row = 0; row < 2; row++)
+            for (let q = 0; q < 2; q++) {
+              const lOff = sc + (q - 0.5) * 4.2,
+                y = CY + 6.6 + row * 4.6,
+                u = face * (TD / 2 + 0.08);
+              const c = row % 2 ? WHT : GLD;
+              put(L, new THREE.BoxGeometry(2.2, 1.05, 0.16), c, Pg(u, lOff, y), RY);
+              put(L, new THREE.BoxGeometry(0.5, 0.66, 0.16), c, Pg(u, lOff + 1.25, y + 0.52), RY);
+              for (const lg of [-0.75, 0.75])
+                put(L, new THREE.BoxGeometry(0.22, 0.7, 0.16), c, Pg(u, lOff + lg, y - 0.8), RY);
+              put(
+                L,
+                new THREE.BoxGeometry(row % 2 ? 0.9 : 0.15, row % 2 ? 0.18 : 0.5, 0.16),
+                c,
+                Pg(u, lOff + (row % 2 ? -1.4 : 1.5), y + (row % 2 ? 0.35 : 1.0)),
+                [0, yawL(g.a), row % 2 ? 0.6 : 0.5],
+              );
+            }
+        // gerigi bertingkat Babilonia
+        for (let q = 0; q < 5; q++) {
+          const l2 = sc + (q - 2) * 2.0;
+          for (const uu of [TD / 2 - 0.8, -TD / 2 + 0.8]) {
+            gb(uu, l2, CY - 0.5 + TH, 1.3, 1.1, 1.1, WHT);
+            gb(uu, l2, CY - 0.5 + TH + 1.1, 0.75, 0.75, 0.75, WHT);
+          }
+        }
+        // obor besar di muka luar & dalam
+        for (const face of [1, -1]) {
+          const [x, y, z] = Pg(face * (TD / 2 + 1.0), sd * (g.w + 1.1), CY + 6.2);
+          put(L, new THREE.BoxGeometry(0.6, 0.6, 0.6), 0x5a4024, [x, y - 0.6, z], RY);
+          put(L, cyl(0.6, 0.3, 0.5, 10), GLD, [x, y, z]);
+          addFire(group, anim, x, y + 0.3, z, 2.0, false);
+        }
       }
-      rbox(g.a, W.WALL_R, CY + 13, g.w * 2 + 1, 7, 9, 0xa88058);
-      rbox(g.a, W.WALL_R + 4.55, CY + 14.2, g.w * 2 - 1, 1.1, 0.2, 0x2456b8);
+      // ambang & lengkung gerbang
+      gb(0, 0, CY + LT, g.w * 2 + 0.2, TH - 0.5 - LT, TD - 1.4, LAP2);
+      for (const hy of [LT + 0.2, LT + 4.6]) gb(0, 0, CY + hy, g.w * 2 + 0.5, 0.4, TD - 1.0, GLD);
+      for (const uu of [TD / 2 - 0.62, -TD / 2 + 0.62]) {
+        put(L, new THREE.TorusGeometry(g.w, 0.5, 6, 28, PI), GLD, Pg(uu, 0, CY + LT - g.w), RY);
+        for (const sd of [-1, 1]) gb(uu, sd * g.w, CY, 0.8, LT - g.w, 0.8, GLD);
+        for (let q = -3; q <= 3; q++)
+          put(
+            L,
+            new THREE.BoxGeometry(0.75, 0.75, 0.16),
+            q % 2 ? WHT : GLD,
+            Pg(uu + Math.sign(uu) * 0.1, q * 1.5, CY + LT + 2.4),
+            [0, yawL(g.a), PI / 4],
+          );
+      }
+    }
+    // REVISI v75 — POS JAGA kecil di balik Gerbang Ishtar (malam: 2 penjaga gerbang berjaga di sini)
+    for (const b of W.GATE_BOOTHS) {
+      const s0 = b.s,
+        f0 = b.f,
+        w = b.hs * 2,
+        d = b.hf * 2;
+      box(f0, s0, CY, w + 0.3, 0.3, d + 0.3, 0x8a6c48);
+      box(f0, s0, CY + 0.3, w, 2.6, d, 0xc8a47a);
+      box(f0, s0, CY + 1.1, w + 0.04, 0.22, d + 0.04, LAP);
+      box(f0, s0, CY + 2.9, w + 0.6, 0.22, d + 0.6, 0x6a4a2a);
+      box(f0, s0, CY + 3.12, w + 0.4, 0.1, d + 0.4, GLD);
+      for (const e of [-1, 1]) for (const q of [-1, 1]) box(f0 + e * (d / 2 - 0.25), s0 + q * (w / 2 - 0.25), CY + 3.22, 0.4, 0.4, 0.4, WHT);
+      // jendela jaga menghadap jalan prosesi + ambang kayu
+      const fs = s0 - b.sd * (w / 2 + 0.02);
+      box(f0, fs, CY + 1.5, 0.04, 0.9, 1.6, 0x2a1a10);
+      box(f0, fs - b.sd * 0.03, CY + 1.42, 0.12, 0.1, 1.9, 0x7a5432);
+      // pintu masuk dari sisi menara (+f)
+      box(f0 + d / 2 + 0.02, s0, CY + 0.3, 1.0, 2.0, 0.04, 0x2a1a10);
+      const [x, y, z] = P(f0 - d / 2 - 0.2, s0 - b.sd * (w / 2 - 0.2), CY + 2.3);
+      put(L, cyl(0.12, 0.08, 0.2, 8), 0x8a6a3a, [x, y, z]);
+      addFire(group, anim, x, y + 0.15, z, 0.8, false);
     }
   }
 
@@ -766,19 +805,15 @@ export function buildUrukCity(
         );
       return merge(Lg);
     };
-    type Leaf = { m: THREE.Mesh; y0: number; up: number; shutAtNight: boolean; cur: number };
+    type Leaf = { m: THREE.Mesh; y0: number; up: number; g: (typeof W.GATES)[number]; cur: number };
     const leaves: Leaf[] = [];
     for (const g of W.GATES) {
       const ca = Math.cos(g.a),
         sa = Math.sin(g.a);
-      const parts: [number, number][] = g.main
-        ? [[0, g.w * 2 - 0.3]]
-        : [
-            [-g.w / 2, g.w - 0.2],
-            [g.w / 2, g.w - 0.2],
-          ];
-      const h = g.main ? 17.2 : 12.8,
-        up = g.main ? 12 : 7.2;
+      // REVISI v75: SEMUA gerbang satu jeruji selebar gerbang (1 arah, seperti Gerbang Ishtar)
+      const parts: [number, number][] = [[0, g.w * 2 - 0.3]];
+      const h = g.main ? 17.2 : 13.4,
+        up = g.main ? 12 : 9;
       for (const [lat, w] of parts) {
         const m = new THREE.Mesh(leafGeo(w, h), iron);
         const [x, y, z] = P(ca * W.WALL_R - sa * lat, sa * W.WALL_R + ca * lat, CY);
@@ -786,7 +821,7 @@ export function buildUrukCity(
         m.rotation.set(0, yawL(g.a), 0);
         m.name = g.main ? "uruk-gate-iron-main" : "uruk-gate-iron-side";
         group.add(m);
-        leaves.push({ m, y0: y, up, shutAtNight: g.main || lat * W.SIDE_GATE_SHUT > 0, cur: 1 });
+        leaves.push({ m, y0: y, up, g, cur: 1 });
       }
     }
     let lt = -1;
@@ -795,7 +830,8 @@ export function buildUrukCity(
       lt = t;
       const shut = W.gateNightAt(civicView.hour);
       for (const L of leaves) {
-        const want = shut && L.shutAtNight ? 0 : 1;
+        // malam: gerbang utama & gerbang samping biasa turun penuh, gerbang nelayan terangkat separuh
+        const want = W.gateLift(L.g, shut);
         if (L.cur === want) continue;
         // jeruji besi turun/naik perlahan (± 4 detik)
         L.cur =
@@ -1549,6 +1585,7 @@ export function buildUrukCity(
   //      baru dibangun saat Jelajah Uruk dimulai; di Arena Enkidu hanya Uruk bagian depan tanpa tanda kehidupan kota.
   let life: UrukLife | null = null;
   let explore: THREE.Group | null = null;
+  const exploreQueue: (() => void)[] = [];
   // REVISI PERFORMA: mesh gabungan seluas kota & instans sawah/palem dipotong per petak 120 m → hanya petak di layar digambar
   const lodCells: LodCells = [];
   // REVISI v24: petak lebih kecil (160 m mesh / 90 m instans, ambang 12 rb segitiga) → bangunan, kebun & sawah di
@@ -1571,17 +1608,23 @@ export function buildUrukCity(
         if (backL.length) explore.add(new THREE.Mesh(merge(backL), cityBrickMat()));
         buildThroneHallInterior(explore, anim, detail);
         splitForCulling(explore, { cell: 200, icell: 110, minTris: 20000 }, lodCells);
-        // REVISI v28: interior rumah pribadi (2 tier) di kantong terpisah — tidak ikut dipotong petak LOD kota
-        explore.add(buildHomeInteriors(anim));
-        // REVISI v71: Balai Pemerintahan istana 2 lantai (pengadilan & perpustakaan · administrasi & perbendaharaan)
-        explore.add(buildGovInteriors(anim, detail));
-        // REVISI v74: ruang dalam rumah sakit (kantong terpisah, tampil hanya saat pemain di dalam)
-        explore.add(buildHospitalInterior(anim, detail).group);
-        explore.add(buildGovDoorGuards(anim));
         group.add(explore);
-      }
+        // REVISI v75 (KELANCARAN): ruang-ruang dalam berat dulu dibangun SEKALIGUS dalam satu frame saat pertama kali
+        //  masuk area jelajah (+ warga kota di frame yang sama) → game "nyendat" ±1 detik. Kini dibangun BERTAHAP, satu
+        //  bagian per frame (semua ruang dalam ini tersembunyi sampai pemain masuk lewat layar transisi).
+        const ex = explore;
+        exploreQueue.push(
+          // REVISI v28: interior rumah pribadi (2 tier) di kantong terpisah — tidak ikut dipotong petak LOD kota
+          () => ex.add(buildHomeInteriors(anim)),
+          // REVISI v71: Balai Pemerintahan istana 2 lantai
+          () => ex.add(buildGovInteriors(anim, detail)),
+          // REVISI v74: ruang dalam rumah sakit (kantong terpisah, tampil hanya saat pemain di dalam)
+          () => ex.add(buildHospitalInterior(anim, detail).group),
+          () => ex.add(buildGovDoorGuards(anim)),
+        );
+      } else if (exploreQueue.length && near) exploreQueue.shift()!();
       if (explore) explore.visible = near;
-      if (near && !life) {
+      if (near && !life && explore && exploreQueue.length === 0) {
         life = createUrukLife(detail);
         group.add(life.group);
       }
