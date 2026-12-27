@@ -1548,6 +1548,33 @@ export function buildUrukCity(
     }
   }
 
+  // ================================================================ REVISI v77: HALAMAN BERSAMA BLOK RUMAH
+  //  satu petak teratur di tengah tiap blok rumah panjang: lantai tanah dipadatkan, bingkai bata rendah, 2 pohon kurma
+  //  & bangku batu (dulu halaman kosong acak per rumah tanpa isi)
+  {
+    const yardCap = Math.round(LY.yards.length * (detail > 0.7 ? 1 : 0.5));
+    LY.yards.forEach((y, i) => {
+      const cf = Math.cos(y.yaw),
+        sn = Math.sin(y.yaw);
+      const at = (du: number, dv: number) => [y.f + cf * du - sn * dv, y.s + sn * du + cf * dv] as const;
+      ybox(y.f, y.s, CY - 0.28, y.w - 0.4, 0.32, y.d - 0.4, y.yaw, 0xa88a62);
+      for (const e of [-1, 1]) {
+        const [bf, bs] = at(0, e * (y.w / 2 - 0.35));
+        ybox(bf, bs, CY - 0.1, 0.3, 0.45, y.d - 0.6, y.yaw, 0x9c7a52);
+      }
+      const [kf, ks] = at(-y.d / 2 + 0.4, 0);
+      ybox(kf, ks, CY - 0.1, y.w - 0.6, 0.45, 0.3, y.yaw, 0x9c7a52);
+      const [bf, bs] = at(y.d / 2 - 1.2, 0);
+      ybox(bf, bs, CY, 1.6, 0.42, 0.5, y.yaw, 0xc4b08a);
+      if (i >= yardCap) return;
+      for (const e of [-1, 1]) {
+        const [pf, ps] = at(-0.4, e * Math.min(1.8, y.w / 4));
+        const [px, , pz] = P(pf, ps, 0);
+        swayP.add(px, CY - 0.2, pz, 6.5 + ((i * 7 + (e > 0 ? 3 : 0)) % 5) * 0.5, r, detail > 0.7 ? 0.8 : 0.6);
+      }
+    });
+  }
+
   // ================================================================ AULA SINGGASANA (puncak istana)
   // REVISI URUK HD v3: aula monumental berdepan terbuka (tiang lazuardi bergalur, mozaik, relief, permadani, anglo dupa)
   // REVISI URUK HD v6: cangkang luar + atap/mahkota selalu (terlihat dari arena); INTERIOR hanya saat Jelajah Uruk
