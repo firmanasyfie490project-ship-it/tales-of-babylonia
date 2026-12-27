@@ -83,10 +83,13 @@ describe("REVISI v75 — rumah sakit", () => {
     expect(W.govAt(...tele!)).toBeNull();
     expect(W.exploreFloor(...tele!)).toBeLessThan(W.CY + 0.5);
   });
-  it("ruang ranjang IGD luar padat (tidak bisa ditembus), gerbang IGD di pagar halaman terbuka", () => {
+  it("serambi IGD terbuka bisa dimasuki langsung (ranjang & pagar samping tetap padat), gerbang IGD terbuka", () => {
     const F = W.facilities().find((q) => q.id === "hospital")!;
     const at = (u: number, t: number) => W.exploreFloor(...W.toWorld(...W.facPoint(F, u, t)));
-    expect(at(-2, -21)).toBe(W.BLOCK);
+    expect(at(-2, -21)).toBeLessThan(W.CY + 0.5); // lantai tengah serambi IGD terbuka
+    expect(at(-5.8, -21)).toBeLessThan(W.CY + 0.5); // bukaan masuk IGD bebas
+    expect(at(-0.5, -25.2)).toBe(W.BLOCK); // ranjang IGD padat
+    expect(at(-5.8, -24.5)).toBe(W.BLOCK); // pagar rendah samping padat
     expect(at(-15.3, -21)).toBeLessThan(W.CY + 0.5);
     expect(at(-15.3, -10)).toBe(W.BLOCK);
   });
