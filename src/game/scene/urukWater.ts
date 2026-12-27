@@ -444,7 +444,7 @@ function buildCityBridges(K: PBRKit, T: Tri, group: THREE.Group, anim: ((t: numb
     }
     eg.deleteAttribute("normal");
     eg.deleteAttribute("uv");
-    const ng = eg.toNonIndexed();
+    const ng = eg.index ? eg.toNonIndexed() : eg.clone(); // ExtrudeGeometry sudah non-indexed → tanpa peringatan
     eg.dispose();
     ng.computeVertexNormals();
     // ExtrudeGeometry: arah lilitan berubah bila matriks membalik (lf×af) → pastikan muka menghadap keluar
