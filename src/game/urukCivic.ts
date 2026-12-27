@@ -37,6 +37,7 @@ import {
   toWorld,
   urukLayout,
   harborFrame,
+  harborPoint,
   setBoatRide,
   boatRide,
   boatDock,
@@ -1837,7 +1838,7 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (G === HOSP_ROOM) {
       if (at(G.exitAt, 2.8)) o.push({ id: "hosp:out", label: "KELUAR RUMAH SAKIT" });
       // REVISI v75: pintu IGD → serambi Gawat Darurat di luar gedung
-      if (at(HOSP_ER.exitAt, 2.4)) o.push({ id: "hosp:erout", label: "KELUAR LEWAT PINTU IGD" });
+      if (at(HOSP_ER.exitAt, 2.4)) o.push({ id: "hosp:erout", label: "KELUAR KE SERAMBI IGD" });
       return o;
     }
     if (at(G.stairAt, 2.8))
@@ -1862,7 +1863,7 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (near(D.at, x, z, D.r)) o.push({ id: "hosp:in", label: "MASUK RUMAH SAKIT URUK" });
     // REVISI v75: serambi IGD terbuka di luar gedung — masuk langsung ke ruang Gawat Darurat
     const E = hospErDoor();
-    if (near(E.at, x, z, E.r)) o.push({ id: "hosp:erin", label: "MASUK IGD (GAWAT DARURAT)" });
+    if (near(E.at, x, z, E.r)) o.push({ id: "hosp:erin", label: "MASUK RAWAT INAP (DARI IGD)" });
   }
   // REVISI v74: gerbang kota ditutup malam — beri tahu pemain di depan gerbang utama
   if (gateNightAt(civicHour(c))) {
@@ -2072,8 +2073,8 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
       to: govWorld(HOSP_ROOM, sp.u, sp.v),
       yaw: govYaw(sp.du, sp.dv),
       moved: false,
-      fade: "Memasuki IGD Rumah Sakit Uruk…",
-      banner: "GAWAT DARURAT (IGD) — RUMAH SAKIT URUK",
+      fade: "Memasuki Rawat Inap dari IGD…",
+      banner: "RAWAT INAP — RUMAH SAKIT URUK",
     };
     return null;
   }
@@ -2727,4 +2728,78 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   // REVISI v28: tidur & duduk kini di kasur / kursi dalam rumah → tikar luar tidak dipakai lagi
   V.rest = c.mode !== "walk" && !c.home ? { x, z, yaw, sleep: c.mode === "sleep" } : null;
   V.cast = c.work?.kind === "fish" ? fishCast(x, z) : null;
+}
+
+/** REVISI v76: daftar tujuan TELEPORT cepat di Uruk (rumah pribadi & tempat-tempat penting) */
+export interface TeleportSpot {
+  id: string;
+  label: string;
+  group: "home" | "city";
+}
+export const TELEPORT_SPOTS: readonly TeleportSpot[] = [
+  { id: "home", label: "Rumah Firman", group: "home" },
+  { id: "hospital", label: "Rumah Sakit / IGD", group: "city" },
+  { id: "market", label: "Pasar Utama", group: "city" },
+  { id: "harbor", label: "Pelabuhan Eufrat", group: "city" },
+  { id: "gate", label: "Gerbang Ishtar", group: "city" },
+  { id: "palace", label: "Istana Gilgamesh", group: "city" },
+  { id: "gov", label: "Balai Pemerintahan", group: "city" },
+  { id: "temple", label: "Kuil Agung Anu", group: "city" },
+  { id: "barracks", label: "Barak Prajurit", group: "city" },
+];
+/** Teleportasi aman ke tempat tujuan (memakai transisi halus, menaruh pemain di titik tanah yang bisa dipijak). */
+export function civicTeleport(c: CivicState, id: string): string | null {
+  if (c.trans || c.punish) return null;
+  const P = civicPlaces();
+  const facFront = (fid: string, u: number, t: number): [number, number] | null => {
+    const F = facilities().find((q) => q.id === fid);
+    return F ? W2(facPoint(F, u, t)) : null;
+  };
+  let target: [number, number] | null = null;
+  let yaw = 0;
+  let name = id;
+  if (id === "home") {
+    const useLux = c.lux || !c.house;
+    const d = useLux ? P.doorLux : P.door;
+    target = W2(d);
+    name = useLux ? "Rumah Firman (Mewah)" : "Rumah Firman";
+  } else if (id === "hospital") {
+    target = facFront("hospital", -17.5, -21);
+    name = "Rumah Sakit / IGD";
+  } else if (id === "market") {
+    target = W2(settle((MARKET_AVE.f0 + MARKET_AVE.f1) / 2, 0));
+    name = "Pasar Utama Uruk";
+  } else if (id === "harbor") {
+    const H = harborFrame();
+    target = harborPoint(H.quay.u0 + 3.5, 2.1);
+    name = "Pelabuhan Eufrat";
+  } else if (id === "gate") {
+    target = W2(P.gateIn);
+    name = "Gerbang Ishtar";
+  } else if (id === "palace") {
+    target = W2(settle(MOAT.o + 6, 0));
+    name = "Istana Gilgamesh";
+  } else if (id === "gov") {
+    target = W2(settle(ADMIN.f1 + 4, (ADMIN.s0 + ADMIN.s1) / 2));
+    name = "Balai Pemerintahan";
+  } else if (id === "temple") {
+    target = W2(settle(TEMPLE.stair.f0 + 4, TEMPLE.s));
+    name = "Kuil Agung Anu";
+  } else if (id === "barracks") {
+    target = facFront("barracks", -18, 0);
+    name = "Barak Prajurit";
+  }
+  if (!target) return null;
+  c.home = 0;
+  c.mode = "walk";
+  c.trans = {
+    t: 0,
+    home: 0,
+    to: target,
+    yaw,
+    moved: false,
+    fade: `Teleport ke ${name}…`,
+    banner: name.toUpperCase(),
+  };
+  return name;
 }
