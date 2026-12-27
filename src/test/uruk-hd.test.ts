@@ -61,11 +61,12 @@ describe("Uruk HD v3", () => {
 describe("Uruk HD v4", () => {
   it("lantai jelajah di ladang & tepi sungai sama dengan tanah yang digambar (karakter tidak tenggelam)", () => {
     for (const [f, s] of [
-      [330, 60],
-      [360, 0],
-      [250, -40],
-      [400, 30],
-      [262, 120],
+      // REVISI TAHAP 1: titik uji diskalakan ×1.22 (tembok 290, sungai 365, dataran 440)
+      [402, 73],
+      [438, 0],
+      [304, -49],
+      [487, 37],
+      [319, 146],
     ] as const) {
       const [x, z] = W.toWorld(f, s);
       const fl = W.exploreFloor(x, z);
