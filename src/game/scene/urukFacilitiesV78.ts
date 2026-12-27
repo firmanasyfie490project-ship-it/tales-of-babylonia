@@ -2,8 +2,7 @@
 //  · LUMBUNG & GUDANG DISTRIBUSI (kavling "lumbung", antara kanal timur & gerbang samping kanan): 4 lumbung bundar
 //    berkubah, gudang distribusi panjang berdermaga muat, loket jatah & upah warga beratap kain (antrean warga), bal wol,
 //    karung gandum, rak guci, palung kuda. 3 KERETA KUDA pengantar bergiliran (lumbung → Kedai Bir / Bengkel / Pasar Gerbang)
-//  · KEDAI BIR NINKASI (kavling "kedai-malam", di antara Pasar Gerbang & lumbung): rumah seduh, aula kedai, meja bar,
-//    panggung penari beratap kain dengan 3 PENARI berpakaian tari tertutup, 2 pemusik, 10 meja bundar penuh warga
+//  · (REVISI v79: Kedai Bir Ninkasi pindah & dibangun ulang di urukFacilitiesV79.ts — kavling ini kini Pos Bea Cukai)
 //  · KAWASAN BENGKEL KERAJINAN (kavling "pandai-besi", di sebelah lumbung): 3 bengkel bersekat — tembikar, tenun &
 //    celup kain, pandai logam — masing-masing bergerbang & berpapan nama sendiri
 //  KELANCARAN: semua benda statis digabung per material (beberapa draw call per fasilitas), NPC & kereta hanya
@@ -14,8 +13,8 @@ import * as W from "../urukWorld";
 import { civicView } from "../urukCivic";
 import { buildStaff, type StaffGroup, type StaffSpec } from "./urukGovStaff";
 import { PBRKit } from "./urukPBR";
-import { facSign, facStaff, facYaw, frameWriter, wallTorch, type FrameWriter } from "./facKit";
-import { DANCER_STYLES, dancerRig, type DancerRig } from "./urukDancer";
+import { facSign, facStaff, frameWriter, wallTorch, type FrameWriter } from "./facKit";
+import { buildFacilitiesV79 } from "./urukFacilitiesV79";
 import { merge, put } from "./oasisKit";
 
 const { CY, CITY_ROT } = W;
@@ -94,28 +93,30 @@ function walls(
       B.box(b.u, b.t, CY + b.h - 0.5, wt + 0.06, 0.3, du + 0.06, LAPIS);
       for (let k = 0; k < 5; k++)
         B.geo(sph(0.07, 8, 6), b.u - b.hu - 0.02, b.t - 0.3 + k * 0.15, CY + b.h - 0.5, GOLD);
-      B.box(b.u, b.t, CY + b.h + 0.1, wt + 0.3, 0.2, du + 0.3, GOLD);
-      B.geo(cyl(0.34, 0.2, 0.36, 12), b.u, b.t, CY + b.h + 0.38, 0x8a6a3a);
-      C.fires.push(B.Q(b.u, b.t, CY + b.h + 0.66));
+      // REVISI v79: kepala pilar berlis emas (dulu mangkuk api di puncak pilar TERBAKAR menembus balok gapura)
+      B.box(b.u, b.t, CY + b.h + 0.08, wt + 0.3, 0.16, du + 0.3, GOLD);
+      B.box(b.u, b.t, CY + b.h - 0.12, wt + 0.18, 0.24, du + 0.18, 0xe0ceaa);
+      // obor dinding di muka pilar (menghadap jalan lingkar luar)
+      wallTorch(B, C.fires, b.u - b.hu, b.t, CY + 2.35);
     }
   }
-  // gapura: balok lintang cedar + papan nama bertulisan menghadap jalan lingkar luar
+  // gapura: balok lintang cedar BERTUMPU di atas kedua pilar (REVISI v79: dulu melayang ±0.8 m di atas pilar),
+  //  ambang batu di lantai gerbang, papan nama bertiang di atas balok menghadap jalan lingkar luar
   for (const g of gates) {
-    const hy = CY + 4.5;
-    B.pbox("cedar", -15.3, g.t, hy, g.w * 2 + 2.2, 0.5, 0.8, 0x9a6a3a);
-    B.box(-15.3, g.t, hy + 0.32, g.w * 2 + 2.6, 0.14, 1.0, GOLD);
-    facSign(
-      F,
-      C.extra,
-      -15.74,
-      g.t,
-      hy + 0.95,
-      Math.min(8, g.w * 2 + 0.6),
-      1.25,
-      g.name,
-      g.sub,
-      g.bg,
+    const posts = F.solids.filter(
+      (b) => b.kind === "gpost" && b.u < -14 && Math.abs(b.t - g.t) < g.w + 1.5,
     );
+    const top = CY + (posts[0]?.h ?? 3.5);
+    const len = g.w * 2 + 2.1;
+    B.pbox("cedar", -15.3, g.t, top + 0.25, len, 0.5, 1.0, 0x9a6a3a);
+    B.box(-15.3, g.t, top + 0.56, len + 0.2, 0.12, 1.1, GOLD);
+    B.box(-15.82, g.t, top + 0.25, len - 0.2, 0.18, 0.04, LAPIS);
+    B.pbox("pave", -15.3, g.t, CY + 0.03, g.w * 2, 0.06, 1.0, 0xd8ccb0);
+    const sw = Math.min(8, g.w * 2 + 0.6),
+      sy = top + 0.62 + 0.7;
+    for (const e of [-1, 1])
+      B.box(-15.3, g.t + e * (sw / 2 - 0.4), sy - 0.1, 0.12, 1.4, 0.12, WOOD2);
+    facSign(F, C.extra, -15.78, g.t, sy, sw, 1.25, g.name, g.sub, g.bg);
   }
 }
 /** jalan masuk berpaving dari tepi jalan lingkar luar ke gerbang (u −15.5 … −21.6) */
@@ -357,286 +358,8 @@ export function granaryStaff(F: W.Facility) {
   return { day, always };
 }
 
-// =========================================================================================== KEDAI BIR
-function table(B: FrameWriter, u: number, t: number) {
-  B.geo(cyl(0.88, 0.9, 0.08, 22), u, t, CY + 0.76, 0xa8703e);
-  B.geo(new THREE.TorusGeometry(0.88, 0.035, 5, 22).rotateX(PI / 2), u, t, CY + 0.76, 0x7a4a24);
-  B.geo(cyl(0.16, 0.26, 0.72, 10), u, t, CY + 0.36, WOOD2);
-  // 4 bangku bundar
-  for (let k = 0; k < 4; k++) {
-    const a = PI / 4 + (k * PI) / 2,
-      su = u + Math.cos(a) * 1.22,
-      st = t + Math.sin(a) * 1.22;
-    B.geo(cyl(0.24, 0.2, 0.42, 12), su, st, CY + 0.21, WOOD);
-    B.geo(cyl(0.26, 0.26, 0.05, 12), su, st, CY + 0.44, 0x9a2a2a);
-  }
-  // kendi bir besar bersedotan buluh, mangkuk kurma & roti
-  B.geo(cyl(0.16, 0.22, 0.42, 14), u, t, CY + 1.01, CLAY);
-  B.geo(cyl(0.11, 0.16, 0.08, 14), u, t, CY + 1.26, 0x9a5a30);
-  for (let k = 0; k < 3; k++)
-    B.geo(
-      cyl(0.006, 0.006, 0.9, 4),
-      u + (k - 1) * 0.04,
-      t,
-      CY + 1.5,
-      0xd8c088,
-      0.35 * (k - 1),
-      0.3,
-    );
-  B.geo(
-    new THREE.SphereGeometry(0.18, 12, 6, 0, TAU, PI / 2, PI / 2),
-    u + 0.45,
-    t - 0.3,
-    CY + 0.98,
-    0xc8a070,
-  );
-  for (let k = 0; k < 5; k++)
-    B.geo(
-      sph(0.04, 6, 4),
-      u + 0.45 + Math.cos(k) * 0.08,
-      t - 0.3 + Math.sin(k) * 0.08,
-      CY + 0.86,
-      0x5a2a1a,
-    );
-  B.geo(cyl(0.16, 0.16, 0.05, 12), u - 0.4, t + 0.38, CY + 0.83, 0xd8a860);
-}
-function buildTavern(C: Ctx) {
-  const { B, BB, F } = C;
-  B.pbox("pave", 0, 0, CY + 0.005, 60.4, 0.03, 30.8, 0xe2cca4);
-  B.pbox("pave", -6, 0, CY + 0.0225, 9, 0.045, 18.6, 0xf0dcb4);
-  approach(C, 0, 9);
-  walls(C, 0x9a2a2a, [
-    {
-      t: 0,
-      w: 4.5,
-      name: "KEDAI BIR NINKASI",
-      sub: "bir jelai · musik · tari",
-      bg: ["#a8302a", "#5e1812"],
-    },
-  ]);
-  // RUMAH SEDUH & AULA KEDAI
-  for (const kind of ["brew", "thall"] as const)
-    for (const b of solid(F, kind)) {
-      const wt = b.ht * 2,
-        du = b.hu * 2,
-        fu = b.u - b.hu - 0.03;
-      BB.box(b.u, b.t, CY + b.h / 2, wt, b.h, du, kind === "brew" ? MUD2 : MUD);
-      B.box(b.u, b.t, CY + 0.4, wt + 0.1, 0.8, du + 0.1, STONE);
-      B.box(b.u, b.t, CY + b.h - 0.6, wt + 0.05, 0.34, du + 0.05, kind === "brew" ? 0x7a5a2a : RED);
-      B.box(b.u, b.t, CY + b.h + 0.12, wt + 0.8, 0.24, du + 0.8, WOOD2);
-      for (let a = -b.ht + 0.6; a < b.ht - 0.4; a += 1.3)
-        B.box(b.u - b.hu, b.t + a, CY + b.h + 0.45, 0.7, 0.42, 0.5, 0xe0ceaa);
-      const doors = kind === "brew" ? [-4, 4] : [-5, 0, 5];
-      for (const d of doors) {
-        B.box(fu, b.t + d, y0 + 1.25, 1.7, 2.5, 0.06, 0x24160c);
-        B.box(fu - 0.05, b.t + d, y0 + 2.6, 2.2, 0.24, 0.14, WOOD);
-        for (const e of [-1, 1])
-          B.box(fu - 0.05, b.t + d + e * 0.95, y0 + 1.25, 0.18, 2.5, 0.14, WOOD);
-      }
-      if (kind === "thall") {
-        // lantai atas: jendela berkisi & balkon kayu menghadap halaman, deret lentera
-        for (let a = -b.ht + 1.6; a < b.ht - 1; a += 2.4) {
-          B.box(fu, b.t + a, CY + 4.6, 1.0, 1.2, 0.06, 0x2a1a10);
-          for (let k = -1; k <= 1; k++)
-            B.box(fu - 0.04, b.t + a + k * 0.3, CY + 4.6, 0.05, 1.2, 0.05, WOOD);
-        }
-        B.pbox("cedar", fu - 0.75, b.t, CY + 3.5, wt - 1, 0.14, 1.5, 0x9a6a3a);
-        for (let a = -b.ht + 0.9; a < b.ht - 0.5; a += 0.5)
-          B.box(fu - 1.45, b.t + a, CY + 4.0, 0.06, 0.9, 0.06, WOOD2);
-        B.box(fu - 1.45, b.t, CY + 4.45, wt - 1, 0.08, 0.1, WOOD);
-        for (let a = -b.ht + 1; a < b.ht; a += 2.9)
-          B.geo(cyl(0.09, 0.09, 3.5, 8), fu - 1.4, b.t + a, CY + 1.75, LOG);
-        facSign(F, C.extra, fu - 0.1, b.t, CY + 5.9, 6.4, 0.9, "AULA KEDAI", "Ninkasi · dewi bir", [
-          "#a8302a",
-          "#5e1812",
-        ]);
-      } else {
-        // cerobong tungku seduh
-        for (const d of [-6, 6]) {
-          BB.box(b.u + 1.5, b.t + d, CY + b.h + 1.2, 1.1, 2.4, 1.1, MUD2);
-          B.box(b.u + 1.5, b.t + d, CY + b.h + 2.45, 1.3, 0.14, 1.3, STONE);
-        }
-        facSign(
-          F,
-          C.extra,
-          fu - 0.1,
-          b.t,
-          CY + 5.5,
-          6.4,
-          0.9,
-          "RUMAH SEDUH BIR",
-          "jelai · kurma · madu",
-          ["#7a5a2a", "#3e2a12"],
-        );
-      }
-      for (const d of doors) wallTorch(B, C.fires, fu, b.t + d + 1.5, CY + 2.6);
-    }
-  // PANGGUNG PENARI beratap kain, tirai belakang merah berbordir emas, tangga depan
-  const S = W.TAVERN_STAGE;
-  B.pbox("cedar", (S.u0 + S.u1) / 2, 0, CY + S.h / 2, S.t * 2, S.h, S.u1 - S.u0, 0xa8703e);
-  B.box(S.u0 - 0.03, 0, CY + S.h - 0.07, S.t * 2 + 0.02, 0.14, 0.06, GOLD);
-  for (let a = -S.t + 0.5; a < S.t; a += 1.0)
-    B.box(S.u0 - 0.04, a, CY + 0.25, 0.42, 0.18, 0.04, a % 2 ? LAPIS : RED);
-  for (const b of solid(F, "drape")) {
-    B.box(b.u, b.t, CY + 0.6 + 2.0, b.ht * 2, 4.0, 0.12, 0x8a1a22);
-    for (let a = -b.ht + 0.4; a < b.ht; a += 0.8)
-      B.box(b.u - 0.08, b.t + a, CY + 2.6, 0.1, 4.0, 0.08, 0x6a1018);
-    for (let a = -b.ht + 0.8; a < b.ht; a += 1.6)
-      B.geo(sph(0.12, 8, 6), b.u - 0.12, b.t + a, CY + 3.8, GOLD);
-    B.box(b.u - 0.1, b.t, CY + 4.55, b.ht * 2, 0.2, 0.14, GOLD);
-    B.pbox("cedar", b.u, b.t, CY + 0.3, b.ht * 2, 0.6, b.hu * 2, 0x7a4a24);
-  }
-  for (const b of solid(F, "spost")) {
-    B.geo(cyl(0.16, 0.2, b.h, 10), b.u, b.t, CY + b.h / 2, 0x9a6a3a);
-    B.geo(new THREE.TorusGeometry(0.19, 0.04, 5, 12).rotateX(PI / 2), b.u, b.t, CY + 1.0, GOLD);
-    B.geo(cyl(0.3, 0.18, 0.3, 12), b.u, b.t, CY + b.h + 0.15, 0x8a6a3a);
-    C.fires.push(B.Q(b.u, b.t, CY + b.h + 0.42));
-  }
-  {
-    // atap kain panggung bergaris (miring ke depan) + rumbai
-    let i = 0;
-    for (let t = -S.t; t < S.t - 0.01; t += 1, i++)
-      B.box(
-        (S.u0 + 14.8) / 2,
-        t + 0.5,
-        CY + 4.85,
-        1.0,
-        0.05,
-        14.8 - S.u0 + 0.4,
-        i & 1 ? 0xf0dcb0 : 0xb0303a,
-        0.06,
-      );
-    for (let t = -S.t; t <= S.t; t += 0.35) B.box(S.u0 - 0.2, t, CY + 4.68, 0.05, 0.32, 0.03, GOLD);
-  }
-  // tangga panggung di kedua sisi depan
-  for (const e of [-1, 1])
-    for (let k = 0; k < 2; k++)
-      B.pbox(
-        "cedar",
-        S.u0 - 0.25 - k * 0.3,
-        e * (S.t - 1.2),
-        CY + 0.12 + k * 0.0,
-        1.4,
-        0.24,
-        0.3,
-        0x9a6a3a,
-      );
-  // bangku pemusik di panggung
-  for (const sd of [-1, 1]) {
-    B.geo(cyl(0.24, 0.2, 0.42, 12), 11.6, sd * 5.4, CY + S.h + 0.21, WOOD);
-    B.geo(cyl(0.26, 0.26, 0.05, 12), 11.6, sd * 5.4, CY + S.h + 0.44, 0x2a5aa0);
-  }
-  // MEJA BAR & RAK GUCI BIR
-  for (const b of solid(F, "bar")) {
-    B.pbox("cedar", b.u, b.t, CY + b.h - 0.06, b.ht * 2 + 0.3, 0.12, b.hu * 2 + 0.3, 0x9a5a2a);
-    BB.box(b.u, b.t, CY + (b.h - 0.12) / 2, b.ht * 2, b.h - 0.12, b.hu * 2, MUD2);
-    B.box(b.u - b.hu - 0.01, b.t, CY + 0.7, b.ht * 2, 0.14, 0.03, RED);
-    for (let a = -b.ht + 0.8; a < b.ht; a += 1.6) {
-      B.geo(cyl(0.12, 0.15, 0.3, 12), b.u + 0.2, b.t + a, CY + b.h + 0.15, CLAY);
-      B.geo(cyl(0.06, 0.05, 0.14, 10), b.u - 0.25, b.t + a + 0.5, CY + b.h + 0.07, 0xc88a52);
-    }
-  }
-  for (const b of solid(F, "jarshelf")) {
-    for (const hy of [0.05, 0.75, 1.45])
-      B.pbox("cedar", b.u, b.t, CY + hy, b.ht * 2, 0.08, b.hu * 2, 0x8a5a2a);
-    for (let a = -b.ht + 0.5; a < b.ht; a += 0.65)
-      for (const hy of [0.1, 0.8, 1.5])
-        B.geo(
-          cyl(0.2, 0.14, 0.55, 12),
-          b.u,
-          b.t + a,
-          CY + hy + 0.3,
-          (a * 7) % 2 > 1 ? CLAY : 0x9a5a32,
-        );
-  }
-  for (const [u, t] of W.TAVERN_TABLES) table(B, u, t);
-  for (const b of solid(F, "jars"))
-    for (let k = 0; k < 7; k++)
-      B.geo(
-        cyl(0.28, 0.2, 0.95, 12),
-        b.u - 0.6 + (k % 3) * 0.6,
-        b.t - 0.8 + Math.floor(k / 3) * 0.8,
-        CY + 0.48,
-        CLAY,
-      );
-  for (const b of solid(F, "lamp")) {
-    B.geo(cyl(0.1, 0.14, b.h, 8), b.u, b.t, CY + b.h / 2, 0x3a3634);
-    B.geo(cyl(0.34, 0.2, 0.3, 12), b.u, b.t, CY + b.h + 0.15, 0x8a6a3a);
-    C.fires.push(B.Q(b.u, b.t, CY + b.h + 0.4));
-  }
-  // untaian lentera di atas halaman (dari tembok depan ke panggung)
-  for (const e of [-1, 1])
-    for (let k = 0; k < 9; k++) {
-      const u = -13 + k * 2.1,
-        t = e * 10.5;
-      B.geo(
-        sph(0.16, 8, 6),
-        u,
-        t,
-        CY + 3.6 - Math.sin((k / 8) * PI) * 0.6,
-        k % 2 ? 0xf0b040 : 0xe86a3a,
-      );
-    }
-}
-export function tavernStaff(F: W.Facility) {
-  const always: StaffSpec[] = [];
-  const S = W.TAVERN_STAGE,
-    sy = CY + S.h;
-  const add = (
-    u: number,
-    t: number,
-    y: number,
-    du: number,
-    dt: number,
-    k: StaffSpec["kind"],
-    sit: boolean,
-    a: StaffSpec["act"],
-    prop?: StaffSpec["prop"],
-  ) => {
-    facStaff(F, always, u, t, y, du, dt, k, sit, a);
-    if (prop) always[always.length - 1]!.prop = prop;
-  };
-  // pemusik (kecapi & rebana) duduk di panggung
-  add(11.6, 5.4, sy - 0.03, -1, 0, "musician", true, "play");
-  add(11.6, -5.4, sy - 0.03, -1, 0, "musician", true, "drum");
-  // pembuat bir di balik meja bar, satu mengaduk tong seduh
-  add(3.7, -23, y0, -1, 0, "brewer", false, "gesture", "cup");
-  add(3.7, -16, y0, -1, 0, "brewer", false, "stir", "paddle");
-  // pengunjung di depan meja bar
-  add(0.1, -24.5, y0, 1, 0, "drinker", false, "drink", "cup");
-  add(0.2, -19.2, y0, 1, 0.2, "drinkerF", false, "drink", "cup");
-  add(0.1, -14, y0, 1, 0, "drinker", false, "gesture", "cup");
-  // penonton berdiri di depan panggung bertepuk tangan
-  for (const [t, k] of [
-    [-4.2, "drinker"],
-    [-1.4, "drinkerF"],
-    [1.4, "drinker"],
-    [4.2, "drinkerF"],
-  ] as const)
-    add(1.6, t, y0, 1, -t * 0.08, k, false, "clap");
-  // warga duduk di meja bundar: 2–3 per meja, bergantian pria & wanita, bersulang & bercengkerama
-  W.TAVERN_TABLES.forEach(([u, t], i) => {
-    const n = i % 3 === 0 ? 3 : 2;
-    for (let k = 0; k < n; k++) {
-      const a = PI / 4 + ((k + i) % 4) * (PI / 2),
-        su = u + Math.cos(a) * 1.22,
-        st = t + Math.sin(a) * 1.22;
-      add(
-        su,
-        st,
-        y0 - 0.05,
-        u - su,
-        t - st,
-        (i + k) % 2 ? "drinkerF" : "drinker",
-        true,
-        (i + k) % 3 === 2 ? "gesture" : "drink",
-        (i + k) % 3 === 2 ? undefined : "cup",
-      );
-    }
-  });
-  for (const sd of [-1, 1]) add(-14.1, sd * 3.4, y0, -1, 0, "guard", false, "spear");
-  return { always };
-}
+// REVISI v79: KEDAI BIR NINKASI dipindah ke Kavling Cadangan Timur & dibangun ulang di urukFacilitiesV79.ts
+//  (kavling lamanya kini Pos Bea Cukai & Penimbangan Barang)
 
 // =========================================================================================== BENGKEL KERAJINAN
 function buildCrafts(C: Ctx) {
@@ -660,7 +383,7 @@ function buildCrafts(C: Ctx) {
     })),
   );
   // ---- TEMBIKAR
-  B.box(4, -24, CY + 0.025, 23, 0.02, 20, 0xb8885a);
+  B.box(3.05, -24, CY + 0.025, 23.5, 0.02, 24.1, 0xb8885a);
   for (const b of solid(F, "kiln")) {
     const R = 2.6;
     BB.geo(cyl(R, R * 1.1, 1.6, 26), b.u, b.t, CY + 0.8, MUD2);
@@ -732,7 +455,7 @@ function buildCrafts(C: Ctx) {
         k % 2 ? CLAY : 0xa86a3a,
       );
   // ---- TENUN & CELUP
-  B.box(4, 0, CY + 0.025, 23, 0.02, 23.4, 0xc0a07a);
+  B.box(3.05, 0, CY + 0.025, 23.5, 0.02, 24.1, 0xc0a07a);
   {
     // balai tenun beratap ilalang di atas 6 tiang
     for (const b of solid(F, "wpost")) B.geo(cyl(0.16, 0.2, b.h, 8), b.u, b.t, CY + b.h / 2, LOG);
@@ -795,7 +518,7 @@ function buildCrafts(C: Ctx) {
     }
   }
   // ---- PANDAI LOGAM
-  B.box(4, 24, CY + 0.025, 23, 0.02, 23.4, 0x8a7a64);
+  B.box(3.05, 24, CY + 0.025, 23.5, 0.02, 24.1, 0x8a7a64);
   for (const b of solid(F, "smithy")) {
     const wt = b.ht * 2,
       du = b.hu * 2,
@@ -911,8 +634,140 @@ export function craftStaff(F: W.Facility) {
   add(day, 1.2, 22.6, y0, 0, 1, "smith", false, "hold", "tongs");
   add(day, -5.6, 30, y0, 0, 1, "citizen", false, "gesture");
   for (const z of W.CRAFT_ZONES)
-    add(always, -14.1, z.t + W.CRAFT_GATE_W - 0.6, y0, -1, 0, "guard", false, "spear");
+    // REVISI v79: penjaga berdiri DI LUAR gerbang di samping pilar (dulu di dalam bukaan gerbang, tombak menembus pilar)
+    add(always, -16.7, z.t + W.CRAFT_GATE_W + 1.8, y0, -1, 0, "guard", false, "spear");
   return { day, always };
+}
+
+// =========================================================================================== REVISI v79: BENGKEL HIDUP
+/** tekstur gumpalan asap bundar lembut (tanpa ini titik asap tampak sebagai KOTAK abu-abu) */
+let _puff: THREE.Texture | null = null;
+function puffTex() {
+  if (_puff) return _puff;
+  const c = typeof document !== "undefined" ? document.createElement("canvas") : null;
+  const x = c?.getContext("2d");
+  if (!c || !x) return (_puff = new THREE.Texture());
+  c.width = c.height = 64;
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, "rgba(255,255,255,0.9)");
+  g.addColorStop(0.5, "rgba(255,255,255,0.4)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return (_puff = new THREE.CanvasTexture(c));
+}
+/** roda tembikar berputar (kepala roda + gerabah setengah jadi), asap dari tungku & cerobong, percik api di landasan.
+ *  1 mesh per roda + 2 Points (asap & percik) — hanya diperbarui bila pemain dekat. */
+function craftLife(
+  group: THREE.Group,
+  anim: ((t: number) => void)[],
+  K: W.Facility,
+  mat: THREE.Material,
+) {
+  const heads = W.CRAFT_WHEELS.map(([u, t], i) => {
+    const L: THREE.BufferGeometry[] = [];
+    put(L, cyl(0.4, 0.4, 0.06, 20), 0x6a4426, [0, 0, 0]);
+    put(L, new THREE.TorusGeometry(0.4, 0.02, 4, 20), 0x8a5a32, [0, 0.03, 0], [PI / 2, 0, 0]);
+    put(L, cyl(0.12 + i * 0.02, 0.16, 0.26 + i * 0.04, 14), 0xa86a3e, [0, 0.16, 0]);
+    put(L, sph(0.035, 6, 4), 0x8a4e2a, [0.3, 0.05, 0]);
+    put(L, new THREE.BoxGeometry(0.02, 0.02, 0.14), 0x8a4e2a, [0.15, 0.2, 0.1]);
+    const m = new THREE.Mesh(merge(L), mat);
+    const [x, z] = W.toWorld(...W.facPoint(K, u, t));
+    m.position.set(x, CY + 0.53, z);
+    m.name = "uruk-craft-wheel";
+    group.add(m);
+    return m;
+  });
+  const src: V3[] = [];
+  const at = (u: number, t: number, y: number): V3 => {
+    const [x, z] = W.toWorld(...W.facPoint(K, u, t));
+    return [x, y, z];
+  };
+  for (const b of solid(K, "kiln")) src.push(at(b.u + 0.3, b.t, CY + 5.2));
+  for (const b of solid(K, "smithy")) src.push(at(b.u + 1.5, b.t + 3, CY + b.h + 3.2));
+  for (const [u, t] of W.CRAFT_FORGES) src.push(at(u + 0.4, t, CY + 5.9));
+  const PER = 9;
+  const smoke = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(src.length * PER * 3), 3),
+    ),
+    new THREE.PointsMaterial({
+      color: 0x8a8480,
+      map: puffTex(),
+      size: 1.8,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    }),
+  );
+  smoke.frustumCulled = false;
+  smoke.name = "uruk-craft-smoke";
+  group.add(smoke);
+  const anv = W.CRAFT_FORGES.map(([u, t]) => W.toWorld(...W.facPoint(K, u - 3.5, t)));
+  const NS = 10;
+  const sparks = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(anv.length * NS * 3), 3),
+    ),
+    new THREE.PointsMaterial({
+      color: 0xffa040,
+      size: 0.09,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    }),
+  );
+  sparks.frustumCulled = false;
+  sparks.name = "uruk-craft-sparks";
+  group.add(sparks);
+  const [cx, cz] = W.toWorld(...W.facPoint(K, 0, 0));
+  let last = -1;
+  anim.push((t) => {
+    const me = civicView.me;
+    const d2 = (cx - me[0]) ** 2 + (cz - me[1]) ** 2;
+    const on = civicView.hour >= 0 && civicView.home === 0 && me[0] < W.POCKET_X0 && d2 < 150 * 150;
+    const day = civicView.hour >= 6 && civicView.hour < 19;
+    for (const h of heads) h.visible = on;
+    smoke.visible = on;
+    sparks.visible = on && day;
+    if (!on || t - last < (d2 < 50 * 50 ? 1 / 30 : 0.12)) return;
+    last = t;
+    heads.forEach((h, i) => (h.rotation.y = day ? t * (5.5 + i * 0.7) : 0));
+    const sp = smoke.geometry.getAttribute("position") as THREE.BufferAttribute;
+    src.forEach(([x, y, z], s) => {
+      for (let k = 0; k < PER; k++) {
+        const a = (t * (0.16 + s * 0.015) + k / PER) % 1;
+        sp.setXYZ(
+          s * PER + k,
+          x + Math.sin(k * 2.1 + s) * a * 0.8 + a * 1.6,
+          y + a * 6.5,
+          z + Math.cos(k * 1.7 + s) * a * 0.8 + a * 0.9,
+        );
+      }
+    });
+    sp.needsUpdate = true;
+    const kp = sparks.geometry.getAttribute("position") as THREE.BufferAttribute;
+    anv.forEach(([x, z], s) => {
+      for (let k = 0; k < NS; k++) {
+        // percik melompat tiap pukulan palu (±0.9 dtk), lintasan parabola acak tetap per percik
+        const ph = (t * 1.1 + s * 0.45) % 1,
+          a = (k / NS) * TAU + s,
+          v = 0.9 + (k % 3) * 0.35,
+          live = ph < 0.4 ? ph / 0.4 : -1;
+        if (live < 0) kp.setXYZ(s * NS + k, x, -50, z);
+        else
+          kp.setXYZ(
+            s * NS + k,
+            x + Math.cos(a) * v * live,
+            CY + 0.82 + live * 1.2 - live * live * 1.6,
+            z + Math.sin(a) * v * live,
+          );
+      }
+    });
+    kp.needsUpdate = true;
+  });
 }
 
 // =========================================================================================== KERETA KUDA
@@ -1110,7 +965,6 @@ export function buildFacilitiesV78(
 ) {
   const fac = (id: W.FacilityId) => W.facilities().find((F) => F.id === id);
   const G = fac("granary"),
-    T = fac("tavern"),
     K = fac("crafts");
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   /** kelompok NPC per fasilitas: tampil hanya dekat pemain; siang (06–19) / selalu */
@@ -1128,10 +982,6 @@ export function buildFacilitiesV78(
     const S = granaryStaff(G);
     crew(G, S.day, "uruk-granary-staff-day", true);
     crew(G, S.always, "uruk-granary-staff-always", false);
-  }
-  if (T) {
-    buildTavern(ctx(T, L, LB, kit, fires, extra));
-    crew(T, tavernStaff(T).always, "uruk-tavern-staff", false);
   }
   if (K) {
     buildCrafts(ctx(K, L, LB, kit, fires, extra));
@@ -1156,38 +1006,10 @@ export function buildFacilitiesV78(
       c.g.update(t);
     }
   });
-  // ---- PENARI KEDAI
-  if (T) {
-    const S = W.TAVERN_STAGE;
-    const dm = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const rigs: { rig: DancerRig; ph: number }[] = [];
-    const holder = new THREE.Group();
-    holder.name = "uruk-tavern-dancers";
-    [-3.3, 0, 3.3].forEach((tt, i) => {
-      const rig = dancerRig(DANCER_STYLES[i]!, dm);
-      const h = new THREE.Group();
-      const [x, z] = W.toWorld(...W.facPoint(T, 8.2 - Math.abs(tt) * 0.35, tt));
-      h.position.set(x, CY + S.h, z);
-      h.rotation.y = facYaw(T, -1, -tt * 0.06);
-      h.add(rig.root);
-      holder.add(h);
-      // formasi selaras: penari tengah sedikit mendahului (kanon)
-      rigs.push({ rig, ph: i === 1 ? 0.35 : 0 });
-    });
-    group.add(holder);
-    const [tx, tz] = W.toWorld(...W.facPoint(T, 8, 0));
-    let last = -1;
-    anim.push((t) => {
-      const me = civicView.me;
-      const d2 = (tx - me[0]) ** 2 + (tz - me[1]) ** 2;
-      holder.visible =
-        civicView.hour >= 0 && civicView.home === 0 && me[0] < W.POCKET_X0 && d2 < 130 * 130;
-      if (!holder.visible) return;
-      if (t - last < (d2 < FAST2 ? 1 / 40 : 0.1)) return;
-      last = t;
-      for (const r of rigs) r.rig.update(t, r.ph);
-    });
-  }
+  // ---- REVISI v79: BENGKEL HIDUP — roda tembikar berputar, asap tungku & cerobong, percik api di landasan
+  if (K) craftLife(group, anim, K, mat);
+  // ---- REVISI v79: kedai bir baru, pos bea cukai, 2 taman kurma, pasar terbuka
+  buildFacilitiesV79(group, anim, L, LB, kit, fires, extra);
   // ---- KERETA KUDA PENGANTAR
   if (G) {
     const routes = W.cartRoutes();
@@ -1198,8 +1020,15 @@ export function buildFacilitiesV78(
       return r;
     });
     const o: [number, number, number, number] = [0, 0, 0, 0];
+    const oH: [number, number, number, number] = [0, 0, 0, 0];
     const prevD = routes.map(() => 0);
     const lastT = routes.map(() => -1);
+    /** REVISI v79 (BELOK TIDAK KAKU): arah gerobak = tali busur sumbu roda → titik kait kuda (2.4 m di depan, seperti
+     *  gandengan sungguhan) dihaluskan per waktu; kuda menghadap garis singgung jalur di titiknya sendiri & menekuk
+     *  relatif terhadap gerobak; badan kuda condong sedikit ke dalam belokan. Dulu seluruh rig berbelok patah per ruas. */
+    const yawS = routes.map(() => NaN);
+    const bendS = routes.map(() => 0);
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     anim.push((t) => {
       const me = civicView.me;
       const inCity = civicView.hour >= 0 && civicView.home === 0 && me[0] < W.POCKET_X0;
@@ -1212,10 +1041,24 @@ export function buildFacilitiesV78(
         r.root.visible = inCity && d2 < 200 * 200;
         if (!r.root.visible) return;
         if (d2 > 60 * 60 && t - lastT[i]! < 0.1) return;
+        const dt = lastT[i]! < 0 ? 1 : Math.min(1, Math.max(0, t - lastT[i]!));
         lastT[i] = t;
-        const [x1, z1] = W.toWorld(o[0] + o[2], o[1] + o[3]);
+        // titik kait (gandengan) & arah kuda dari jalur di depan gerobak
+        W.cartPoint(R, st.d + 2.4, oH);
+        const [hx, hz] = W.toWorld(oH[0], oH[1]);
+        const chord = Math.atan2(hx - x, hz - z);
+        W.cartPoint(R, st.d + 2.75, oH);
+        const [hx0, hz0] = W.toWorld(oH[0], oH[1]),
+          [hx1, hz1] = W.toWorld(oH[0] + oH[2], oH[1] + oH[3]);
+        const horse = Math.atan2(hx1 - hx0, hz1 - hz0);
+        const k = 1 - Math.exp(-dt * 5);
+        yawS[i] = Number.isNaN(yawS[i]!) || dt >= 1 ? chord : yawS[i]! + wrap(chord - yawS[i]!) * k;
+        const bend = Math.max(-0.55, Math.min(0.55, wrap(horse - yawS[i]!)));
+        bendS[i] = bendS[i]! + (bend - bendS[i]!) * (dt >= 1 ? 1 : 1 - Math.exp(-dt * 7));
         r.root.position.set(x, CY + 0.02, z);
-        r.root.rotation.y = Math.atan2(x1 - x, z1 - z);
+        r.root.rotation.y = yawS[i]!;
+        r.body.rotation.y = bendS[i]!;
+        r.body.rotation.z = -bendS[i]! * 0.12 * (st.moving ? 1 : 0);
         const dd = st.d - prevD[i]!;
         prevD[i] = st.d;
         for (const w of r.wheels) w.rotation.x += Math.abs(dd) < 5 ? dd / 0.6 : 0;
