@@ -144,7 +144,12 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
       const [u0] = toFac(fac("granary"), o[0], o[1]);
       expect(u0).toBeCloseTo(W.CART_YARD.park, 0);
       W.cartPoint(r, r.stop, o);
-      expect(Math.hypot(o[0], o[1])).toBeCloseTo(W.CART_LANE.stop, 0);
+      if (r.id === "cart-cukai") {
+        // REVISI v80: kereta cukai bongkar DI DALAM pos (samping peron timbang), masuk gerbang belakang
+        const [su, st] = toFac(fac("customs"), o[0], o[1]);
+        expect(su).toBeCloseTo(W.CUSTOMS_CART.stopU, 0);
+        expect(st).toBeCloseTo(W.CUSTOMS_CART.stopT, 0);
+      } else expect(Math.hypot(o[0], o[1])).toBeCloseTo(W.CART_LANE.stop, 0);
     }
     // giliran jadwal: jarak antar titik kereta+kuda selalu > 3 m, di setiap detik satu putaran
     const P = (i: number, t: number) => {
@@ -187,7 +192,8 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
         const [x, z] = W.toWorld(o[0], o[1]);
         for (const s of lists) expect(Math.hypot(s.x - x, s.z - z)).toBeGreaterThan(1.2);
       }
-  });
+    // REVISI v80: jalur kereta cukai lebih panjang (memutar ke gerbang belakang) → batas waktu dilonggarkan
+  }, 30000);
 
   it("teleport cepat & peta memuat 3 fasilitas baru; facilityAt cepat tetap benar", () => {
     for (const id of ["granary", "tavern", "crafts"])
