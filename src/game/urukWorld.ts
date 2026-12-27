@@ -37,11 +37,13 @@ export const angDiff = (a: number, b: number) => Math.abs(((a - b + PI * 3) % TA
 // ---------------------------------------------------------------- KOTA: posisi & sumbu lokal
 /** sudut & jarak pusat kota dari pusat arena */
 export const CITY_A = Math.atan2(-600, -190) + 0.42;
-export const CITY_D = R + 430;
+// REVISI TAHAP 1 (OPEN-WORLD URUK DIPERLUAS): kota dimundurkan 530 → 600 (R + 500) bersama tembok, sungai & dataran
+//  (WALL_R 230 → 290, RIVER_RING 300 → 365, FLAT_R 370 → 440) → sungai & tanah depan tetap berjarak dari Arena Enkidu.
+export const CITY_D = R + 500;
 export const CX = Math.cos(CITY_A) * CITY_D;
 export const CZ = Math.sin(CITY_A) * CITY_D;
-/** jari-jari tembok kota (pusat tebal tembok) — REVISI URUK HD v2: 190 → 230 */
-export const WALL_R = 230;
+/** jari-jari tembok kota (pusat tebal tembok) — REVISI URUK HD v2: 190 → 230; REVISI TAHAP 1: 230 → 290 (sabuk lapis 3 baru) */
+export const WALL_R = 290;
 export const WALL_T = 8;
 export const WALL_H = 19;
 export const GATE_D = CITY_D - WALL_R;
@@ -70,7 +72,7 @@ export const CDX = Math.cos(CITY_A),
 // ---------------------------------------------------------------- SUNGAI EUFRAT (MELINGKARI kota, berkelok alami)
 export const RIVER_HALF_W = 16;
 /** jari-jari rata-rata lingkar sungai di sekeliling kota (lokal) */
-export const RIVER_RING = 300;
+export const RIVER_RING = 365; // REVISI TAHAP 1: 300 → 365 (ikut tembok baru, tetap lurus di jembatan utama)
 /** jari-jari lingkar sungai pada sudut lokal θ — berkelok lembut (nol di depan agar jembatan utama tepat di r 300) */
 // REVISI v24 (JEMBATAN UTAMA SIMETRIS): kelokan sungai DILURUSKAN di sekitar jembatan utama (θ = 0) → sungai memotong
 //  jalan prosesi TEGAK LURUS, tebing kiri & kanan jembatan simetris (dulu sungai miring ±5° → tanah sambungan jembatan
@@ -91,8 +93,10 @@ export const RIVER_BRIDGES = [
   { a: 0, w: 9, main: true },
   { a: (3 * PI) / 4, w: 6.5, main: false },
   { a: (-3 * PI) / 4, w: 6.5, main: false },
-  { a: PI / 2 - 0.12, w: 5, main: false },
-  { a: -PI / 2 + 0.12, w: 5, main: false },
+  // REVISI TAHAP 1: jembatan samping kiri & kanan kini TEPAT di ±π/2 → satu garis lurus dengan gerbang samping baru
+  //  & jalan radial ±π/2 di dalam kota (dulu ±(π/2 − 0.12), tidak segaris dengan gerbang mana pun)
+  { a: PI / 2, w: 5, main: false },
+  { a: -PI / 2, w: 5, main: false },
 ];
 /** panjang setengah geladak jembatan sungai (radial) */
 export const BRIDGE_HALF_L = RIVER_HALF_W + 5;
@@ -109,13 +113,15 @@ export function riverPath(_R = R): [number, number, number][] {
     ring.push(toWorld(Math.cos(a) * ringR(a), Math.sin(a) * ringR(a)));
   }
   // hulu: dari barat jauh, masuk ke lingkar di belakang-barat kota; hilir: keluar di belakang-timur, lalu menyusuri timur arena
+  // REVISI TAHAP 1: titik kontrol hulu/hilir diskalakan ×1.22 (RIVER_RING 300 → 365) → alur melebar mulus di luar
+  //  tanah datar baru (FLAT_R 440) tanpa memotong kota atau ladang
   const ctl: [number, number][] = [
-    toWorld(-660, 600),
-    toWorld(-520, 470),
-    toWorld(-400, 350),
+    toWorld(-805, 730),
+    toWorld(-635, 572),
+    toWorld(-487, 426),
     ...ring,
-    toWorld(-400, -350),
-    toWorld(-450, -520),
+    toWorld(-487, -426),
+    toWorld(-548, -633),
     [600, -520],
     [560, -260],
     [470, -40],
@@ -320,8 +326,8 @@ export const pondAt = (x: number, z: number) => {
   }
   return m;
 };
-/** radius kota + ladang yang diratakan (lokal) — REVISI URUK HD v2: 340 → 370 */
-export const FLAT_R = 370;
+/** radius kota + ladang yang diratakan (lokal) — REVISI URUK HD v2: 340 → 370; REVISI TAHAP 1: 370 → 440 */
+export const FLAT_R = 440;
 /** jangkauan mesh tanah HD kota (di luar ini medan bukit pasir arena) */
 export const CITY_GROUND_R = FLAT_R + 75;
 /** kota + ladang diratakan sampai FLAT_R dari pusat kota, lalu menyatu ke bukit pasir */
@@ -565,11 +571,18 @@ export const GATES = [
   { a: 0, w: 9, main: true },
   { a: (3 * PI) / 4, w: 6, main: false },
   { a: (-3 * PI) / 4, w: 6, main: false },
+  // REVISI TAHAP 1: 2 GERBANG SAMPING LURUS (kanan = arah pelabuhan +s, kiri = arah tenang −s) segaris jalan radial ±π/2
+  //  & jembatan samping. Jarak ke pelabuhan (HARBOR_A) ±170 m, ke cabang kanal (±π/4) ±228 m.
+  //  `belt` = badan jalan gerbang hanya selebar sabuk lapis 3 (r > 222); di lapis 2 tetap jalan radial ±π/2 lama (3.6 m)
+  //  → TIDAK ada rumah warga yang tergusur.
+  { a: PI / 2, w: 6, main: false, belt: true },
+  { a: -PI / 2, w: 6, main: false, belt: true },
 ];
 /** menara tembok kota (sudut θ) — sama dengan scene */
 export const WALL_TOWERS = (() => {
   const out: number[] = [];
-  const NT = 52;
+  // REVISI TAHAP 1: 52 → 64 menara (tembok r 290 lebih panjang → jarak antar menara tetap ±28 m)
+  const NT = 64;
   for (let i = 0; i < NT; i++) {
     const th = (i / NT) * TAU + PI / NT;
     if (GATES.some((g) => angDiff(th, g.a) * WALL_R < g.w + (g.main ? 22 : 15))) continue;
@@ -633,16 +646,144 @@ export const HOUSE_ROWS: { r: number; dir: number }[] = [
   { r: 184, dir: -1 },
   { r: 200, dir: 1 }, // menghadap gang 203
   { r: 206, dir: -1 },
-  { r: 222, dir: 1 }, // menghadap jalan kaki tembok
+  { r: 222, dir: 1 }, // menghadap JALAN LINGKAR LUAR (REVISI TAHAP 1; dulu jalan kaki tembok)
 ];
+
 export const MARKET_AVE = { f0: 138, f1: 174, w: 28 };
 export const MARKET_GATE = { f0: 190, f1: 222, w: 34 };
+
+// ---------------------------------------------------------------- REVISI TAHAP 1: TATA KOTA 4 LAPISAN
+/** Lapis 1 (r 0–118): istana, parit, Balai Pemerintahan · Lapis 2 (r 130–222): kanal, rumah warga, Rumah Sakit & Barak
+ *  (TIDAK digeser) · Lapis 3 (r 222–280): jalan lingkar luar + kavling kosong untuk fasilitas mendatang · Lapis 4: tembok
+ *  r 290, Sungai Eufrat, pelabuhan, ladang gandum & lahan sunyi di luar tembok (Makam Pahlawan). */
+export const CITY_LAYERS = {
+  core: [0, CANAL.r0] as const,
+  homes: [CANAL.r1, 222] as const,
+  belt: [222, 280] as const,
+};
+/** JALAN LINGKAR LUAR (lapis 3): menempel muka deret rumah terluar (r 222) — rumah warga lama tidak tergusur */
+export const OUTER_RING = { r0: 222, r1: 230 };
+/** jari-jari kavling lapis 3 (di antara jalan lingkar luar r 230 & jalan kaki tembok r 282) */
+export const PLOT_R = { r0: 234, r1: 278 };
+export type PlotZone = "front" | "right" | "left" | "back" | "backRight";
+export interface UrukPlot {
+  id: string;
+  name: string;
+  zone: PlotZone;
+  /** sudut lokal batas (garis tengah jalan radial / gerbang / koridor di kedua sisi) */
+  a0: number;
+  a1: number;
+  /** setengah lebar jalan pembatas di a0 & a1 (kavling mundur + 3 m dari tepinya) */
+  w0: number;
+  w1: number;
+  /** warna panji penanda zona */
+  color: number;
+}
+/** setengah lebar badan jalan yang melintasi lapis 3 pada sudut a (radial, cabang kanal, gerbang samping, koridor pasar) */
+function beltStreetHalf(a: number): number {
+  if (Math.abs(a) < 1e-6) return MARKET_GATE.w; // koridor Pasar Gerbang & jalan prosesi
+  const g = GATES.find((x) => !x.main && angDiff(x.a, a) < 1e-6);
+  if (g) return g.w + 2;
+  if (CANAL.spokes.some((x) => angDiff(x, a) < 1e-6)) return CANAL.spokeW + 2.5;
+  return 3.6;
+}
+/** 16 kavling kosong rata. Kanan = arah pelabuhan/sungai (+s, HARBOR_A), kiri = arah tenang (−s, sisi Barak). */
+export const PLOTS: UrukPlot[] = (
+  [
+    // DEPAN (menghadap Gerbang Ishtar)
+    ["pasar-timur", "Kavling Alun-alun Pasar (Timur)", "front", 0, PI / 8, 0xd8a840],
+    ["pasar-barat", "Kavling Alun-alun Pasar (Barat)", "front", -PI / 8, 0, 0xd8a840],
+    ["kedai-malam", "Kavling Kedai Malam", "front", PI / 8, PI / 4, 0xb04a3a],
+    ["kandang", "Kavling Kandang Kuda & Kereta", "front", -PI / 4, -PI / 8, 0x8a5a30],
+    // SAMPING KANAN (arah pelabuhan & sungai)
+    ["lumbung", "Kavling Lumbung Pangan", "right", PI / 4, (3 * PI) / 8, 0xc8b060],
+    ["pandai-besi", "Kavling Pandai Besi", "right", (3 * PI) / 8, PI / 2, 0x5a5a66],
+    ["cadangan-timur", "Kavling Cadangan Timur", "right", PI / 2, (5 * PI) / 8, 0x9a8a70],
+    ["cadangan-pelabuhan", "Kavling Cadangan Gerbang Nelayan", "right", (5 * PI) / 8, (3 * PI) / 4, 0x3a7a9a],
+    // SAMPING KIRI (arah tenang)
+    ["taman", "Kavling Taman Kota", "left", (-3 * PI) / 8, -PI / 4, 0x4a8a3a],
+    ["pemandian", "Kavling Pemandian Umum", "left", -PI / 2, (-3 * PI) / 8, 0x3a8ab0],
+    ["cadangan-barat", "Kavling Cadangan Barat", "left", (-5 * PI) / 8, -PI / 2, 0x9a8a70],
+    ["cadangan-barat-2", "Kavling Cadangan Gerbang Barat", "left", (-3 * PI) / 4, (-5 * PI) / 8, 0x9a8a70],
+    // BELAKANG TENGAH (perluasan pelataran Kuil Agung Anu & Edubba)
+    ["pelataran-kuil", "Kavling Perluasan Pelataran Kuil Agung Anu", "back", (7 * PI) / 8, PI, 0xe8e0c8],
+    ["edubba", "Kavling Edubba (Rumah Tablet)", "back", -PI, (-7 * PI) / 8, 0x2856a8],
+    ["cadangan-belakang", "Kavling Cadangan Belakang Timur", "back", (3 * PI) / 4, (7 * PI) / 8, 0x9a8a70],
+    // BELAKANG SAMPING (di belakang arah Barak)
+    ["penjara", "Kavling Penjara", "backRight", (-7 * PI) / 8, (-3 * PI) / 4, 0x4a4040],
+  ] as const
+).map(([id, name, zone, a0, a1, color]) => ({
+  id,
+  name,
+  zone,
+  a0,
+  a1,
+  w0: beltStreetHalf(a0),
+  w1: beltStreetHalf(a1),
+  color,
+}));
+/** jarak bebas tepi kavling dari tepi jalan pembatas (m) */
+export const PLOT_MARGIN = 3;
+/** kavling lapis 3 yang memuat titik lokal (f, s); pad > 0 memperbesar, pad < 0 = bagian dalam saja */
+export function plotAt(f: number, s: number, pad = 0): UrukPlot | null {
+  const r = Math.hypot(f, s);
+  if (r < PLOT_R.r0 - pad || r > PLOT_R.r1 + pad) return null;
+  const th = Math.atan2(s, f);
+  for (const P of PLOTS) {
+    // posisi sudut relatif terhadap a0 (searah a0 → a1)
+    const span = P.a1 - P.a0,
+      rel = (((th - P.a0) % TAU) + TAU) % TAU;
+    if (rel > span + 0.2) continue;
+    // jarak tegak lurus ke garis tengah jalan pembatas di a0 & a1
+    const l0 = r * Math.sin(Math.min(rel, PI / 2)),
+      l1 = r * Math.sin(Math.min(Math.max(span - rel, -0.2), PI / 2));
+    if (l0 >= P.w0 + PLOT_MARGIN - pad && l1 >= P.w1 + PLOT_MARGIN - pad) return P;
+  }
+  return null;
+}
+/** titik tengah depan kavling (menghadap jalan lingkar luar) — tempat tugu penanda zona */
+export function plotMarker(P: UrukPlot): { f: number; s: number; a: number } {
+  const a = (P.a0 + P.a1) / 2,
+    r = PLOT_R.r0 + 1.6;
+  return { f: Math.cos(a) * r, s: Math.sin(a) * r, a };
+}
+/** garis batas kavling: [sudut di sisi a0, sudut di sisi a1] pada jari-jari r (batas = tepi jalan pembatas + PLOT_MARGIN) */
+export function plotEdgeAngles(P: UrukPlot, r: number, inset = 0): [number, number] {
+  return [
+    P.a0 + Math.asin(Math.min(1, (P.w0 + PLOT_MARGIN + inset) / r)),
+    P.a1 - Math.asin(Math.min(1, (P.w1 + PLOT_MARGIN + inset) / r)),
+  ];
+}
+/** 4 batu sudut kavling (lokal f, s) — rendah (0.6 m, bisa dinaiki), digambar & ditabrak sama */
+export const PLOT_STONE = { half: 0.4, h: 0.6, inset: 0.9 };
+export function plotCorners(P: UrukPlot): [number, number][] {
+  const o: [number, number][] = [];
+  for (const r of [PLOT_R.r0 + PLOT_STONE.inset, PLOT_R.r1 - PLOT_STONE.inset]) {
+    const [b0, b1] = plotEdgeAngles(P, r, PLOT_STONE.inset);
+    for (const a of [b0, b1]) o.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return o;
+}
+/** setengah ukuran tugu penanda zona (padat) */
+export const PLOT_MARKER = { hu: 0.55, hv: 1.1, h: 3.2 };
+/** LAPIS 4: lahan sunyi di luar tembok (seberang jembatan samping kiri) untuk MAKAM PAHLAWAN — dikosongkan dari ladang.
+ *  a = sudut lokal pusat, r0..r1 radial, hw setengah lebar tangensial (m). */
+export const TOMB_SITE = { a: -1.86, r0: 392, r1: 432, hw: 34, name: "Lahan Makam Pahlawan (kosong)" };
+export function tombSiteAt(f: number, s: number, pad = 0): boolean {
+  const c = Math.cos(TOMB_SITE.a),
+    sn = Math.sin(TOMB_SITE.a),
+    u = f * c + s * sn,
+    t = -f * sn + s * c;
+  return u > TOMB_SITE.r0 - pad && u < TOMB_SITE.r1 + pad && Math.abs(t) < TOMB_SITE.hw + pad;
+}
 /** jalan/gang: dipakai tata rumah & shader tanah (lebar tambahan pad) */
 export function inStreet(f: number, s: number, pad: number) {
   const r = Math.hypot(f, s),
     th = Math.atan2(s, f);
   if (f > 0 && Math.abs(s) < 10 + pad) return true; // jalan raya gerbang → alun-alun
   if (r > RING_STREET.r0 - pad && r < RING_STREET.r1 + pad) return true;
+  // REVISI TAHAP 1: jalan lingkar luar lapis 3 (r 222–230) — dulu seluruh r > 222 = jalan kaki tembok
+  if (r > OUTER_RING.r0 - pad && r < OUTER_RING.r1 + pad) return true;
   for (const [lr, lw] of LANES) if (Math.abs(r - lr) < lw + pad) return true;
   if (r > CANAL.r1 - pad && r < CANAL.r1 + QUAY + pad) return true; // dermaga kanal
   if (r > CANAL.r1 && r < CANAL.spokeTo + QUAY)
@@ -655,7 +796,12 @@ export function inStreet(f: number, s: number, pad: number) {
     if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW + 2.5 + pad)
       return true;
   for (const g of GATES)
-    if (!g.main && Math.cos(th - g.a) > 0 && Math.abs(r * Math.sin(th - g.a)) < g.w + 2 + pad)
+    if (
+      !g.main &&
+      (!g.belt || r > OUTER_RING.r0 - pad) &&
+      Math.cos(th - g.a) > 0 &&
+      Math.abs(r * Math.sin(th - g.a)) < g.w + 2 + pad
+    )
       return true;
   if (f > MARKET_GATE.f0 - pad && Math.abs(s) < MARKET_GATE.w + pad) return true;
   if (f > MARKET_AVE.f0 - pad && f < MARKET_AVE.f1 + pad && Math.abs(s) < MARKET_AVE.w + pad)
@@ -947,8 +1093,9 @@ export interface BorderRoad {
   r1: number;
 }
 export const BORDER_ROADS: BorderRoad[] = [
-  { id: "north", region: "Wilayah Kish (Utara)", a: (3 * PI) / 4, r0: 0, r1: 424 },
-  { id: "south", region: "Wilayah Eridu (Selatan)", a: (-3 * PI) / 4, r0: 0, r1: 424 },
+  // REVISI TAHAP 1: gerbang batas ikut dataran baru (r 424 → 494, tetap ±54 m di luar FLAT_R)
+  { id: "north", region: "Wilayah Kish (Utara)", a: (3 * PI) / 4, r0: 0, r1: 494 },
+  { id: "south", region: "Wilayah Eridu (Selatan)", a: (-3 * PI) / 4, r0: 0, r1: 494 },
 ].map((b) => ({ ...b, r0: ringR(b.a) + BRIDGE_DECK_HALF + BRIDGE_RAMP - 1 }));
 /** setengah lebar jalan perbatasan yang diperkeras (m) & lebar bahu yang menyatu ke tanah */
 export const BORDER_HALF = 4.5;
@@ -1091,6 +1238,8 @@ function fieldBlocked(f: number, s: number) {
   if (harborAt(f, s, 6)) return true;
   // REVISI v70: lahan rumah sakit & barak tidak ditanami
   if (facilityAt(f, s, 4)) return true;
+  // REVISI TAHAP 1: lahan sunyi Makam Pahlawan dibiarkan kosong (pasir rata)
+  if (tombSiteAt(f, s, 3)) return true;
   return false;
 }
 
@@ -1548,6 +1697,13 @@ function buildLayout() {
       bx(e * 4.3 - 0.55, e * 4.3 + 0.55, Q.land + 0.2, Q.land + 1.3, CY + Q.top + 8);
     }
   }
+  // REVISI TAHAP 1: tugu penanda zona kavling lapis 3 (padat, sama dengan yang digambar di scene/urukPlots.ts)
+  for (const pl of PLOTS) {
+    const m = plotMarker(pl);
+    ob(m.f, m.s, PLOT_MARKER.hu, PLOT_MARKER.hv, m.a, CY + PLOT_MARKER.h);
+    for (const [cf, cs] of plotCorners(pl))
+      ob(cf, cs, PLOT_STONE.half, PLOT_STONE.half, Math.atan2(cs, cf), CY + PLOT_STONE.h);
+  }
   // grid ruang (sel 8 m) agar pencarian kotak cepat
   const CELL = 8,
     N = Math.ceil((WALL_R + 70) / CELL) * 2,
@@ -1590,7 +1746,8 @@ export const STEP_UP = 1.35;
 /** REVISI v24: tinggi terjun maksimum per langkah jelajah (lebih dari ini = dianggap tepi berpagar) */
 export const MAX_DROP = 2.4;
 /** batas dunia jelajah (dari pusat arena): di luar ini bukit pasir tinggi */
-export const EXPLORE_R = 950;
+// REVISI TAHAP 1: 950 → 1320 (kota & padang pasir diperluas; padang pasir digambar sampai r 1400)
+export const EXPLORE_R = 1320;
 function inGateGap(th: number) {
   for (const g of GATES) if (angDiff(th, g.a) * WALL_R < g.w) return true;
   return false;
@@ -1646,8 +1803,9 @@ export interface GateBooth {
   a: number;
 }
 /** pos jaga di balik gerbang utama Ishtar (kiri & kanan jalan prosesi) */
+// REVISI TAHAP 1: pos jaga ikut tembok baru (dulu f 218.6 tetap → kini WALL_R − 11.4)
 export const GATE_BOOTHS: GateBooth[] = [-1, 1].map((sd) => ({
-  f: 218.6,
+  f: WALL_R - 11.4,
   s: sd * 13.6,
   hf: 1.5,
   hs: 1.5,
@@ -1657,7 +1815,7 @@ export const GATE_BOOTHS: GateBooth[] = [-1, 1].map((sd) => ({
 /** REVISI v76: pos jaga tambahan di balik kedua gerbang samping (gerbang nelayan & barat) */
 export const SIDE_GATE_BOOTHS: GateBooth[] = GATES.filter((g) => !g.main).flatMap((g) =>
   [-1, 1].map((sd) => {
-    const rf = 218.6,
+    const rf = WALL_R - 11.4,
       rs = sd * (g.w + 3.4),
       ca = Math.cos(g.a),
       sa = Math.sin(g.a);
@@ -1673,7 +1831,7 @@ export const SIDE_GATE_BOOTHS: GateBooth[] = GATES.filter((g) => !g.main).flatMa
 );
 export const ALL_GATE_BOOTHS: GateBooth[] = [...GATE_BOOTHS, ...SIDE_GATE_BOOTHS];
 /** titik berdiri prajurit malam (di sisi jalan pos jaga, menghadap gerbang) */
-export const GATE_BOOTH_GUARD = (sd: number): [number, number] => [218.4, sd * 11.2];
+export const GATE_BOOTH_GUARD = (sd: number): [number, number] => [WALL_R - 11.6, sd * 11.2];
 export function inGateBooth(f: number, s: number, pad = 0) {
   for (const b of ALL_GATE_BOOTHS) {
     const ca = Math.cos(-b.a),
@@ -1691,7 +1849,7 @@ export const WALL_WALK = { in: -3.2, out: 2.4, tunIn: -2.4, tunOut: 1.6, tunH: 3
 /** setengah lebar tangensial menara tembok (m) & jari-jari pusat menara */
 export const TOWER_HALF = 4.7;
 export const TOWER_R = WALL_R + 1.6;
-const _NT = 52;
+const _NT = 64;
 const _towerOn = (() => {
   const on = new Uint8Array(_NT);
   for (const th of WALL_TOWERS) on[Math.round((th - PI / _NT) / (TAU / _NT)) % _NT] = 1;
@@ -1734,8 +1892,9 @@ export const WALL_STAIRS: WallStair[] = (() => {
   for (const [want, dir] of [
     [0.78, 1],
     [-0.78, -1],
-    [1.62, 1],
-    [-1.62, -1],
+    // REVISI TAHAP 1: tangga ±1.62 rad dipindah ke ±1.25 (dulu kakinya jatuh tepat di gerbang samping baru ±π/2)
+    [1.25, -1],
+    [-1.25, 1],
     [2.86, -1],
     [-2.86, 1],
   ] as const) {
@@ -2020,7 +2179,7 @@ export function urukSurfaceY(x: number, z: number): number {
     lz = z - CZ,
     f = lx * FX + lz * FZ,
     s = lx * SX + lz * SZ;
-  if (f * f + s * s < 300 * 300) return y;
+  if (f * f + s * s < RIVER_RING * RIVER_RING) return y; // REVISI TAHAP 1: dulu angka tetap 300
   const m = borderRoadMask(f, s);
   if (m <= 0) return y;
   const by = borderRoadY(f, s);
@@ -2057,10 +2216,14 @@ function _surfNoBorder(x: number, z: number): number {
 }
 /** tinggi lantai dunia jelajah pada titik dunia (x,z) */
 // ---------------------------------------------------------------- REVISI v28: INTERIOR RUMAH PRIBADI (2 tier)
-/** Ruang dalam rumah = "kantong" terpisah jauh di luar batas jelajah (x > 1400) & melayang di HOME_Y → tidak pernah
+/** Ruang dalam rumah = "kantong" terpisah jauh di luar batas jelajah (x > POCKET_X0) & melayang di HOME_Y → tidak pernah
  *  bertabrakan dengan medan/kota; dari luar tampak rumah kecil, di dalam lega. Lantai/tabrakan dihitung murni dari
  *  koordinat (tanpa status global) → NPC & simulasi kota tetap memakai lantai kota yang benar. */
 export const HOME_Y = 30;
+/** REVISI TAHAP 1: kantong ruang dalam (rumah, balai, rumah sakit) dipindah x ≈ 1500 → 2600 — padang pasir kini digambar
+ *  sampai r 1400 & pegunungan di r 1420–1610, jadi kantong lama akan tertembus bukit/gunung. POCKET_X0 = batas penanda. */
+export const POCKET_X = 2600;
+export const POCKET_X0 = 2400;
 export interface HomeBox {
   u0: number;
   u1: number;
@@ -2101,7 +2264,7 @@ export const HOMES: readonly HomeRoom[] = [
   {
     tier: 1,
     name: "Rumah Pribadimu",
-    x: 1500,
+    x: POCKET_X,
     z: 0,
     // REVISI v60: ruang dalam diperlebar (sayap KAMAR MANDI di kiri & DAPUR di kanan, disekat dinding berpintu)
     hx: 10.5,
@@ -2141,7 +2304,7 @@ export const HOMES: readonly HomeRoom[] = [
   {
     tier: 2,
     name: "Rumah Mewahmu",
-    x: 1500,
+    x: POCKET_X,
     z: 80,
     // REVISI v60: sayap PEMANDIAN (kiri) & DAPUR (kanan) di balik sekat berpintu
     hx: 14,
@@ -2187,7 +2350,7 @@ export const HOMES: readonly HomeRoom[] = [
 ];
 /** ruang rumah yang memuat titik dunia (x, z) — termasuk tebal dinding — atau null */
 export function homeAt(x: number, z: number): HomeRoom | null {
-  if (x < 1400) return null;
+  if (x < POCKET_X0) return null;
   for (const H of HOMES)
     if (Math.abs(x - H.x) < H.hx + 1.5 && Math.abs(z - H.z) < H.hz + 1.5) return H;
   return null;
@@ -2281,7 +2444,7 @@ export const GOV_ROOMS: readonly GovRoom[] = [
   {
     floor: 1,
     name: "Balai Pengadilan & Perpustakaan Negara",
-    x: 1500,
+    x: POCKET_X,
     z: -160,
     hu: 24,
     hv: 19,
@@ -2328,7 +2491,7 @@ export const GOV_ROOMS: readonly GovRoom[] = [
   {
     floor: 2,
     name: "Administrasi Negara & Perbendaharaan",
-    x: 1500,
+    x: POCKET_X,
     z: -265,
     hu: 24,
     hv: 17,
@@ -2437,7 +2600,7 @@ const _bedBox = (b: (typeof HOSP_BEDS)[number]) =>
 export const HOSP_ROOM: GovRoom = {
   floor: 0,
   name: "Rumah Sakit Uruk",
-  x: 1500,
+  x: POCKET_X,
   z: 205,
   hu: 30,
   hv: 20,
@@ -2547,7 +2710,7 @@ export function govLocal(G: GovRoom, x: number, z: number): [number, number] {
 export const govYaw = (du: number, dv: number) => Math.atan2(du * SX + dv * FX, du * SZ + dv * FZ);
 /** ruang balai pemerintahan yang memuat titik dunia (x, z) — termasuk tebal dinding — atau null */
 export function govAt(x: number, z: number): GovRoom | null {
-  if (x < 1400) return null;
+  if (x < POCKET_X0) return null;
   // REVISI v74: termasuk ruang dalam rumah sakit
   for (const G of INTERIOR_ROOMS) {
     const [u, v] = govLocal(G, x, z);
@@ -2589,7 +2752,7 @@ export const GOV_PORCH = { half: 5.2, s0: -49.98, land: -52.6, s1: -55.4, top: 2
 
 export function exploreFloor(x: number, z: number): number {
   const d = Math.hypot(x, z);
-  if (x > 1400) {
+  if (x > POCKET_X0) {
     const H = homeAt(x, z);
     if (H) return homeFloor(H, x, z);
     // REVISI v71: balai pemerintahan istana (kantong 2 lantai)
@@ -2818,7 +2981,13 @@ export function exploreZone(x: number, z: number): string {
   // REVISI v70/v72: fasilitas umum (kini di dalam tembok) & wilayah perbatasan
   const fac = facilityAt(f, s, 3);
   if (fac) return fac.name;
+  // REVISI TAHAP 1: kavling kosong lapis 3 & jalan lingkar luar
+  const pl = plotAt(f, s, 1);
+  if (pl) return pl.name;
+  if (r < WALL_R && r > OUTER_RING.r0 && r < OUTER_RING.r1 && !(f > 0 && Math.abs(s) < 34))
+    return "Jalan Lingkar Luar Uruk";
   if (r < WALL_R) return f > MARKET_AVE.f0 && Math.abs(s) < 32 ? "Pasar Gerbang Uruk" : "Kota Uruk";
+  if (tombSiteAt(f, s)) return TOMB_SITE.name;
   const bg = borderGateNear(f, s);
   if (bg) return `Gerbang Batas ${bg.region} — wilayah belum dibuka`;
   if (onRiverBridge(x, z)) return "Jembatan Sungai Eufrat";
