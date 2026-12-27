@@ -1,7 +1,8 @@
 // REVISI v78 — PENARI KEDAI BIR NINKASI (HD, BERARTIKULASI, SOPAN)
 //  Pakaian penari Mesopotamia yang TERTUTUP: baju atas berlengan pendek menutup dada sampai pinggang, sabuk pinggul
-//  berumbai koin emas, rok panjang 2 lapis sampai mata kaki yang MENGEMBANG saat berputar, selendang tipis di kedua
-//  tangan, mahkota tipis emas, anting, gelang tangan & gelang kaki. Wajah anime atlas yang sama dengan wanita kota.
+//  berumbai koin emas, rok panjang 2 lapis sampai mata kaki yang MENGEMBANG saat berputar, simbal jari emas & rumbai
+//  manik di kedua tangan (REVISI v79: selendang persegi di telapak yang tampak seperti kotak dihapus), kerudung tipis
+//  melengkung, mahkota tipis emas, anting, gelang tangan & gelang kaki. Wajah anime atlas yang sama dengan wanita kota.
 //  Rangka: pinggul (goyang & putar) → badan atas (gerak berlawanan) → kepala; lengan atas + bawah tiap sisi;
 //  rok bawah ikut berputar & mengembang. Gerakan: goyang pinggul, angkat tangan melambai selendang, putaran penuh,
 //  hormat penutup — siklus 16 dtk, tiap penari punya fase sendiri (formasi tetap selaras).
@@ -244,8 +245,15 @@ export function dancerRig(st: DancerStyle, mat: THREE.Material): DancerRig {
         addSmoothHead(L, HEAD, SK, false);
         addWavyHair(L, HEAD, st.hair, 1.25);
         addTiara(L, HEAD, GD, 0x2a56c8);
-        // kerudung tipis berwarna selendang di belakang kepala (menjuntai ke punggung)
-        put(L, new THREE.BoxGeometry(0.26, 0.5, 0.02), st.scarf, [0, -0.2, -0.13], [0.18, 0, 0]);
+        // REVISI v79: kerudung tipis melengkung mengikuti kepala & bahu (dulu papan kotak di belakang kepala)
+        put(
+          L,
+          new THREE.CylinderGeometry(0.118, 0.2, 0.5, 18, 1, true, PI / 2 + 0.35, PI - 0.7),
+          st.scarf,
+          [0, -0.17, -0.02],
+          [-0.14, 0, 0],
+          [1, 1, 1.08],
+        );
         for (const sd of [-1, 1])
           put(
             L,
@@ -294,25 +302,38 @@ export function dancerRig(st: DancerStyle, mat: THREE.Material): DancerRig {
         mat,
       ),
     );
-    // selendang: kain tipis berjuntai dari telapak, berayun mengikuti gerakan
-    const sc = new THREE.Group();
-    sc.position.y = -0.32;
-    fore.add(sc);
-    const cloth = new THREE.Mesh(
+    // REVISI v79: selendang persegi di telapak (tampak seperti KOTAK / papan di tangan) DIHAPUS → simbal jari emas
+    //  (zill) di ibu jari & jari tengah + rumbai manik emas pendek di gelang yang berayun mengikuti gerakan
+    const zill = new THREE.Mesh(
       g((L) => {
-        put(L, new THREE.PlaneGeometry(0.34, 0.72, 1, 6), st.scarf, [0, -0.36, 0]);
-        put(L, new THREE.BoxGeometry(0.35, 0.012, 0.006), GD, [0, -0.72, 0]);
+        for (const [x, z] of [
+          [-0.018, 0.03],
+          [0.02, 0.028],
+        ] as const) {
+          put(L, cyl(0.026, 0.03, 0.008, 14), GD, [x, -0.335, z], [PI / 2, 0, 0]);
+          put(L, sph(0.008, 6, 4), GD2, [x, -0.335, z + 0.006]);
+        }
       }),
-      new THREE.MeshLambertMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.82,
-        depthWrite: false,
-      }),
+      mat,
     );
-    cloth.renderOrder = 3;
-    sc.add(cloth);
+    fore.add(zill);
+    const sc = new THREE.Group();
+    sc.position.y = -0.22;
+    fore.add(sc);
+    sc.add(
+      new THREE.Mesh(
+        g((L) => {
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * TAU;
+            const x = Math.cos(a) * 0.038,
+              z = Math.sin(a) * 0.038;
+            put(L, cyl(0.003, 0.003, 0.1, 3), GD2, [x, -0.05, z]);
+            put(L, sph(0.009, 6, 4), k % 2 ? GD : 0x2a56c8, [x, -0.105, z]);
+          }
+        }),
+        mat,
+      ),
+    );
     return { a, fore, sc };
   };
   const R = arm(1),
@@ -379,10 +400,11 @@ export function dancerRig(st: DancerStyle, mat: THREE.Material): DancerRig {
         A.a.rotation.set(rx, 0, rz);
         A.fore.rotation.set(-el, 0, 0);
         // selendang selalu menjuntai ke bawah + berkibar (kompensasi putaran lengan) & melebar saat berputar
+        // rumbai manik selalu menjuntai ke bawah (kompensasi putaran lengan) & berayun kecil
         A.sc.rotation.set(
-          -(rx - el) + Math.sin(beat * 2 + sd) * 0.25,
+          -(rx - el) + Math.sin(beat * 2 + sd) * 0.2,
           0,
-          -rz * 0.8 + sd * wSpin * 0.9,
+          -rz * 0.9 + sd * wSpin * 0.5,
         );
       }
     },
