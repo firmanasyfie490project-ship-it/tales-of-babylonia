@@ -11,6 +11,7 @@ import {
 } from "./urukRoutes";
 import {
   BLOCK,
+  angDiff,
   CANAL,
   CANAL_DOCKS,
   FIELD,
@@ -397,8 +398,11 @@ export function squadPlan(): ResidentPlan {
   // REVISI v73: titik apel Capitano di depan asrama prajurit (barisannya berdiri menghadapnya)
   const work = settle(...facPoint(B, 6.2, -22));
   // REVISI v72: 07.00–14.00 Il Capitano & barisannya PATROLI KELILING LUAR TEMBOK Uruk — keluar lewat gerbang samping
-  //  kanan, menyusuri kaki luar tembok satu putaran penuh (lewat depan Gerbang Ishtar), masuk lagi ke barak.
-  const G = -(3 * PI) / 4,
+  //  terdekat barak, menyusuri kaki luar tembok satu putaran penuh (lewat depan Gerbang Ishtar), masuk lagi ke barak.
+  // REVISI v77: barak pindah ke kavling belakang dekat gerbang 3π/4 → regu keluar-masuk lewat GERBANG TERDEKAT barak
+  const G = GATES.filter((g) => !g.main).reduce((a, g) =>
+      angDiff(g.a, B.a) < angDiff(a.a, B.a) ? g : a,
+    ).a,
     RO = WALL_R + 11;
   const ring = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
   const loop: [number, number][] = [work, ring(G, WALL_R - 12), ring(G, WALL_R + 14)];
