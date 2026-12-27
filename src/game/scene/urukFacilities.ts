@@ -114,10 +114,9 @@ function facStaff(
 
 // ---------------------------------------------------------------------------------------------- PAPAN NAMA BERTULISAN
 const _signTex = new Map<string, THREE.Texture | null>();
-/** REVISI v75: papan nama bertulisan sungguhan (kanvas 1024 px, huruf menyesuaikan lebar) — dulu papan depan rumah sakit
- *  hanya garis-garis emas "simbolik" */
+/** REVISI v76: papan nama bertulisan aksara paku Uruk / Sumeria (bukan teks Indonesia) dengan bingkai emas & lazuardi HD */
 function signTex(text: string, sub: string, bg0: string, bg1: string, fg: string, aspect: number) {
-  const key = `${text}|${sub}|${bg0}|${aspect}`;
+  const key = `uruk:${text}|${sub}|${bg0}|${aspect}`;
   if (_signTex.has(key)) return _signTex.get(key)!;
   if (typeof document === "undefined") return _signTex.set(key, null).get(key)!;
   const c = document.createElement("canvas");
@@ -131,27 +130,81 @@ function signTex(text: string, sub: string, bg0: string, bg1: string, fg: string
   gr.addColorStop(1, bg1);
   g.fillStyle = gr;
   g.fillRect(0, 0, 1024, H);
+  const lw = Math.max(8, Math.round(H * 0.045));
   g.strokeStyle = "#e8b84a";
-  g.lineWidth = Math.max(8, H * 0.05);
-  g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, 1024 - g.lineWidth, H - g.lineWidth);
-  const fit = (t: string, max: number, fs: number) => {
-    g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
-    while (fs > 18 && (g.measureText?.(t)?.width ?? 0) > max) {
-      fs -= 3;
-      g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+  g.lineWidth = lw;
+  g.strokeRect(lw / 2, lw / 2, 1024 - lw, H - lw);
+  g.strokeStyle = "rgba(255,232,168,0.5)";
+  g.lineWidth = Math.max(2, lw * 0.28);
+  g.strokeRect(lw * 1.45, lw * 1.45, 1024 - lw * 2.9, H - lw * 2.9);
+  for (const [rx, ry] of [
+    [lw * 2.4, lw * 2.4],
+    [1024 - lw * 2.4, lw * 2.4],
+    [lw * 2.4, H - lw * 2.4],
+    [1024 - lw * 2.4, H - lw * 2.4],
+  ] as const) {
+    g.fillStyle = "#f2cb6b";
+    g.beginPath();
+    g.arc(rx, ry, lw * 0.52, 0, Math.PI * 2);
+    g.fill();
+  }
+  let h = 2166136261;
+  const src = `${text}|${sub}`;
+  for (let i = 0; i < src.length; i++) h = Math.imul(h ^ src.charCodeAt(i), 16777619);
+  const rnd = () => {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    return ((h >>> 0) % 10000) / 10000;
+  };
+  const wedge = (x: number, y: number, len: number, ang: number, col: string) => {
+    const hw = len * 0.19;
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(0, -hw);
+    g.lineTo(0, hw);
+    g.lineTo(len, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  const drawRow = (cy: number, ch: number, nGlyph: number, col: string, padX: number) => {
+    const avail = 1024 - padX * 2;
+    const step = avail / nGlyph;
+    g.strokeStyle = "rgba(232,184,74,0.28)";
+    g.lineWidth = Math.max(2, ch * 0.04);
+    for (const dy of [-ch * 0.58, ch * 0.58]) {
+      g.beginPath();
+      g.moveTo(padX - 18, cy + dy);
+      g.lineTo(1024 - padX + 18, cy + dy);
+      g.stroke();
+    }
+    for (let i = 0; i < nGlyph; i++) {
+      const gx = padX + (i + 0.5) * step;
+      const gw = Math.min(step * 0.72, ch * 0.92);
+      const strokes = 3 + Math.floor(rnd() * 3);
+      for (let k = 0; k < strokes; k++) {
+        const mode = Math.floor(rnd() * 4);
+        const ox = (rnd() - 0.5) * gw * 0.6;
+        const oy = (rnd() - 0.5) * ch * 0.55;
+        const len = ch * (0.42 + rnd() * 0.36);
+        const ang = mode === 0 ? Math.PI / 2 : mode === 1 ? 0 : mode === 2 ? Math.PI / 4 : Math.PI * 0.72;
+        const sx = mode === 0 ? gx + ox : gx - len * 0.45 + ox * 0.4;
+        const sy = mode === 0 ? cy - len * 0.45 + oy * 0.35 : cy + oy;
+        wedge(sx + 2, sy + 2, len, ang, "rgba(0,0,0,0.34)");
+        wedge(sx, sy, len, ang, col);
+      }
     }
   };
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  fit(text, 900, Math.round(H * (sub ? 0.42 : 0.56)));
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillText(text, 515, H * (sub ? 0.4 : 0.52) + 3);
-  g.fillStyle = fg;
-  g.fillText(text, 512, H * (sub ? 0.4 : 0.52));
+  const mainCount = Math.max(6, Math.min(11, Math.round(text.length * 0.65)));
   if (sub) {
-    fit(sub, 860, Math.round(H * 0.2));
-    g.fillStyle = "#f6e6b8";
-    g.fillText(sub, 512, H * 0.76);
+    drawRow(H * 0.39, H * 0.3, mainCount, fg, 92);
+    drawRow(H * 0.74, H * 0.16, Math.max(7, Math.min(14, Math.round(sub.length * 0.55))), "#f6e6b8", 118);
+  } else {
+    drawRow(H * 0.5, H * 0.36, mainCount, fg, 88);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -245,7 +298,9 @@ function buildHospital(
       B.pbox("lime", b.u, b.t, CY + b.h - 0.25, wt + 0.3, 0.5, du + 0.3, 0xfff8ea);
     } else if (b.kind === "hosp") hospBody(B, b, fires);
     else if (b.kind === "erback") hospErBlock(B, b, fires);
-    else if (b.kind === "erbay") hospErBay(B, b, fires);
+    else if (b.kind === "erbay" || b.kind === "errail" || b.kind === "erbed") {
+      // digambar terpadu lewat hospErBay di bawah (agar terbuka & rapi)
+    }
     else if (b.kind === "erwall") {
       B.pbox("lime", b.u, b.t, CY + b.h / 2, wt, b.h, du, 0xfaf2e4);
       B.pbox("lapis", b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, 0xffffff);
@@ -268,7 +323,9 @@ function buildHospital(
       B.box(b.u, b.t, CY + 2.4, 1.8, 0.12, 0.14, WOOD);
     }
   }
-  // atap serambi pintu utama (kanopi cedar di atas 2 tiang) + papan nama BERTULISAN + obor kiri-kanan pintu
+  // REVISI v76: SERAMBI IGD TERBUKA digambar utuh (u −6…1, t −27…−15) — bebas dimasuki tanpa loading
+  hospErBay(B, { u: -2.5, t: -21, hu: 3.5, ht: 6.0, h: 6.4, kind: "erbay" }, fires);
+  // atap serambi pintu utama (kanopi cedar di atas 2 tiang) + papan nama aksara Uruk + obor kiri-kanan pintu
   B.pbox("cedar", -9.6, 0, CY + 5.35, 9.4, 0.3, 2.6, 0xc89a6a);
   B.pbox("gold", -9.6, 0, CY + 5.55, 9.6, 0.12, 2.8, 0xffffff);
   for (let t = -4.4; t <= 4.4; t += 0.8)
@@ -402,34 +459,74 @@ function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[])
     mer(u, t0 + 0.25, false);
     mer(u, t1 - 0.25, false);
   }
-  // bangunan atas (clerestory) — di tengah badan gedung
-  const cu = b.u + 0.5,
-    cH = 2.6,
+  // REVISI v76: ATAP & KUBAH UTAMA HD — tersambung rapat tanpa celah/melayang
+  B.pbox("lime", b.u, b.t, CY + H - 0.05, wt + 0.15, 0.3, du + 0.15, 0xf2e4c8);
+  const cu = b.u,
+    cH = 2.8,
+    cD = 13.6,
     cT = b.t,
     cW = wt - 10;
-  B.pbox("lime", cu, cT, CY + H + cH / 2, cW, cH, 13, 0xfaf0e0);
-  B.pbox("lime", cu, cT, CY + H + cH - 0.12, cW + 0.6, 0.24, 13.6, 0xfff8ec);
-  B.pbox("lapis", cu, cT, CY + H + 0.9, cW + 0.1, 0.2, 13.1, 0xffffff);
-  for (let t = -cW / 2 + 1.5; t <= cW / 2 - 1.5; t += 3)
-    for (const e of [-1, 1]) B.box(cu + e * 6.53, cT + t, CY + H + 1.6, 0.04, 0.9, 1.4, 0x22303c);
-  for (let t = -cW / 2 + 0.4; t <= cW / 2 - 0.4; t += 1.6)
-    for (const e of [-1, 1])
-      B.pbox("lime", cu + e * 6.3, cT + t, CY + H + cH + 0.3, 0.45, 0.6, 0.6, 0xfff6e6);
-  // kubah lazuardi berujung emas + lambang daun di menara kecil depan (tepat di atas pintu utama t = 0)
-  const du0 = u0 + 4.2;
-  B.pgeo("lime", cyl(2.2, 2.4, 2.2, 24), du0, 0, CY + H + cH + 1.1, 0xfaf0e0);
-  B.pgeo("gold", cyl(2.45, 2.45, 0.2, 24), du0, 0, CY + H + cH + 2.25, 0xffffff);
+  B.pbox("sand", cu, cT, CY + H + 0.25, cW + 0.8, 0.7, cD + 0.8, 0xe8d0aa);
+  B.pbox("lime", cu, cT, CY + H + cH / 2 - 0.1, cW, cH + 0.2, cD, 0xfaf0e0);
+  B.pbox("lapis", cu, cT, CY + H + 0.95, cW + 0.14, 0.26, cD + 0.14, 0xffffff);
+  B.pbox("gold", cu, cT, CY + H + 1.12, cW + 0.18, 0.08, cD + 0.18, 0xffffff);
+  B.pbox("lime", cu, cT, CY + H + cH - 0.08, cW + 0.7, 0.32, cD + 0.7, 0xfff8ec);
+  B.pbox("lapis", cu, cT, CY + H + cH + 0.14, cW + 0.45, 0.14, cD + 0.45, 0xffffff);
+  for (let t = -cW / 2 + 2.0; t <= cW / 2 - 2.0; t += 3.0)
+    for (const e of [-1, 1]) {
+      B.box(cu + e * (cD / 2 + 0.03), cT + t, CY + H + 1.85, 1.35, 0.95, 0.06, 0x22303c);
+      B.box(cu + e * (cD / 2 + 0.06), cT + t, CY + H + 1.85, 0.06, 0.95, 0.06, WOOD);
+      B.box(cu + e * (cD / 2 + 0.06), cT + t, CY + H + 2.38, 1.6, 0.14, 0.12, 0xfaf4e8);
+    }
+  // KUBAH UTAMA LAZUARDI: tertanam kokoh di atas clerestory (du0 = cu - 1.2 berada di dalam bidang atap clerestory!)
+  const du0 = cu - 1.2,
+    dt0 = 0;
+  const drumBase = CY + H + cH - 0.25;
+  B.pbox("sand", du0, dt0, drumBase + 0.55, 6.2, 1.1, 6.2, 0xebd4ae);
+  B.pbox("gold", du0, dt0, drumBase + 1.12, 6.4, 0.14, 6.4, 0xffffff);
+  B.pgeo("lime", cyl(2.6, 2.85, 2.1, 24), du0, dt0, drumBase + 2.1, 0xfaf0e0);
+  B.pgeo("lapis", cyl(2.68, 2.68, 0.34, 24), du0, dt0, drumBase + 2.6, 0xffffff);
+  B.pgeo("gold", cyl(2.78, 2.78, 0.2, 24), du0, dt0, drumBase + 3.22, 0xffffff);
+  for (let k = 0; k < 8; k++) {
+    const aa = (k / 8) * PI * 2;
+    B.box(du0 + Math.cos(aa) * 2.72, dt0 + Math.sin(aa) * 2.72, drumBase + 1.9, 0.48, 0.72, 0.12, 0x22303c);
+  }
+  const domeY = drumBase + 3.25;
   B.pgeo(
     "lapis",
-    new THREE.SphereGeometry(2.15, 24, 12, 0, PI * 2, 0, PI / 2),
+    new THREE.SphereGeometry(2.58, 28, 16, 0, PI * 2, 0, PI / 2),
     du0,
-    0,
-    CY + H + cH + 2.3,
+    dt0,
+    domeY,
     0xffffff,
   );
-  B.pgeo("gold", cyl(0.06, 0.12, 1.4, 8), du0, 0, CY + H + cH + 5.1, 0xffffff);
-  B.pgeo("gold", sph(0.3, 12, 8), du0, 0, CY + H + cH + 5.9, 0xffffff);
-  B.geo(sph(0.35, 10, 8), du0 - 2.42, 0, CY + H + cH + 1.2, 0x4a8a4a);
+  for (let k = 0; k < 8; k++) {
+    const aa = (k / 8) * PI * 2;
+    B.geo(
+      new THREE.TorusGeometry(2.59, 0.045, 6, 20, PI / 2),
+      du0,
+      dt0,
+      domeY,
+      0xe0b048,
+      0,
+      aa,
+    );
+  }
+  B.pgeo("gold", cyl(0.07, 0.16, 1.5, 10), du0, dt0, domeY + 3.15, 0xffffff);
+  B.pgeo("gold", sph(0.32, 12, 10), du0, dt0, domeY + 3.95, 0xffffff);
+  for (const st of [cT - cW / 2 + 2.6, cT + cW / 2 - 2.6]) {
+    B.pgeo("lime", cyl(1.25, 1.4, 1.2, 16), cu, st, drumBase + 0.7, 0xfaf0e0);
+    B.pgeo("gold", cyl(1.36, 1.36, 0.14, 16), cu, st, drumBase + 1.34, 0xffffff);
+    B.pgeo(
+      "lapis",
+      new THREE.SphereGeometry(1.22, 18, 10, 0, PI * 2, 0, PI / 2),
+      cu,
+      st,
+      drumBase + 1.38,
+      0xffffff,
+    );
+    B.pgeo("gold", sph(0.18, 10, 8), cu, st, drumBase + 2.72, 0xffffff);
+  }
   // lampu minyak di sudut atap
   for (const [u, t] of [
     [u0 + 0.3, t0 + 0.3],
@@ -497,18 +594,24 @@ function hospErBay(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]
   B.pbox("gold", u0 - 0.76, tc, CY + H + 0.43, t1 - t0 + 0.44, 0.06, 0.04, 0xffffff);
   for (let t = t0 + 0.8; t <= t1 - 0.5; t += 1.5)
     B.pbox("lime", u0 - 0.4, t, CY + H + 0.75, 0.8, 0.7, 0.5, 0xfff6e6);
-  // pagar cedar rendah di garis RAIL + tirai linen di pintu tengah (t −22.2…−19.8)
+  // REVISI v76: pagar cedar rendah di sisi kiri-kanan; TENGAH (t −22.6…−19.4) TERBUKA PENUH tanpa tirai (bisa langsung masuk!)
   for (const [a, c] of [
-    [t0 + 0.4, -22.2],
-    [-19.8, t1],
+    [t0 + 0.4, -22.6],
+    [-19.4, t1],
   ] as const) {
     B.pbox("cedar", RAIL + 0.2, (a + c) / 2, CY + 0.55, c - a, 1.1, 0.24, 0xb07a4a);
     B.pbox("gold", RAIL + 0.2, (a + c) / 2, CY + 1.13, c - a + 0.04, 0.06, 0.3, 0xffffff);
   }
-  for (const tt of [-22.3, -19.7]) B.pbox("cedar", RAIL + 0.2, tt, CY + 1.6, 0.2, 3.2, 0.24, 0x8a5a36);
-  B.pbox("cedar", RAIL + 0.2, -21, CY + 3.25, 2.8, 0.16, 0.26, 0x8a5a36);
-  for (let k = 0; k < 7; k++)
-    B.box(RAIL + 0.2 + (k % 2 ? 0.04 : -0.04), -22.1 + (k + 0.5) * (2.2 / 7), CY + 1.65, 2.2 / 7 + 0.02, 3.0, 0.03, k % 2 ? 0xe8f2e4 : 0xd8e8d8);
+  for (const tt of [-22.6, -19.4]) {
+    B.pbox("lapis", RAIL + 0.2, tt, CY + 1.9, 0.34, 3.8, 0.34, 0xffffff);
+    B.pbox("gold", RAIL + 0.2, tt, CY + 3.85, 0.44, 0.18, 0.44, 0xffffff);
+  }
+  // pintu ganda cedar di dinding belakang IGD (u = 1, t = −21) menuju RAWAT INAP (memakai loading transisi)
+  B.pbox("lapis", u1 - 0.04, -21, CY + 2.05, 3.6, 4.1, 0.18, 0xffffff);
+  B.pbox("gold", u1 - 0.06, -21, CY + 4.12, 3.9, 0.22, 0.24, 0xffffff);
+  B.pbox("cedar", u1 - 0.08, -21, CY + 1.8, 2.6, 3.55, 0.12, 0x8a5a36);
+  for (const e of [-1, 1])
+    B.geo(new THREE.TorusGeometry(0.11, 0.025, 5, 12), u1 - 0.16, -21 + e * 0.2, CY + 1.65, 0xd8a848, 0, PI / 2);
   // 3 ranjang (kepala di +u, menempel dinding belakang) + tirai pemisah + meja samping
   for (const t of [-25.2, -21, -16.8]) {
     const bu = u1 - 1.25,
