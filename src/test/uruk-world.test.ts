@@ -35,7 +35,7 @@ import {
 describe("Uruk exploration world HD v2", () => {
   it("keeps the larger circular city within the expanded exploration bounds", () => {
     expect(CITY_D).toBeGreaterThan(OASIS_R + 300);
-    expect(WALL_R).toBe(230);
+    expect(WALL_R).toBe(290); // REVISI TAHAP 1: 230 → 290
     expect(CITY_D + RIVER_RING).toBeLessThan(EXPLORE_R);
   });
 
