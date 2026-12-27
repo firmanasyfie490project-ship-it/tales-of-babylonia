@@ -21,7 +21,11 @@ const stubCanvas = () => {
         k === "createRadialGradient" || k === "createLinearGradient" || k === "createPattern"
           ? () => ({ addColorStop() {} })
           : k === "getImageData" || k === "createImageData"
-            ? (_a: number, _b: number, w = 4, h = 4) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h })
+            ? (_a: number, _b: number, w = 4, h = 4) => ({
+                data: new Uint8ClampedArray(w * h * 4),
+                width: w,
+                height: h,
+              })
             : k === "measureText"
               ? () => ({ width: 10 })
               : () => {},
@@ -133,9 +137,12 @@ describe("REVISI v72 — istana, fasilitas & patroli Uruk", () => {
     expect(sq.visible).toBe(true);
     const m = new THREE.Matrix4(),
       v = new THREE.Vector3();
-    sq.getMatrixAt(SQUAD_N, m);
+    // REVISI v73: badan prajurit latihan ada di mesh tersendiri (lengan tombak bergerak terpisah)
+    const tb = g.getObjectByName("uruk-train-body") as THREE.InstancedMesh;
+    tb.getMatrixAt(0, m);
     v.setFromMatrixScale(m);
     expect(v.x).toBeGreaterThan(0.5); // prajurit latihan tampil siang hari
+    void sq;
     civicView.hour = -1;
   });
 });
