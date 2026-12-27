@@ -14,6 +14,7 @@ import {
   crowdMaterial,
   FACE_CELL,
   faceDecalGeometry,
+  trimFace,
   faceMaterial,
   type HeadShape,
 } from "./npcFace";
@@ -582,7 +583,7 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
     // pedang pendek bersarung di pinggang kiri
     put(Lg, new THREE.BoxGeometry(0.05, 0.42, 0.09), 0x4a2e1a, [0.24, 0.78, 0.06], [0, 0, 0.15]);
     put(Lg, cyl(0.03, 0.03, 0.12, 8), GL, [0.27, 1.02, 0.06], [0, 0, 0.15]);
-    Lf.push(faceDecalGeometry(warriorHeadShape(1.66), FACE_CELL.warrior, 10));
+    Lf.push(faceDecalGeometry(warriorHeadShape(1.66), FACE_CELL.warrior, 16));
     return { dy: 0, skin };
   }
   // ---- BADAN BAWAH
@@ -783,11 +784,13 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
     : HEAD;
   addSmoothHead(up, H, skin);
   const top = H.cy + H.ry;
+  // REVISI v80: semua topi/pita/kerudung dicatat dari sini → bagian yang menutupi wajah dipangkas (lihat trimFace di bawah)
+  const hatStart = up.length;
   switch (U.hat) {
     case "judge":
       addMaleHair(up, H, U.hair);
       put(up, cyl(0.128, 0.138, 0.3, 14), U.robe, [0, top + 0.08, -0.01]);
-      for (const y of [top - 0.04, top + 0.2])
+      for (const y of [top - 0.02, top + 0.2])
         put(
           up,
           new THREE.TorusGeometry(0.136, 0.016, 4, 14),
@@ -802,7 +805,7 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         up,
         new THREE.TorusGeometry(0.12, 0.05, 4, 14),
         0xf0e6d0,
-        [0, top - 0.03, -0.01],
+        [0, top - 0.005, -0.01],
         [PI / 2, 0, 0],
         [1, 1.1, 1],
       );
@@ -812,9 +815,9 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
       addMaleHair(up, H, U.hair);
       put(
         up,
-        sph(0.135, 16, 8),
+        new THREE.SphereGeometry(0.135, 16, 8, 0, TAU, 0, PI * 0.5),
         sp.kind === "treasurer" ? 0xe0a83a : 0xe8bc58,
-        [0, top - 0.035, -0.01],
+        [0, top - 0.03, -0.01],
         Z,
         [1, 0.62, 1.04],
       );
@@ -822,7 +825,7 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         up,
         new THREE.TorusGeometry(0.133, 0.02, 4, 14),
         0xf6d070,
-        [0, top - 0.06, -0.01],
+        [0, top - 0.03, -0.01],
         [PI / 2, 0, 0],
       );
       break;
@@ -832,18 +835,18 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         up,
         new THREE.TorusGeometry(0.135, 0.018, 4, 14),
         0x2a56c8,
-        [0, top - 0.06, -0.005],
+        [0, top - 0.032, -0.005],
         [PI / 2, 0, 0],
         [1, 1.06, 1],
       );
-      put(up, cyl(0.03, 0.03, 0.012, 12), 0xe8bc58, [0, top - 0.06, 0.13], [PI / 2, 0, 0]);
+      put(up, cyl(0.03, 0.03, 0.012, 12), 0xe8bc58, [0, top - 0.032, 0.122], [PI / 2, 0, 0]);
       break;
     case "bald":
       put(
         up,
         new THREE.TorusGeometry(0.133, 0.012, 4, 14),
         U.trim,
-        [0, top - 0.06, -0.005],
+        [0, top - 0.032, -0.005],
         [PI / 2, 0, 0],
         [1, 1.06, 1],
       );
@@ -854,7 +857,7 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         up,
         new THREE.TorusGeometry(0.138, 0.02, 4, 14),
         0xa07028,
-        [0, top - 0.06, -0.01],
+        [0, top - 0.035, -0.01],
         [PI / 2, 0, 0],
       );
       put(
@@ -870,8 +873,8 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         up,
         new THREE.TorusGeometry(0.128, 0.012, 4, 16),
         U.trim,
-        [0, H.cy + 0.08, 0],
-        [PI / 2 + 0.25, 0, 0],
+        [0, H.cy + 0.1, -0.01],
+        [PI / 2 - 0.2, 0, 0],
       );
       break;
     case "scarf":
@@ -894,8 +897,8 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         up,
         new THREE.TorusGeometry(0.14, 0.012, 4, 14),
         U.trim,
-        [0, H.cy + 0.07, 0],
-        [PI / 2 + 0.25, 0, 0],
+        [0, H.cy + 0.1, -0.01],
+        [PI / 2 - 0.2, 0, 0],
       );
       break;
     case "veil":
@@ -917,11 +920,15 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         up,
         new THREE.TorusGeometry(0.14, 0.014, 4, 14),
         U.trim,
-        [0, H.cy + 0.07, 0],
-        [PI / 2 + 0.25, 0, 0],
+        [0, H.cy + 0.1, -0.01],
+        [PI / 2 - 0.2, 0, 0],
       );
       break;
   }
+  // REVISI v80: WAJAH BERSIH seperti warga kota — dulu pita/topi/kerudung melingkar SETINGGI ALIS & MATA (top−0,06 dan
+  //  cincin miring di cy+0,07) sehingga dari depan tampak seperti KACAMATA. Kini pita dinaikkan ke garis rambut &
+  //  setiap segitiga topi yang jatuh di jendela wajah (alis–dagu) dibuang, sama seperti rambut warga yang sudah matang.
+  trimFace(up, hatStart, H, 0.09);
   if (U.beard > 0 && r(3) > 0.15)
     addBeard(up, H, U.hat === "turban" ? 0xe0d8cc : U.hair, U.beard * (0.8 + r(4) * 0.4));
   // ---- benda yang dipegang / dibawa (statis)
@@ -968,7 +975,7 @@ function buildBody(Lg: L, Lf: L, sp: StaffSpec) {
         : sp.kind === "chief" || sp.kind === "treasurer"
           ? FACE_CELL.noble
           : FACE_CELL.male + Math.floor(r(5) * 4);
-  const fg = faceDecalGeometry(H, cell, 10);
+  const fg = faceDecalGeometry(H, cell, 16); // REVISI v80: 10 → 16 segmen (wajah halus, tak bersudut)
   fg.translate(0, dy, 0);
   Lf.push(fg);
   return { dy, skin };
