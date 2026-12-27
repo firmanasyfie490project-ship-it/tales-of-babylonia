@@ -9,7 +9,14 @@ const PI = Math.PI;
 
 describe("REVISI v77 — tata kota Uruk", () => {
   it("RS di Kavling Cadangan Barat & Barak di Kavling Cadangan Belakang, utuh di dalam kavling tanpa menyentuh jalan", () => {
-    const want = { hospital: "cadangan-barat", barracks: "cadangan-belakang" } as const;
+    // REVISI v78: + lumbung, kedai bir & bengkel kerajinan di kavling lapis 3
+    const want = {
+      hospital: "cadangan-barat",
+      barracks: "cadangan-belakang",
+      granary: "lumbung",
+      tavern: "kedai-malam",
+      crafts: "pandai-besi",
+    } as const;
     for (const F of W.facilities()) {
       const P = W.PLOTS.find((q) => q.id === want[F.id])!;
       expect(P.facility).toBe(F.id);
@@ -25,7 +32,7 @@ describe("REVISI v77 — tata kota Uruk", () => {
       expect(F.r0 - W.OUTER_RING.r1).toBeLessThan(7);
     }
     // kavling terpakai tidak lagi punya tugu/papan → hanya kavling kosong yang tersisa
-    expect(W.FREE_PLOTS.length).toBe(W.PLOTS.length - 2);
+    expect(W.FREE_PLOTS.length).toBe(W.PLOTS.length - W.facilities().length);
     expect(W.FREE_PLOTS.some((p) => p.facility)).toBe(false);
   });
 
@@ -46,7 +53,8 @@ describe("REVISI v77 — tata kota Uruk", () => {
     const LY = W.urukLayout();
     const H = LY.houses;
     let mirror = 0;
-    for (const h of H) if (H.some((q) => Math.abs(q.f - h.f) < 0.05 && Math.abs(q.s + h.s) < 0.05)) mirror++;
+    for (const h of H)
+      if (H.some((q) => Math.abs(q.f - h.f) < 0.05 && Math.abs(q.s + h.s) < 0.05)) mirror++;
     expect(mirror / H.length).toBeGreaterThan(0.98);
     // pasangan punggung-ke-punggung: celah belakang ≥ 3.5 m di semua lapis
     const R = W.HOUSE_ROWS;
@@ -78,7 +86,9 @@ describe("REVISI v77 — tata kota Uruk", () => {
         for (let q = 0; q <= 40; q++) {
           const [u0, t0] = pts[k]!,
             [u1, t1] = pts[k + 1]!;
-          const [x, z] = W.toWorld(...W.facPoint(H, u0 + ((u1 - u0) * q) / 40, t0 + ((t1 - t0) * q) / 40));
+          const [x, z] = W.toWorld(
+            ...W.facPoint(H, u0 + ((u1 - u0) * q) / 40, t0 + ((t1 - t0) * q) / 40),
+          );
           expect(Math.abs(W.exploreFloor(x, z) - W.CY)).toBeLessThan(0.2);
         }
     };
