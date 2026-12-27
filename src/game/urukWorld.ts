@@ -1220,10 +1220,49 @@ export const CUSTOMS_SCALES: [number, number][] = [
 ];
 export const CUSTOMS_PLAT = { u0: -6, u1: 2, t0: -5, t1: 9, h: 0.35 };
 export const CUSTOMS_SIDE_GATE = { e: 1, u: 0, w: 4 };
+/** REVISI v80: gerbang belakang (tembok u = +15.3) untuk kereta kuda — pusat t, setengah lebar bukaan */
+export const CUSTOMS_REAR_GATE = { t: -4.5, w: 3.0 };
+/** REVISI v80: jalur kereta Pos Bea Cukai (koordinat u, t fasilitas) — memutar sisi +t di luar tembok, masuk gerbang
+ *  belakang, berhenti bongkar di samping peron timbang (sisi −t), keluar gerbang depan. */
+export const CUSTOMS_CART = { sideT: 32.6, backU: 18.1, stopU: -1, stopT: -7.2 };
+/** REVISI v80: titik (f, s) di lintasan kereta luar tembok Pos Bea Cukai → ladang & parit irigasi tidak ditanam di sana */
+export function customsTrackAt(f: number, s: number, pad = 0) {
+  const X = facilities().find((F) => F.id === "customs");
+  if (!X) return false;
+  const c = Math.cos(X.a),
+    sn = Math.sin(X.a),
+    rc = (X.r0 + X.r1) / 2;
+  const u = f * c + s * sn - rc,
+    t = -f * sn + s * c;
+  return (
+    u > -30 - pad &&
+    u < CUSTOMS_CART.backU + 2.6 + pad &&
+    t > -X.hw - 1 - pad &&
+    t < CUSTOMS_CART.sideT + 2.6 + pad
+  );
+}
 function customsFacility(): Facility {
   const o: FacSolid[] = [];
   const HW = CUSTOMS_HW;
   _ring2(o, HW, [[0, 5.5]], [CUSTOMS_SIDE_GATE], 2.4, "xwall", "gpost");
+  // REVISI v80: GERBANG BELAKANG untuk kereta kuda (masuk dari belakang → bongkar di samping peron → keluar gerbang depan).
+  //  Tembok belakang utuh (u 15.1–15.5) dipecah 2 ruas + 2 tiang gerbang "xrpost".
+  {
+    const RG = CUSTOMS_REAR_GATE;
+    const i = o.findIndex(
+      (b) => b.kind === "xwall" && Math.abs(b.u - 15.3) < 0.01 && Math.abs(b.ht - HW) < 0.01,
+    );
+    if (i >= 0) {
+      const wb = o[i]!;
+      o.splice(i, 1);
+      o.push(_box(15.1, 15.5, -HW, RG.t - RG.w - 0.9, wb.h, "xwall"));
+      o.push(_box(15.1, 15.5, RG.t + RG.w + 0.9, HW, wb.h, "xwall"));
+      for (const e of [-1, 1]) {
+        const tp = RG.t + e * (RG.w + 0.45);
+        o.push(_box(14.85, 15.75, tp - 0.45, tp + 0.45, wb.h + 1.3, "xrpost"));
+      }
+    }
+  }
   o.push(_box(6.5, 15.1, -28.6, -9, 6.4, "xoffice"));
   for (const t of [-26.5, -21.5, -16.5, -11.5])
     o.push(_box(5.0, 5.6, t - 0.3, t + 0.3, 4.2, "xcol"));
@@ -1473,13 +1512,77 @@ function _chaikin(p: [number, number][], it: number, keep: Set<number>) {
   }
   return pts;
 }
+/** REVISI v80: rute kereta di Pos Bea Cukai (lihat CUSTOMS_CART) */
+function customsVia(X: Facility) {
+  const rc = (X.r0 + X.r1) / 2,
+    O = CART_LANE.out,
+    Bk = CART_LANE.back,
+    CC = CUSTOMS_CART,
+    RG = CUSTOMS_REAR_GATE;
+  const ang = (u: number, t: number) => {
+    const [f, s] = facPoint(X, u, t);
+    return Math.atan2(s, f);
+  };
+  const ring = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
+  const L = (u: number, t: number) => facPoint(X, u, t);
+  const S = CC.sideT,
+    BU = CC.backU;
+  return {
+    aEnter: ang(O - rc, S + 13),
+    pts(raw: [number, number][], keep: Set<number>) {
+      // keluar lajur O → menyusuri sisi +t di luar tembok → belakang → masuk gerbang belakang
+      raw.push(ring(O + 1.2, ang(O - rc, S + 8.5)));
+      raw.push(L(-19.4, S + 4.6));
+      raw.push(L(-16.6, S + 1.4));
+      raw.push(L(-12, S));
+      for (let u = -6; u <= BU - 6; u += 6) raw.push(L(u, S));
+      raw.push(L(BU - 2.4, S - 0.3));
+      raw.push(L(BU - 0.3, S - 2.6));
+      raw.push(L(BU, S - 6));
+      for (let t = S - 12; t > RG.t + 6; t -= 6) raw.push(L(BU, t));
+      raw.push(L(BU, RG.t + 4.4));
+      raw.push(L(BU - 0.4, RG.t + 2.2));
+      raw.push(L(BU - 1.5, RG.t + 0.8));
+      raw.push(L(15.3, RG.t + 0.3));
+      raw.push(L(12.4, RG.t));
+      raw.push(L(9.2, RG.t - 0.4));
+      raw.push(L(6.2, (RG.t + CC.stopT) / 2 - 0.4));
+      raw.push(L(3.4, CC.stopT));
+      // berhenti bongkar di samping peron timbang
+      raw.push(L(CC.stopU, CC.stopT));
+      keep.add(raw.length - 1);
+      raw.push(L(-5.2, CC.stopT));
+      raw.push(L(-8.6, CC.stopT + 0.7));
+      raw.push(L(-11.2, CC.stopT + 2.8));
+      raw.push(L(-13.2, -2.2));
+      // gerbang depan (bukaan t −5.5…5.5) → bahu jalan → belok ke lajur pulang Bk (arah +t, menuju lumbung)
+      raw.push(L(-15.3, -1.4));
+      raw.push(L(-17.8, -0.6));
+      raw.push(L(-20.6, 1.0));
+      raw.push(L(-23.2, 3.6));
+      raw.push(ring((O + Bk) / 2, ang((O + Bk) / 2 - rc, 7.2)));
+      raw.push(ring(Bk, ang(Bk - rc, 11.5)));
+      return ang(Bk - rc, 11.5);
+    },
+  };
+}
 export function cartRoutes(): CartRoute[] {
   if (_carts) return _carts;
   const G = facilities().find((F) => F.id === "granary")!;
   const ring = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
   const gA = G.a;
   /** destinasi: sudut berhenti di jalan lingkar & arah tempuh dari lumbung */
-  const dest = (id: string, to: string, aStop: number, load: number, bay: number): CartRoute => {
+  /** REVISI v80: `via` = rute khusus di tujuan (mis. Pos Bea Cukai: masuk gerbang belakang, keluar gerbang depan).
+   *  Mengisi titik dari jalan lingkar O ke titik henti → lajur pulang Bk; mengembalikan sudut bergabung ke lajur Bk. */
+  type Via = { aEnter: number; pts: (raw: [number, number][], keep: Set<number>) => number };
+  const dest = (
+    id: string,
+    to: string,
+    aStop: number,
+    load: number,
+    bay: number,
+    via?: Via,
+  ): CartRoute => {
     const dir = Math.sign(aStop - gA);
     const O = CART_LANE.out,
       Bk = CART_LANE.back;
@@ -1501,24 +1604,28 @@ export function cartRoutes(): CartRoute[] {
     const aG = Math.atan2(gs, gf);
     raw.push(ring(O, aG + dir * 0.006));
     raw.push(ring(O, aG + dir * 0.03));
-    const aIn = aStop - dir * dU * 1.4;
+    const aIn = via ? via.aEnter : aStop - dir * dU * 1.4;
     const n = Math.max(2, Math.ceil((Math.abs(aIn - aG) * O) / 6));
     for (let k = 1; k <= n; k++)
       raw.push(ring(O, aG + dir * 0.03 + ((aIn - aG - dir * 0.03) * k) / n));
-    // menepi ke BAHU JALAN di depan gerbang tujuan (r 232.8, di luar lajur) → kereta lain tetap bisa lewat saat bongkar
-    raw.push(ring(CART_LANE.stop, aStop - dir * dU * 0.5));
-    raw.push(ring(CART_LANE.stop, aStop));
-    const iStop = raw.length - 1;
-    keep.add(iStop);
-    raw.push(ring(CART_LANE.stop, aStop + dir * dU * 0.7));
-    raw.push(ring(O, aStop + dir * dU * 1.5));
-    raw.push(ring((O + Bk) / 2, aStop + dir * dU * 1.75));
-    raw.push(ring(Bk, aStop + dir * dU * 1.3));
-    raw.push(ring(Bk, aStop));
+    let aBk = aStop;
+    if (via) aBk = via.pts(raw, keep);
+    else {
+      // menepi ke BAHU JALAN di depan gerbang tujuan (r 232.8, di luar lajur) → kereta lain tetap bisa lewat saat bongkar
+      raw.push(ring(CART_LANE.stop, aStop - dir * dU * 0.5));
+      raw.push(ring(CART_LANE.stop, aStop));
+      keep.add(raw.length - 1);
+      raw.push(ring(CART_LANE.stop, aStop + dir * dU * 0.7));
+      raw.push(ring(O, aStop + dir * dU * 1.5));
+      raw.push(ring((O + Bk) / 2, aStop + dir * dU * 1.75));
+      raw.push(ring(Bk, aStop + dir * dU * 1.3));
+      raw.push(ring(Bk, aStop));
+    }
+    const iStop = 0;
     const [hf, hs] = facPoint(G, -17.2, Y.gateIn);
     const aH = Math.atan2(hs, hf);
-    const m = Math.max(2, Math.ceil((Math.abs(aH - aStop) * Bk) / 6));
-    for (let k = 1; k <= m; k++) raw.push(ring(Bk, aStop + ((aH + dir * 0.03 - aStop) * k) / m));
+    const m = Math.max(2, Math.ceil((Math.abs(aH - aBk) * Bk) / 6));
+    for (let k = 1; k <= m; k++) raw.push(ring(Bk, aBk + ((aH + dir * 0.03 - aBk) * k) / m));
     raw.push(ring(Bk, aH + dir * 0.006));
     raw.push(facPoint(G, -17.2, Y.gateIn));
     raw.push(facPoint(G, -13.5, Y.gateIn));
@@ -1556,7 +1663,16 @@ export function cartRoutes(): CartRoute[] {
     dest("cart-bengkel", "Kawasan Bengkel Kerajinan", aOf(C) - 0.03, 1, CART_BAYS[1]!),
     // REVISI v79: kereta ke-3 menjemput barang dagangan yang sudah ditimbang & dipajaki di Pos Bea Cukai
     //  (dulu ke Pasar Gerbang — kavling itu kini Taman Kurma penyambutan)
-    dest("cart-cukai", "Pos Bea Cukai & Penimbangan Barang", aOf(X) + 0.01, 0, CART_BAYS[2]!),
+    //  REVISI v80: kereta cukai MASUK dari GERBANG BELAKANG (memutar sisi +t di luar tembok), berhenti bongkar di samping
+    //  peron timbang, lalu KELUAR lewat GERBANG DEPAN dan pulang di lajur Bk.
+    dest(
+      "cart-cukai",
+      "Pos Bea Cukai & Penimbangan Barang",
+      aOf(X) + 0.01,
+      0,
+      CART_BAYS[2]!,
+      customsVia(X),
+    ),
   ]);
 }
 /** waktu tempuh satu ruas jarak S dengan percepatan 0.9 m/s² sampai CART_SPEED (trapesium) */
@@ -1788,6 +1904,7 @@ const ROUTE_WALL = new Set([
   "tpost",
   "tlounge",
   "xwall",
+  "xrpost",
   "xoffice",
   "xtower",
   "pwall",
@@ -2003,6 +2120,7 @@ function fieldBlocked(f: number, s: number) {
   if (harborAt(f, s, 6)) return true;
   // REVISI v70: lahan rumah sakit & barak tidak ditanami
   if (facilityAt(f, s, 4)) return true;
+  if (customsTrackAt(f, s, 2)) return true; // REVISI v80
   // REVISI TAHAP 1: lahan sunyi Makam Pahlawan dibiarkan kosong (pasir rata)
   if (tombSiteAt(f, s, 3)) return true;
   return false;
@@ -4125,6 +4243,7 @@ export function irrigationBlocked(f: number, s2: number): boolean {
   if (harborAt(f, s2, 3)) return true;
   // REVISI v70: parit irigasi berhenti di pagar rumah sakit & barak (tidak menembus bangunan)
   if (facilityAt(f, s2, 2.5)) return true;
+  if (customsTrackAt(f, s2, 1.5)) return true; // REVISI v80
   const [x, z] = toWorld(f, s2);
   return bridgeCorridor(x, z) > 0.05;
 }
