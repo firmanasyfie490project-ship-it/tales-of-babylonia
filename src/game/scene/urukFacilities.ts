@@ -263,13 +263,14 @@ function buildHospital(
   for (const e of [-1, 1]) B.box(-11.9, e * 2.0, CY + 0.047, 0.16, 0.01, 6.8, LAPIS);
   B.pbox("pave", -11.6, -21, CY + 0.0225, 7.0, 0.045, 7.4, 0xfff0e4);
   for (const e of [-1, 1]) B.box(-11.6, -21 + e * 3.4, CY + 0.047, 0.2, 0.01, 7.4, RED);
-  // JALAN MASUK di luar pagar (dari jalan melingkar) ke dua gerbang, bertepi batu kapur & lampu tiang
+  // JALAN MASUK di luar pagar ke dua gerbang, bertepi batu kapur & lampu tiang
+  // REVISI v77: RS kini di kavling lapis 3 → jalan masuk menyambung LANGSUNG ke tepi jalan lingkar luar (u −15.6 … −21.8)
   for (const [tc, w] of [
     [0, 8],
     [-21, 7.4],
   ] as const) {
-    B.pbox("pave", -17.6, tc, CY + 0.02, w, 0.04, 4.0, 0xf4ead6);
-    for (const e of [-1, 1]) B.pbox("lime", -17.6, tc + e * (w / 2 + 0.15), CY + 0.06, 0.3, 0.12, 4.0, 0xfff4e0);
+    B.pbox("pave", -18.7, tc, CY + 0.02, w, 0.04, 6.2, 0xf4ead6);
+    for (const e of [-1, 1]) B.pbox("lime", -18.7, tc + e * (w / 2 + 0.15), CY + 0.06, 0.3, 0.12, 6.2, 0xfff4e0);
     for (const e of [-1, 1]) {
       const lt = tc + e * (w / 2 + 0.6);
       B.geo(cyl(0.1, 0.13, 3.2, 8), -18.8, lt, CY + 1.6, WOOD2);
@@ -333,32 +334,40 @@ function buildHospital(
   B.pbox("lapis", -8.62, 0, CY + 6.5, 7.0, 1.6, 0.1, 0xffffff);
   B.pbox("gold", -8.66, 0, CY + 6.5, 7.3, 1.82, 0.04, 0xffffff);
   facSign(F, extra, -8.71, 0, CY + 6.5, 6.6, 1.4, "RUMAH SAKIT URUK", "tabib · apotek · rawat inap", ["#2d62bd", "#163674"]);
-  for (const e of [-1, 1]) {
-    B.geo(cyl(0.12, 0.08, 0.22, 8), -8.75, e * 2.6, CY + 3.0, 0x8a6a3a);
-    fires.push(B.Q(-8.85, e * 2.6, CY + 3.18));
-  }
+  // REVISI v77: obor kiri-kanan pintu kini MENEMPEL dinding lewat braket besi (dulu wadahnya melayang 0.25 m dari dinding)
+  for (const e of [-1, 1]) wallTorch(B, fires, -8.5, e * 2.6, CY + 3.0);
   // pintu ganda cedar berpaku perunggu (tertutup; tombol MASUK membuka ruang dalam)
-  B.pbox("cedar", -8.55, 0, CY + 1.9, 3.6, 3.8, 0.12, 0xb07a4a);
+  // REVISI v77: AMBANG DITURUNKAN — alas batu gedung dipotong di depan pintu, batu ambang rata lantai halaman
+  //  (atas CY+0.05 = setinggi jalur keramik) → daun pintu berdiri tepat di atasnya, mudah dilangkahi
+  const DY = CY + 0.05;
+  B.pbox("sand", -8.62, 0, CY + 0.025, 4.2, 0.05, 0.5, 0xf4e2c4);
+  B.pbox("cedar", -8.55, 0, DY + 1.87, 3.6, 3.74, 0.12, 0xb07a4a);
   for (const e of [-1, 1]) {
-    B.pbox("cedar", -8.6, e * 0.82, CY + 1.85, 1.56, 3.5, 0.08, 0x8a5a36);
+    B.pbox("cedar", -8.6, e * 0.82, DY + 1.8, 1.56, 3.44, 0.08, 0x8a5a36);
     for (let k = 0; k < 5; k++)
       for (const q of [-0.45, 0, 0.45])
-        B.geo(sph(0.045, 6, 4), -8.66, e * 0.82 + q, CY + 0.5 + k * 0.7, 0xc89a4a);
+        B.geo(sph(0.045, 6, 4), -8.66, e * 0.82 + q, DY + 0.45 + k * 0.7, 0xc89a4a);
     B.geo(
       new THREE.TorusGeometry(0.12, 0.025, 5, 12),
       -8.68,
       e * 0.18,
-      CY + 1.7,
+      DY + 1.65,
       0xc89a4a,
       0,
       PI / 2,
     );
+    // kusen batu kapur kiri-kanan (menutup tepi potongan alas gedung)
+    B.pbox("lime", -8.6, e * 1.95, CY + 2.0, 0.3, 4.0, 0.3, 0xfff8ea);
   }
-  B.pbox("gold", -8.58, 0, CY + 3.95, 4.0, 0.3, 0.2, 0xffffff);
+  B.pbox("gold", -8.58, 0, DY + 3.9, 4.2, 0.3, 0.2, 0xffffff);
   // PAPAN IGD besar di lis serambi IGD (merah terang, terlihat dari jalan melingkar)
   facSign(F, extra, -9.29, -21, CY + 6.05, 8.4, 1.15, "IGD · GAWAT DARURAT", "", ["#c83a2e", "#8a1e16"]);
-  // papan arah kecil di gerbang IGD
-  B.box(-15.9, -21, CY + 3.0, 0.1, 0.1, 0.1, GOLD);
+  // REVISI v77: GAPURA GERBANG IGD — balok ambang cedar di atas 2 tiang gerbang + papan "IGD" menggantung (dulu kubus emas
+  //  kecil melayang di tengah gerbang)
+  B.pbox("cedar", -15.3, -21, CY + 3.3, 8.6, 0.24, 0.5, 0xb07a4a);
+  B.pbox("gold", -15.3, -21, CY + 3.45, 8.7, 0.06, 0.56, 0xffffff);
+  for (const e of [-1, 1]) B.box(-15.62, -21 + e * 1.3, CY + 3.0, 0.04, 0.4, 0.04, GOLD);
+  facSign(F, extra, -15.66, -21, CY + 2.72, 3.0, 0.56, "IGD", "", ["#c83a2e", "#8a1e16"]);
 }
 /** badan gedung rumah sakit (tertutup): alas batu, dinding plester bertiang semu, jendela kisi, parapet bergerigi,
  *  ATAP lebih tinggi: atap datar CY+8.6 + bangunan clerestory tengah CY+11 + kubah lazuardi ber-ujung emas di depan */
@@ -373,10 +382,23 @@ function hospBody(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[])
   const wt = b.ht * 2,
     du = b.hu * 2;
   // alas batu & badan (PBR: batu pasir & plester kapur)
-  B.pbox("sand", b.u, b.t, CY + 0.35, wt + 0.5, 0.7, du + 0.5, 0xf4e2c4);
+  // REVISI v77: alas batu TIDAK lagi menjorok di depan pintu utama (dulu menutup 0.7 m bawah daun pintu → pintu tampak
+  //  menggantung tanpa jalur) & tidak menjorok ke dalam serambi IGD (sisi −t)
+  B.pbox("sand", b.u + 0.125, b.t + 0.125, CY + 0.35, wt + 0.25, 0.7, du + 0.25, 0xf4e2c4);
+  for (const [a, c] of [
+    [t0, -2.1],
+    [2.1, t1 + 0.25],
+  ] as const)
+    B.pbox("sand", u0 - 0.125, (a + c) / 2, CY + 0.35, c - a, 0.7, 0.25, 0xf4e2c4);
   B.pbox("lime", b.u, b.t, CY + H / 2, wt, H, du, 0xfaf0de);
   // pita dado tanah liat, pita bata glasir lazuardi, pita emas tipis, kornis
-  B.pbox("brick", b.u, b.t, CY + 1.0, wt + 0.06, 0.6, du + 0.06, 0xf0c8a0);
+  // REVISI v77: pita dado terputus di depan pintu utama (|t| < 2.1)
+  B.pbox("brick", b.u + 0.03, b.t, CY + 1.0, wt + 0.06, 0.6, du, 0xf0c8a0);
+  for (const [a, c] of [
+    [t0 - 0.03, -2.1],
+    [2.1, t1 + 0.03],
+  ] as const)
+    B.pbox("brick", u0 - 0.015, (a + c) / 2, CY + 1.0, c - a, 0.6, 0.03, 0xf0c8a0);
   B.pbox("lapis", b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, 0xffffff);
   B.pbox("gold", b.u, b.t, CY + 4.82, wt + 0.08, 0.06, du + 0.08, 0xffffff);
   B.pbox("lime", b.u, b.t, CY + H - 0.2, wt + 0.4, 0.4, du + 0.4, 0xfff8ec);
@@ -544,11 +566,13 @@ function hospErBlock(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3
   const wt = b.ht * 2,
     du = b.hu * 2,
     H = b.h;
-  B.pbox("sand", b.u, b.t, CY + 0.35, wt + 0.5, 0.7, du + 0.5, 0xf4e2c4);
+  // REVISI v77: alas batu & pita warna TIDAK menjorok ke dalam serambi IGD (sisi −u) → dinding belakang IGD rata, pintu
+  //  ganda menuju Rawat Inap berdiri langsung di lantai IGD (dulu alas 0.7 m di depannya → pintu tampak menggantung)
+  B.pbox("sand", b.u + 0.125, b.t, CY + 0.35, wt + 0.5, 0.7, du + 0.25, 0xf4e2c4);
   B.pbox("lime", b.u, b.t, CY + H / 2, wt, H, du, 0xfaf0de);
-  B.pbox("brick", b.u, b.t, CY + 1.0, wt + 0.06, 0.6, du + 0.06, 0xf0c8a0);
-  B.pbox("lapis", b.u, b.t, CY + 4.6, wt + 0.06, 0.3, du + 0.06, 0xffffff);
-  B.box(b.u, b.t, CY + 4.2, wt + 0.05, 0.22, du + 0.05, 0xb8342a);
+  B.pbox("brick", b.u + 0.03, b.t, CY + 1.0, wt + 0.06, 0.6, du, 0xf0c8a0);
+  B.pbox("lapis", b.u + 0.03, b.t, CY + 4.6, wt + 0.06, 0.3, du, 0xffffff);
+  B.box(b.u + 0.025, b.t, CY + 4.2, wt + 0.05, 0.22, du, 0xb8342a);
   B.pbox("lime", b.u, b.t, CY + H - 0.2, wt + 0.4, 0.4, du + 0.4, 0xfff8ec);
   for (let t = b.t - b.ht + 0.6; t <= b.t + b.ht - 0.5; t += 1.5)
     B.pbox("lime", b.u + b.hu - 0.25, t, CY + H + 0.35, 0.8, 0.7, 0.5, 0xfff6e6);
@@ -574,12 +598,21 @@ function hospErBay(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]
     WOOD2 = 0x5e3e22,
     RED = 0xb8342a;
   const RAIL = b.u - b.hu; // garis pagar (−6)
-  // lantai: ruang ranjang (atas CY+0.15) & serambi (atas CY+0.04 = setinggi jalur halaman)
-  B.pbox("pave", (RAIL + u1) / 2, tc, CY + 0.075, t1 - t0, 0.15, u1 - RAIL, 0xffffff);
-  B.pbox("pave", (u0 + RAIL) / 2, tc, CY + 0.02, t1 - t0, 0.04, RAIL - u0, 0xfff4ea);
-  // dinding dalam: pita merah & dado hijau pucat di dinding belakang (u = 1) dan sisi (t = −26.6 / −15)
-  B.box(u1 - 0.02, tc, CY + 0.8, t1 - t0, 1.3, 0.04, 0xd4e8d8);
-  B.box(u1 - 0.03, tc, CY + 1.55, t1 - t0, 0.22, 0.05, RED);
+  // REVISI v77: SATU lantai keramik rata (atas CY+0.045 = setinggi jalur halaman & gerbang IGD) — dulu ruang ranjang
+  //  dinaikkan 0.15 m sehingga ambang & pintu Rawat Inap tidak sejajar lantai yang dipijak pemain
+  const FY = CY + 0.045;
+  B.pbox("pave", (u0 + u1) / 2, tc, CY + 0.0225, t1 - t0, 0.045, u1 - u0, 0xffffff);
+  B.pbox("pave", (u0 + RAIL) / 2, tc, CY + 0.047, t1 - t0 - 0.8, 0.004, RAIL - u0 - 0.4, 0xfff4ea);
+  // jalur pemandu merah di lantai: bukaan masuk → pintu Rawat Inap (lurus, tanpa penghalang)
+  for (const e of [-1, 1]) B.box((RAIL + u1) / 2 - 1.2, -21 + e * 1.3, FY + 0.003, 0.08, 0.006, u1 - RAIL + 2.4, RED);
+  // dinding dalam: dado hijau pucat & pita merah — dinding belakang (u = 1) terputus rapi di kusen pintu Rawat Inap
+  for (const [a, c] of [
+    [t0 + 0.4, -23.0],
+    [-19.0, t1],
+  ] as const) {
+    B.box(u1 - 0.02, (a + c) / 2, CY + 0.8, c - a, 1.3, 0.04, 0xd4e8d8);
+    B.box(u1 - 0.03, (a + c) / 2, CY + 1.55, c - a, 0.22, 0.05, RED);
+  }
   for (const [tt, sg] of [
     [t0 + 0.42, 1],
     [t1 - 0.02, -1],
@@ -607,15 +640,25 @@ function hospErBay(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]
     B.pbox("gold", RAIL + 0.2, tt, CY + 3.85, 0.44, 0.18, 0.44, 0xffffff);
   }
   // pintu ganda cedar di dinding belakang IGD (u = 1, t = −21) menuju RAWAT INAP (memakai loading transisi)
-  B.pbox("lapis", u1 - 0.04, -21, CY + 2.05, 3.6, 4.1, 0.18, 0xffffff);
-  B.pbox("gold", u1 - 0.06, -21, CY + 4.12, 3.9, 0.22, 0.24, 0xffffff);
-  B.pbox("cedar", u1 - 0.08, -21, CY + 1.8, 2.6, 3.55, 0.12, 0x8a5a36);
-  for (const e of [-1, 1])
-    B.geo(new THREE.TorusGeometry(0.11, 0.025, 5, 12), u1 - 0.16, -21 + e * 0.2, CY + 1.65, 0xd8a848, 0, PI / 2);
-  // 3 ranjang (kepala di +u, menempel dinding belakang) + tirai pemisah + meja samping
-  for (const t of [-25.2, -21, -16.8]) {
+  // REVISI v77: kusen & daun pintu DITURUNKAN rata lantai IGD (alas kusen = FY) + batu ambang setinggi lantai
+  B.pbox("sand", u1 - 0.12, -21, FY + 0.01, 3.4, 0.02, 0.3, 0xf4e2c4);
+  for (const e of [-1, 1]) B.pbox("lapis", u1 - 0.06, -21 + e * 1.62, FY + 2.0, 0.36, 4.0, 0.16, 0xffffff);
+  B.pbox("lapis", u1 - 0.06, -21, FY + 3.86, 3.6, 0.28, 0.16, 0xffffff);
+  B.pbox("gold", u1 - 0.08, -21, FY + 4.08, 3.9, 0.2, 0.22, 0xffffff);
+  for (const e of [-1, 1]) {
+    B.pbox("cedar", u1 - 0.1, -21 + e * 0.73, FY + 1.86, 1.42, 3.72, 0.1, 0x8a5a36);
+    for (let k = 0; k < 4; k++)
+      B.box(u1 - 0.16, -21 + e * 0.73, FY + 0.6 + k * 0.9, 1.2, 0.06, 0.03, 0x6a4226);
+    B.geo(new THREE.TorusGeometry(0.11, 0.025, 5, 12), u1 - 0.18, -21 + e * 0.2, FY + 1.65, 0xd8a848, 0, PI / 2);
+  }
+  // papan kecil "RAWAT INAP" di atas pintu
+  B.box(u1 - 0.1, -21, FY + 4.5, 2.4, 0.42, 0.05, 0x2a5aa0);
+  B.box(u1 - 0.12, -21, FY + 4.5, 2.2, 0.06, 0.03, 0xf0e0b0);
+  // REVISI v77: ranjang depan pintu Rawat Inap DIHAPUS — tinggal 2 ranjang di sisi kiri & kanan (kepala di +u menempel
+  //  dinding belakang), dipisah tirai linen dari LORONG TENGAH bukaan masuk → pintu Rawat Inap (lega & rapi)
+  for (const t of [-25.2, -16.8]) {
     const bu = u1 - 1.25,
-      fy = CY + 0.15;
+      fy = FY;
     for (const eu of [-1, 1])
       for (const et of [-1, 1]) B.box(bu + eu * 1.02, t + et * 0.44, fy + 0.23, 0.08, 0.46, 0.08, WOOD2);
     B.pbox("cedar", bu, t, fy + 0.41, 1.0, 0.1, 2.2, 0xc8925a);
@@ -623,37 +666,55 @@ function hospErBay(B: ReturnType<typeof frameWriter>, b: W.FacSolid, fires: V3[]
     B.box(bu + 0.8, t, fy + 0.66, 0.75, 0.12, 0.45, 0xffffff);
     B.box(bu - 0.3, t, fy + 0.64, 0.98, 0.06, 1.4, 0xbcd8c0);
     B.pbox("cedar", u1 - 0.1, t, fy + 0.52, 1.0, 1.05, 0.07, 0x9a6a42);
-    B.box(bu + 0.1, t + 1.1, fy + 0.3, 0.5, 0.6, 0.5, 0x8a5a32);
-    B.geo(cyl(0.06, 0.07, 0.18, 8), bu + 0.1, t + 1.1, fy + 0.69, 0xb8704a);
+    // meja samping di sisi DINDING (menjauhi lorong tengah)
+    const ts = t < -21 ? t - 1.1 : t + 1.1;
+    B.box(bu + 0.1, ts, fy + 0.3, 0.5, 0.6, 0.5, 0x8a5a32);
+    B.geo(cyl(0.06, 0.07, 0.18, 8), bu + 0.1, ts, fy + 0.69, 0xb8704a);
   }
+  // tirai pemisah lurus (rel kayu menempel dinding belakang & ditopang tiang di ujung depan)
   for (const t of [-23.1, -18.9]) {
     for (let k = 0; k < 7; k++)
-      B.box(u1 - 0.4 - (k + 0.5) * (3.0 / 7), t + (k % 2 ? 0.03 : -0.03), CY + 1.2, 0.03, 2.0, 3.0 / 7 + 0.02, k % 2 ? 0xd8eadc : 0xc8dccc);
-    B.box(u1 - 1.9, t, CY + 2.3, 0.05, 0.05, 3.0, WOOD2);
+      B.box(u1 - 0.4 - (k + 0.5) * (3.0 / 7), t + (k % 2 ? 0.03 : -0.03), FY + 1.2, 0.03, 2.0, 3.0 / 7 + 0.02, k % 2 ? 0xd8eadc : 0xc8dccc);
+    B.box(u1 - 1.9, t, FY + 2.3, 0.05, 0.05, 3.0, WOOD2);
+    B.box(u1 - 3.4, t, FY + 1.15, 0.06, 2.3, 0.06, WOOD2);
   }
   // rak obat di dinding sisi luar & troli
   B.pbox("cedar", (RAIL + u1) / 2 + 0.5, t0 + 0.7, CY + 1.25, 0.5, 2.2, 3.2, 0x7a5232);
   for (let y = 0.55; y < 2.2; y += 0.5)
     for (let k = 0; k < 6; k++)
       B.geo(cyl(0.07, 0.08, 0.2, 8), (RAIL + u1) / 2 - 0.85 + k * 0.5, t0 + 0.75, CY + 0.25 + y, [0xb8704a, 0x5a8a5a, 0x2a5aa0, 0xd8c8a0][k % 4]!);
-  B.box(-3.6, -17.6, CY + 0.85, 1.0, 0.05, 0.8, 0xd8d4cc);
-  B.box(-3.6, -17.6, CY + 0.45, 1.0, 0.05, 0.8, 0xb0b8b8);
+  // troli obat di sisi kanan (di luar lorong tengah), berkaki & beroda
+  B.box(-3.6, -17.6, FY + 0.85, 1.0, 0.05, 0.8, 0xd8d4cc);
+  B.box(-3.6, -17.6, FY + 0.45, 1.0, 0.05, 0.8, 0xb0b8b8);
+  for (const eu of [-1, 1])
+    for (const et of [-1, 1]) B.box(-3.6 + eu * 0.34, -17.6 + et * 0.44, FY + 0.45, 0.04, 0.86, 0.04, 0x8a8a88);
   // lampu gantung perunggu (menyala → serambi IGD tampak terang dari kejauhan)
   for (const t of [-24, -18]) {
     B.box(-2.6, t, CY + H - 0.6, 0.04, 1.2, 0.04, 0x6a4a2a);
     B.geo(cyl(0.3, 0.16, 0.26, 10), -2.6, t, CY + H - 1.3, 0xc89a4a);
     fires.push(B.Q(-2.6, t, CY + H - 1.12));
   }
-  for (const t of [-25.5, -16.5]) {
-    B.geo(cyl(0.12, 0.08, 0.22, 8), u0 + 0.3, t, CY + 3.0, 0x8a6a3a);
-    fires.push(B.Q(u0 + 0.2, t, CY + 3.18));
+  // REVISI v77: obor serambi IGD dulu MELAYANG di udara (u0 + 0.3, t −25.5 / −16.5) — kini terpasang di muka depan
+  //  kedua TIANG PENYANGGA (erpillar, t −24 & −18) dengan gelang & braket besi
+  for (const t of [-24, -18]) {
+    B.geo(cyl(0.37, 0.37, 0.12, 14), -8.4, t, CY + 2.8, 0x3a3634);
+    wallTorch(B, fires, -8.74, t, CY + 2.95);
   }
+}
+/** REVISI v77: obor dinding/tiang — pelat besi menempel permukaan di u = faceU, lengan braket menjorok ke −u, mangkuk api */
+function wallTorch(B: ReturnType<typeof frameWriter>, fires: V3[], faceU: number, t: number, y: number) {
+  const IRON = 0x3a3634;
+  B.box(faceU - 0.03, t, y, 0.18, 0.46, 0.06, IRON);
+  B.box(faceU - 0.2, t, y + 0.02, 0.06, 0.06, 0.34, IRON);
+  B.box(faceU - 0.24, t, y - 0.1, 0.05, 0.26, 0.05, IRON, 0.55);
+  B.geo(cyl(0.13, 0.08, 0.22, 8), faceU - 0.38, t, y + 0.12, 0x8a6a3a);
+  fires.push(B.Q(faceU - 0.38, t, y + 0.3));
 }
 /** staf luar rumah sakit: 1 prajurit di gerbang halaman + REVISI v75 tim IGD di serambi terbuka (terlihat dari luar) */
 function hospitalStaff(F: W.Facility) {
   const always: StaffSpec[] = [];
   facStaff(F, always, -14.3, 3.1, CY + 0.02, -1, 0, "guard", false, "spear");
-  const fy = CY + 0.15;
+  const fy = CY + 0.045; // REVISI v77: lantai IGD rata lantai halaman
   // pasien berbaring di ranjang kiri & kanan (kaki di ujung kaki ranjang, kepala di bantal dekat dinding)
   for (const t of [-25.2, -16.8]) facStaff(F, always, 1 - 1.25 - 0.95, t, fy + 0.6, -1, 0, "patient", false, "idle", true);
   facStaff(F, always, -3.4, -23.2, fy, 1, 0, "nurse", false, "hold");
