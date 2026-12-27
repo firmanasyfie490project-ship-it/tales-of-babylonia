@@ -2,7 +2,15 @@
 //  dermaga, atau keluar gerbang ke padang pasir / tepi Efrat). Rute dicari SEKALI dengan A* di peta pijakan 3 m
 //  (jalan & gang lebih murah → mereka berjalan di jalan, bukan menembus halaman), lalu dirapikan (string-pull).
 //  Posisi = fungsi murni dari jam kota → logika (ngobrol/pacaran) & tampilan selalu sepakat, tanpa state tambahan.
-import { BLOCK, CY, WALL_R, exploreFloor, inStreet, toWorld } from "./urukWorld";
+import {
+  BLOCK,
+  CY,
+  WALL_R,
+  exploreFloor,
+  facilityRouteBlocked,
+  inStreet,
+  toWorld,
+} from "./urukWorld";
 import { HOUR_SEC } from "./urukSchedule";
 
 export type Pt = [number, number];
@@ -56,6 +64,8 @@ function buildGrid() {
       const y = exploreFloor(x, z);
       // hanya permukaan "tanah" kota (jalan, gang, jembatan, alun-alun) — bukan atap rumah / teras istana
       if (!(y < BLOCK) || y > CY + 2.2 || y < CY - 1.8) continue;
+      // REVISI v73: pagar barak & tembok rumah sakit (lebih tipis dari sel 3 m) → rute lewat gerbang saja
+      if (facilityRouteBlocked(f, s)) continue;
       const k = i * NG + j;
       gy[k] = y;
       grid[k] = inStreet(f, s, 0) ? 2 : 1;
@@ -278,7 +288,11 @@ export function patrolRoute(p: ResidentPlan): Route | null {
     const R = routeBetween(W[i]!, W[(i + 1) % W.length]!);
     const seg = R ? R.pts : [W[i]!, W[(i + 1) % W.length]!];
     for (const q of seg)
-      if (!pts.length || Math.hypot(q[0] - pts[pts.length - 1]![0], q[1] - pts[pts.length - 1]![1]) > 0.3) pts.push(q);
+      if (
+        !pts.length ||
+        Math.hypot(q[0] - pts[pts.length - 1]![0], q[1] - pts[pts.length - 1]![1]) > 0.3
+      )
+        pts.push(q);
   }
   let r: Route | null = null;
   if (pts.length > 1) {
@@ -299,7 +313,11 @@ export function onPatrol(p: ResidentPlan, hour: number) {
 /** rute tiap kaki perjalanan disimpan per rencana → tanpa alokasi per frame */
 const legCache = new WeakMap<ResidentPlan, (Leg & { R: Route | null })[]>();
 /** posisi penghuni pada jam kota `hour` (0..24). Tanpa rute yang tersambung → tetap di tempat kerja. */
-export function residentPose(p: ResidentPlan, hour: number, o: ResidentPose = blankPose()): ResidentPose {
+export function residentPose(
+  p: ResidentPlan,
+  hour: number,
+  o: ResidentPose = blankPose(),
+): ResidentPose {
   o.moving = false;
   o.inside = false;
   o.dirF = o.dirS = 0;
@@ -355,10 +373,19 @@ export function residentPose(p: ResidentPlan, hour: number, o: ResidentPose = bl
   o.phase = phase;
   o.inside = phase === 0 && !!p.home && at === p.home;
   // REVISI v37: penghuni tanpa rumah terdaftar tetap PULANG di luar jam kerja (tidak berdiri di tempat kerja semalaman)
-  if (!p.home && (hour < 6 + p.shift || hour >= 18.5 + p.shift)) {
+  // REVISI v73: `offAt` juga berlaku bagi penghuni tanpa rumah (Heracles beristirahat di barak sebelum jaga malam)
+  if (!p.home && (hour < 6 + p.shift || hour >= (p.offAt ?? 18.5 + p.shift))) {
     o.inside = true;
     o.phase = 0;
   }
   return o;
 }
-export const blankPose = (): ResidentPose => ({ f: 0, s: 0, dirF: 0, dirS: 0, moving: false, inside: false, phase: 2 });
+export const blankPose = (): ResidentPose => ({
+  f: 0,
+  s: 0,
+  dirF: 0,
+  dirS: 0,
+  moving: false,
+  inside: false,
+  phase: 2,
+});
