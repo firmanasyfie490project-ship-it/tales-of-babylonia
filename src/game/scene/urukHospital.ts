@@ -895,7 +895,7 @@ export function buildHospitalInterior(
   let lastNight: boolean | null = null;
   anim.push((t) => {
     const [mx, mz] = civicView.me;
-    const on = mx > 1400 && W.govAt(mx, mz) === H;
+    const on = mx > W.POCKET_X0 && W.govAt(mx, mz) === H;
     if (!on) {
       if (B) B.root.visible = false;
       return;
