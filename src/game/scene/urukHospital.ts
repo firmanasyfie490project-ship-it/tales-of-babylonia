@@ -88,33 +88,57 @@ function tileTexture(key: string, base: string, alt: string, grout: string, acce
   _tex.set(key, t);
   return t;
 }
-/** papan nama ruang: latar lazuardi berbingkai emas, tulisan putih + lambang daun hijau */
+/** papan nama ruang: latar lazuardi berbingkai emas, tulisan putih + lambang daun hijau.
+ *  REVISI v75: kanvas 1024 × 256 (tajam), ukuran huruf menyesuaikan panjang tulisan (dulu "GAWAT DARURAT",
+ *  "RUANG ISTIRAHAT" dll. keluar bingkai & menimpa lambang daun), mipmap + anisotropi tinggi. */
 function signTexture(text: string) {
   const key = `sign:${text}`;
   if (_tex.has(key)) return _tex.get(key)!;
-  const C = cv2d(512, 128);
+  const C = cv2d(1024, 256);
   if (!C) return _tex.set(key, null).get(key)!;
   const [c, g] = C;
-  const gr = g.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, "#2a5ab0");
-  gr.addColorStop(1, "#173a7a");
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, "#2d62bd");
+  gr.addColorStop(1, "#163674");
   g.fillStyle = gr;
-  g.fillRect(0, 0, 512, 128);
+  g.fillRect(0, 0, 1024, 256);
   g.strokeStyle = "#e8b84a";
-  g.lineWidth = 8;
-  g.strokeRect(6, 6, 500, 116);
-  g.fillStyle = "#3e9a4e";
+  g.lineWidth = 14;
+  g.strokeRect(10, 10, 1004, 236);
+  g.strokeStyle = "rgba(255,236,180,0.55)";
+  g.lineWidth = 3;
+  g.strokeRect(28, 28, 968, 200);
+  // lambang daun penyembuh
+  g.fillStyle = "#47a95a";
   g.beginPath();
-  g.ellipse(52, 64, 18, 30, 0.5, 0, PI * 2);
+  g.ellipse(104, 128, 30, 56, 0.5, 0, PI * 2);
   g.fill();
-  g.fillStyle = "#fff6e0";
-  g.font = "bold 46px serif";
+  g.strokeStyle = "#d8f0c8";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(80, 170);
+  g.lineTo(128, 86);
+  g.stroke();
+  const x0 = 170,
+    x1 = 990,
+    maxW = x1 - x0;
+  let fs = 104;
+  g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+  while (fs > 40 && (g.measureText?.(text)?.width ?? 0) > maxW) {
+    fs -= 4;
+    g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+  }
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, 280, 66);
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.fillText(text, (x0 + x1) / 2 + 3, 134);
+  g.fillStyle = "#fff6e0";
+  g.fillText(text, (x0 + x1) / 2, 131);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
   _tex.set(key, t);
   return t;
 }
@@ -282,25 +306,37 @@ function curtain(C: Ctx, u0: number, u1: number, v: number) {
   }
   R.lbox(WOOD2, (u0 + u1) / 2, v, Y + 2.25, u1 - u0, 0.05, 0.05);
 }
-function sign(C: Ctx, text: string, u: number, v: number, du: number, dv: number, y = 3.1) {
+/** papan nama di muka dinding. (u, v) = garis TENGAH dinding (tebal 0,4 m), (du, dv) = arah muka yang dituju.
+ *  REVISI v75: dulu papan ditempel di sisi yang salah (masuk ke dalam dinding / menghadap tembok) dan bidang tulisan
+ *  sebidang dengan bingkai emas → berkedip (z-fighting). Kini: bingkai 4 cm di depan muka dinding, tulisan 1,5 cm di
+ *  depan bingkai, material tak terpengaruh kabut & selalu terang. */
+function sign(C: Ctx, text: string, u: number, v: number, du: number, dv: number, y = 4.0) {
   const tx = signTexture(text);
+  const face = 0.2,
+    W0 = 2.9,
+    H0 = 0.72;
   const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 0.65),
-    new THREE.MeshLambertMaterial({ map: tx, color: tx ? 0xffffff : LAPIS, emissive: 0x101010 }),
+    new THREE.PlaneGeometry(W0, H0),
+    new THREE.MeshBasicMaterial({ map: tx, color: tx ? 0xf2f2f2 : LAPIS, toneMapped: false }),
   );
-  const [x, yy, z] = C.R.P(u, v, Y + y);
+  const pu = u + du * (face + 0.055),
+    pv = v + dv * (face + 0.055);
+  const [x, yy, z] = C.R.P(pu, pv, Y + y);
   m.position.set(x, yy, z);
   m.rotation.y = W.govYaw(du, dv);
   m.name = `hosp-sign-${text}`;
   C.root.add(m);
+  // bingkai emas (tebal 4 cm) menempel muka dinding, sedikit lebih besar dari papan
+  const bu = u + du * (face + 0.02),
+    bv = v + dv * (face + 0.02);
   C.R.lbox(
     GOLD,
-    u - du * 0.02,
-    v - dv * 0.02,
-    Y + y - 0.36,
-    Math.abs(dv) > 0 ? 2.75 : 0.04,
-    0.72,
-    Math.abs(du) > 0 ? 2.75 : 0.04,
+    bu,
+    bv,
+    Y + y - H0 / 2 - 0.06,
+    Math.abs(dv) > 0 ? W0 + 0.14 : 0.04,
+    H0 + 0.12,
+    Math.abs(du) > 0 ? W0 + 0.14 : 0.04,
   );
 }
 
@@ -377,28 +413,28 @@ function shell(C: Ctx) {
   for (const [u, v, wu, dv] of outer) {
     const front = v > hv;
     if (front) {
-      // dinding depan berpintu (bukaan u ±1.7)
-      for (const sd of [-1, 1])
-        R.box(
-          "lime",
-          (sd * (hu + 1.7)) / 2 + sd * 0.3,
-          v,
-          Y - 0.4,
-          hu - 1.7 + 0.6,
-          h + 0.8,
-          dv,
-          WALLC,
-        );
+      // dinding depan berpintu: pintu utama (u ±1.7) & REVISI v75 PINTU IGD (u 18.4…21.6) ke serambi IGD di luar
+      const E0 = W.HOSP_ER.door[0],
+        E1 = W.HOSP_ER.door[1];
+      for (const [a, b] of [
+        [-hu - 0.6, -1.7],
+        [1.7, E0],
+        [E1, hu + 0.6],
+      ] as const)
+        R.box("lime", (a + b) / 2, v, Y - 0.4, b - a, h + 0.8, dv, WALLC);
       R.box("lime", 0, v, Y + 3.4, 3.4, h - 3.4, dv, WALLC);
-      // kusen & daun pintu kayu (tertutup dari dalam, berpaku perunggu)
-      for (const sd of [-1, 1]) {
-        R.box("cedar", sd * 1.8, v - 0.32, Y, 0.22, 3.5, 0.12, 0x7a5232);
-        R.box("cedar", sd * 0.82, v - 0.05, Y, 1.62, 3.3, 0.1, 0x6a4428);
-        for (let k = 0; k < 4; k++)
-          R.lgeo(0xc89a4a, sph(0.04, 6, 4), sd * 0.82, v - 0.12, Y + 0.6 + k * 0.7);
+      R.box("lime", (E0 + E1) / 2, v, Y + 3.4, E1 - E0, h - 3.4, dv, WALLC);
+      // kusen & daun pintu kayu (tertutup dari dalam, berpaku perunggu) — pintu utama & pintu IGD
+      for (const cu of [0, (E0 + E1) / 2]) {
+        for (const sd of [-1, 1]) {
+          R.box("cedar", cu + sd * 1.8, v - 0.32, Y, 0.22, 3.5, 0.12, 0x7a5232);
+          R.box("cedar", cu + sd * 0.82, v - 0.05, Y, 1.62, 3.3, 0.1, cu ? 0x8a3a2a : 0x6a4428);
+          for (let k = 0; k < 4; k++)
+            R.lgeo(0xc89a4a, sph(0.04, 6, 4), cu + sd * 0.82, v - 0.12, Y + 0.6 + k * 0.7);
+        }
+        R.box("cedar", cu, v - 0.32, Y + 3.4, 3.8, 0.22, 0.12, 0x7a5232);
+        R.box("gold", cu, v - 0.34, Y + 3.62, 3.9, 0.06, 0.1);
       }
-      R.box("cedar", 0, v - 0.32, Y + 3.4, 3.8, 0.22, 0.12, 0x7a5232);
-      R.box("gold", 0, v - 0.34, Y + 3.62, 3.9, 0.06, 0.1);
     } else R.box("lime", u, v, Y - 0.4, wu, h + 0.8, dv, WALLC);
   }
   // dado keramik + pita di muka dalam dinding (semua dinding luar & dalam) — 3 cm di depan muka dinding
@@ -406,8 +442,9 @@ function shell(C: Ctx) {
   // dinding luar (muka dalam)
   faces.push([0, -hv, hu * 2, 0, 1], [-hu, 0, hv * 2, 1, 0], [hu, 0, hv * 2, -1, 0]);
   faces.push(
-    [-(hu + 1.7) / 2 - 0.85, hv, hu - 1.7, 0, -1],
-    [(hu + 1.7) / 2 + 0.85, hv, hu - 1.7, 0, -1],
+    [-(hu + 1.7) / 2 - 0.85 + 0.85, hv, hu - 1.7, 0, -1],
+    [(1.7 + W.HOSP_ER.door[0]) / 2, hv, W.HOSP_ER.door[0] - 1.7, 0, -1],
+    [(W.HOSP_ER.door[1] + hu) / 2, hv, hu - W.HOSP_ER.door[1], 0, -1],
   );
   for (const [u, v, len, du, dv] of faces) {
     const al = du === 0;
@@ -457,9 +494,12 @@ function shell(C: Ctx) {
     [4, 7.4, 0],
     [20, 23.4, 0],
   ];
+  // REVISI v75: pintu dalam DITINGGIKAN (bebas 3,4 m, dulu 2,6 m → kepala tokoh/topi menembus ambang saat lewat)
   for (const [u0, u1, v] of lintU) {
-    R.box("lime", (u0 + u1) / 2, v, Y + 2.8, u1 - u0, h - 2.8, 0.4, 0xf8f2e8);
-    R.box("cedar", (u0 + u1) / 2, v, Y + 2.62, u1 - u0 + 0.3, 0.2, 0.5, 0x7a5232);
+    R.box("lime", (u0 + u1) / 2, v, Y + 3.6, u1 - u0, h - 3.6, 0.4, 0xf8f2e8);
+    R.box("cedar", (u0 + u1) / 2, v, Y + 3.4, u1 - u0 + 0.3, 0.2, 0.5, 0x7a5232);
+    // kusen tegak kiri-kanan (menutup tepi sekat dengan rapi)
+    for (const e of [u0, u1]) R.box("cedar", e, v, Y, 0.16, 3.4, 0.5, 0x7a5232);
   }
   // bukaan lebar lobi ↔ koridor: balok besar + 2 tiang
   R.box("lime", 0, 4, Y + 3.6, 20, h - 3.6, 0.4, 0xf8f2e8);
@@ -471,8 +511,8 @@ function shell(C: Ctx) {
     R.box("gold", u, 4, Y + 3.15, 0.5, 0.2, 0.5);
   }
   // pintu lebar IGD ↔ lobi
-  R.box("lime", 10, 15.7, Y + 2.9, 0.4, h - 2.9, 3.4, 0xf8f2e8);
-  R.box("cedar", 10, 15.7, Y + 2.7, 0.5, 0.2, 3.7, 0x7a5232);
+  R.box("lime", 10, 15.7, Y + 3.6, 0.4, h - 3.6, 3.4, 0xf8f2e8);
+  R.box("cedar", 10, 15.7, Y + 3.4, 0.5, 0.2, 3.7, 0x7a5232);
   // loket apotek (jendela berbingkai di sekat lobi)
   R.box("lime", -10, 13, Y + 2.6, 0.4, h - 2.6, 4, 0xf8f2e8);
   R.box("cedar", -10, 13, Y + 2.45, 0.55, 0.16, 4.2, 0x7a5232);
@@ -556,8 +596,13 @@ function furnish(C: Ctx, staff: { always: StaffSpec[]; day: StaffSpec[]; night: 
       lie,
     });
   };
-  const SEAT = Y + 0.12,
+  // REVISI v75: tinggi duduk = dudukan bangku/bangku kecil (atas ±0,47 m) − tinggi paha tokoh duduk (0,515 m) → pasien &
+  //  staf tidak lagi "melayang" di atas kursi. Tokoh berbaring: kaki di ujung kaki ranjang (lihat lieAt).
+  const SEAT = Y - 0.03,
     BED = Y + 0.6;
+  /** titik kaki pasien berbaring di ranjang b (kepala tepat di bantal, tidak menembus kepala ranjang / dinding) */
+  const lieAt = (b: (typeof W.HOSP_BEDS)[number]): [number, number] =>
+    b.head === 2 ? [b.u - 0.95, b.v] : [b.u, b.v - b.head * 0.95];
   // ===== LOBI & ADMINISTRASI
   R.box("cedar", 0, 8.9, Y, 10, 1.05, 1.0, 0x8a5a32);
   R.box("glaze", 0, 9.42, Y + 0.15, 9.6, 0.7, 0.04, 0xffffff);
@@ -576,18 +621,20 @@ function furnish(C: Ctx, staff: { always: StaffSpec[]; day: StaffSpec[]; night: 
   plant(C, 9.3, 19.3);
   plant(C, -9.3, 5.0, 0.8);
   plant(C, 9.3, 5.0, 0.8);
-  sign(C, "ADMINISTRASI", 0, 4.25, 0, 1, 4.6);
+  sign(C, "ADMINISTRASI", 0, 4, 0, 1, 4.9);
   S(staff.day, -2.2, 7.2, Y, 0, 1, "clerk", false, "write");
   S(staff.day, 2.2, 7.2, Y, 0, 1, "clerk", false, "gesture");
   S(staff.night, 0, 7.2, Y, 0, 1, "clerk", false, "read");
+  // REVISI v75: pasien tunggu duduk DI ATAS bangku (pinggul di tengah dudukan, punggung ke sandaran) — dulu berdiri di
+  //  udara 0,3 m di belakang sandaran bangku
   for (const [u, v] of [
-    [-6.8, 13.6],
-    [-4.4, 13.6],
-    [4.4, 13.6],
-    [6.2, 16.2],
+    [-6.8, 13.05],
+    [-4.4, 13.05],
+    [4.4, 13.05],
+    [6.2, 15.65],
   ] as const)
     S(staff.day, u, v, SEAT, 0, -1, "patient", true, u > 5 ? "listen" : "idle");
-  S(staff.night, -5.6, 13.6, SEAT, 0, -1, "patient", true, "idle");
+  S(staff.night, -5.6, 13.05, SEAT, 0, -1, "patient", true, "idle");
   // ===== APOTEK
   medRack(C, -30, -29.2, 5, 19.5, 2.6, 1, 11);
   medRack(C, -28.8, -11, 19.2, 20, 2.6, -1, 12);
@@ -601,8 +648,8 @@ function furnish(C: Ctx, staff: { always: StaffSpec[]; day: StaffSpec[]; night: 
   R.geo("bronze", new THREE.BoxGeometry(0.7, 0.03, 0.04), 0xffffff, -19.8, 10.5, Y + 1.4);
   for (const e of [-1, 1])
     R.geo("bronze", cyl(0.12, 0.1, 0.03, 12), 0xffffff, -19.8 + e * 0.33, 10.5, Y + 1.28);
-  sign(C, "APOTEK", -20, 4.25, 0, -1, 3.6);
-  sign(C, "APOTEK", -9.75, 13, 1, 0, 3.5);
+  sign(C, "APOTEK", -20, 4, 0, -1, 4.3);
+  sign(C, "APOTEK", -10, 13, 1, 0, 3.9);
   S(staff.day, -11.2, 12.2, Y, 1, 0, "nurse", false, "count");
   S(staff.day, -21.5, 12.6, Y, 0, -1, "nurse", false, "hold");
   S(staff.night, -11.2, 13.4, Y, 1, 0, "nurse", false, "count");
@@ -611,18 +658,22 @@ function furnish(C: Ctx, staff: { always: StaffSpec[]; day: StaffSpec[]; night: 
   for (const v of [8.35, 12.05, 15.75]) curtain(C, 27.2, 30, v);
   table(C, 12, 14.4, 6, 7.2, 0.95, 0xd8d0c0);
   // troli obat
-  R.lbox(0xb0b8b8, 20.6, 19, Y + 0.2, 1.2, 0.05, 1.2);
-  R.lbox(0xd8d4cc, 20.6, 19, Y + 0.85, 1.2, 0.06, 1.2);
+  const TU = 24.5; // REVISI v75: troli digeser dari depan pintu IGD
+  R.lbox(0xb0b8b8, TU, 19, Y + 0.2, 1.2, 0.05, 1.2);
+  R.lbox(0xd8d4cc, TU, 19, Y + 0.85, 1.2, 0.06, 1.2);
   for (const eu of [-1, 1])
     for (const ev of [-1, 1])
-      R.lbox(0x6a6a6a, 20.6 + eu * 0.52, 19 + ev * 0.52, Y, 0.06, 0.9, 0.06);
+      R.lbox(0x6a6a6a, TU + eu * 0.52, 19 + ev * 0.52, Y, 0.06, 0.9, 0.06);
   for (let k = 0; k < 5; k++)
-    R.lgeo(JAR[k]!, cyl(0.06, 0.07, 0.18, 8), 20.2 + k * 0.2, 19, Y + 1.0);
+    R.lgeo(JAR[k]!, cyl(0.06, 0.07, 0.18, 8), TU - 0.4 + k * 0.2, 19, Y + 1.0);
+  sign(C, "PINTU IGD", 20, 20.2, 0, -1, 4.3);
   R.lbox(RED, 29.9, 12, Y + 1.55, 0.04, 0.25, 15.5);
-  sign(C, "GAWAT DARURAT", 20, 4.25, 0, -1, 3.6);
-  sign(C, "IGD", 10.25, 15.7, -1, 0, 3.4);
-  S(staff.always, 28.85, 10.2, BED, -1, 0, "patient", false, "idle", true);
-  S(staff.always, 28.85, 17.6, BED, -1, 0, "patient", false, "idle", true);
+  sign(C, "GAWAT DARURAT", 20, 4, 0, -1, 4.3);
+  sign(C, "IGD", 10, 15.7, -1, 0, 4.3);
+  for (const b of W.HOSP_BEDS.filter((q) => q.zone === "er" && (q.v === 10.2 || q.v === 17.6))) {
+    const [fu, fv] = lieAt(b);
+    S(staff.always, fu, fv, BED, -1, 0, "patient", false, "idle", true);
+  }
   S(staff.day, 26.9, 10.2, Y, 1, 0, "doctor", false, "gesture");
   S(staff.day, 26.9, 17.2, Y, 1, 0.2, "nurse", false, "hold");
   S(staff.day, 13.2, 7.8, Y, 0, -1, "nurse", false, "write");
@@ -657,7 +708,7 @@ function furnish(C: Ctx, staff: { always: StaffSpec[]; day: StaffSpec[]; night: 
     R.lbox(0x9a2a22, c, -19.9, Y + 2.4, 0.3, 0.3, 0.02);
     R.lbox(0x6a4a2a, c, -19.9, Y + 1.85, 0.12, 0.6, 0.02);
     // karpet kecil
-    sign(C, label, c, 0.25, 0, 1, 3.3);
+    sign(C, label, c, 0, 0, 1, 4.3);
     S(staff.day, c, -14.6, SEAT, 0, 1, "doctor", true, c < -20 ? "write" : "gesture");
     S(staff.day, c - 0.6, -12.2, SEAT, 0, -1, "patient", true, "listen");
   }
@@ -672,11 +723,12 @@ function furnish(C: Ctx, staff: { always: StaffSpec[]; day: StaffSpec[]; night: 
     R.lgeo(0xa8643a, sph(0.32, 12, 10), u, -5.1, Y + 0.32, undefined, [1, 1.3, 1]);
     R.lgeo(0x8a4a2a, cyl(0.12, 0.16, 0.14, 10), u, -5.1, Y + 0.78);
   }
-  sign(C, "RUANG ISTIRAHAT", -7, 0.25, 0, 1, 3.3);
+  sign(C, "RUANG ISTIRAHAT", -7, 0, 0, 1, 4.3);
   S(staff.day, -7.6, -8.3, SEAT, 0, -1, "nurse", true, "idle");
   S(staff.day, -6.2, -8.3, SEAT, 0, -1, "nurse", true, "read");
-  S(staff.night, -10, -18.7, BED, 0, 1, "nurse", false, "idle", true);
-  S(staff.night, -4, -18.7, BED, 0, 1, "doctor", false, "idle", true);
+  // staf malam tidur di dipan (kepala di −v, kaki di ujung kaki dipan)
+  S(staff.night, -10, -18.7 + 0.95, BED, 0, 1, "nurse", false, "idle", true);
+  S(staff.night, -4, -18.7 + 0.95, BED, 0, 1, "doctor", false, "idle", true);
   // ===== RAWAT INAP
   const ward = W.HOSP_BEDS.filter((q) => q.zone === "ward");
   ward.forEach((b, i) => {
@@ -686,14 +738,16 @@ function furnish(C: Ctx, staff: { always: StaffSpec[]; day: StaffSpec[]; night: 
       R.lbox(WOOD, b.u + 1.6, b.v - 0.6, Y, 0.5, 0.55, 0.5);
       R.lgeo(0xb8704a, cyl(0.06, 0.07, 0.16, 8), b.u + 1.6, b.v - 0.6, Y + 0.63);
     }
-    if (i % 3 !== 2)
-      S(staff.always, b.u, b.v + b.head * 0.25, BED, 0, -b.head, "patient", false, "idle", true);
+    if (i % 3 !== 2) {
+      const [fu, fv] = lieAt(b);
+      S(staff.always, fu, fv, BED, 0, -b.head, "patient", false, "idle", true);
+    }
   });
   table(C, 27.6, 29.8, -12, -8, 0.95, 0xd8d0c0);
   medRack(C, 29.2, 29.8, -16.2, -13.2, 2.2, -1, 41);
   stool(C, 27, -10);
-  sign(C, "RAWAT INAP", 5.7, 0.25, 0, 1, 3.3);
-  sign(C, "RAWAT INAP", 21.7, 0.25, 0, 1, 3.3);
+  sign(C, "RAWAT INAP", 5.7, 0, 0, 1, 4.3);
+  sign(C, "RAWAT INAP", 21.7, 0, 0, 1, 4.3);
   S(staff.day, 27, -10, SEAT, 1, 0, "nurse", true, "write");
   S(staff.day, 3.7, -16.9, Y, 0, -1, "nurse", false, "hold");
   S(staff.day, 13.3, -16.9, Y, 0, -1, "doctor", false, "gesture");
