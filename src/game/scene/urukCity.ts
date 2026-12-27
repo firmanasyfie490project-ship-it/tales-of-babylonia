@@ -736,25 +736,32 @@ export function buildUrukCity(
           );
       }
     }
-    // REVISI v75 — POS JAGA kecil di balik Gerbang Ishtar (malam: 2 penjaga gerbang berjaga di sini)
-    for (const b of W.GATE_BOOTHS) {
-      const s0 = b.s,
-        f0 = b.f,
+    // REVISI v76 — POS JAGA kecil di balik SEMUA gerbang kota (gerbang utama Ishtar + gerbang samping)
+    for (const b of W.ALL_GATE_BOOTHS) {
+      const ca = Math.cos(b.a),
+        sa = Math.sin(b.a),
         w = b.hs * 2,
-        d = b.hf * 2;
-      box(f0, s0, CY, w + 0.3, 0.3, d + 0.3, 0x8a6c48);
-      box(f0, s0, CY + 0.3, w, 2.6, d, 0xc8a47a);
-      box(f0, s0, CY + 1.1, w + 0.04, 0.22, d + 0.04, LAP);
-      box(f0, s0, CY + 2.9, w + 0.6, 0.22, d + 0.6, 0x6a4a2a);
-      box(f0, s0, CY + 3.12, w + 0.4, 0.1, d + 0.4, GLD);
-      for (const e of [-1, 1]) for (const q of [-1, 1]) box(f0 + e * (d / 2 - 0.25), s0 + q * (w / 2 - 0.25), CY + 3.22, 0.4, 0.4, 0.4, WHT);
-      // jendela jaga menghadap jalan prosesi + ambang kayu
-      const fs = s0 - b.sd * (w / 2 + 0.02);
-      box(f0, fs, CY + 1.5, 0.04, 0.9, 1.6, 0x2a1a10);
-      box(f0, fs - b.sd * 0.03, CY + 1.42, 0.12, 0.1, 1.9, 0x7a5432);
-      // pintu masuk dari sisi menara (+f)
-      box(f0 + d / 2 + 0.02, s0, CY + 0.3, 1.0, 2.0, 0.04, 0x2a1a10);
-      const [x, y, z] = P(f0 - d / 2 - 0.2, s0 - b.sd * (w / 2 - 0.2), CY + 2.3);
+        d = b.hf * 2,
+        yw = yawL(b.a);
+      const bp = (df: number, ds: number, y: number): V3 =>
+        P(b.f + ca * df - sa * ds, b.s + sa * df + ca * ds, y);
+      const rbox = (df: number, ds: number, y: number, sw: number, h: number, sd2: number, col: number) =>
+        put(L, new THREE.BoxGeometry(sd2, h, sw), col, bp(df, ds, y + h / 2), [0, yw, 0]);
+      rbox(0, 0, CY, w + 0.3, 0.3, d + 0.3, 0x8a6c48);
+      rbox(0, 0, CY + 0.3, w, 2.6, d, 0xc8a47a);
+      rbox(0, 0, CY + 1.1, w + 0.05, 0.24, d + 0.05, LAP);
+      rbox(0, 0, CY + 2.9, w + 0.6, 0.22, d + 0.6, 0x6a4a2a);
+      rbox(0, 0, CY + 3.12, w + 0.4, 0.1, d + 0.4, GLD);
+      for (const e of [-1, 1])
+        for (const q of [-1, 1])
+          rbox(e * (d / 2 - 0.25), q * (w / 2 - 0.25), CY + 3.22, 0.4, 0.4, 0.4, WHT);
+      // jendela jaga menghadap jalan gerbang + ambang kayu
+      const ws = -b.sd * (w / 2 + 0.02);
+      rbox(0, ws, CY + 1.5, 0.04, 0.9, 1.6, 0x2a1a10);
+      rbox(0, ws - b.sd * 0.03, CY + 1.42, 0.12, 0.1, 1.9, 0x7a5432);
+      // pintu masuk dari sisi menara (+f lokal)
+      rbox(d / 2 + 0.02, 0, CY + 0.3, 1.0, 2.0, 0.04, 0x2a1a10);
+      const [x, y, z] = bp(-d / 2 - 0.2, -b.sd * (w / 2 - 0.2), CY + 2.3);
       put(L, cyl(0.12, 0.08, 0.2, 8), 0x8a6a3a, [x, y, z]);
       addFire(group, anim, x, y + 0.15, z, 0.8, false);
     }
