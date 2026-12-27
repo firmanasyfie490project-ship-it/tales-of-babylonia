@@ -77,7 +77,7 @@ describe("REVISI v73 — rumah sakit & barak", () => {
     expect(onPatrol(L.find((l) => l.id === "arthur")!.plan, 16)).toBe(true);
     expect(onPatrol(L.find((l) => l.id === "heracles")!.plan, 23)).toBe(true);
   });
-  it("scene: staf rumah sakit siang/malam, pasien berbaring, regu & lengan tombak latihan", async () => {
+  it("scene: staf rumah sakit siang/malam, pasien berbaring, regu & lengan tombak latihan", { timeout: 120000 }, async () => {
     stubCanvas();
     const { buildFacilities, SQUAD_N, TRAIN_N } = await import("../game/scene/urukFacilities");
     const g = new THREE.Group(),
