@@ -2840,6 +2840,34 @@ export function createUrukLife(detail: number): UrukLife {
       addPost(c * rr - sn * lat, sn * rr + c * lat, c, sn);
     }
   for (const sd of [-1, 1]) addPost(W.ZIG.stair.f0 + 2, sd * (W.ZIG.stair.w + 1.6), 1, 0);
+  // REVISI v74: PENJAGA GERBANG SAMPING (di DALAM tembok, kiri-kanan gerbang) — TIDAK menambah prajurit: 4 pos
+  //  jembatan kanal terdekat dengan tiap gerbang samping dipindahkan ke balik gerbang samping.
+  const taken = new Set<number>();
+  for (const g of W.GATES) {
+    if (g.main) continue;
+    const c = Math.cos(g.a),
+      sn = Math.sin(g.a);
+    for (const sd of [-1, 1]) {
+      let bi = -1,
+        bd = Infinity;
+      posts.forEach(([f, s2], i) => {
+        if (taken.has(i)) return;
+        const d = (f - c * W.WALL_R) ** 2 + (s2 - sn * W.WALL_R) ** 2;
+        if (d < bd) {
+          bd = d;
+          bi = i;
+        }
+      });
+      const rr = W.WALL_R - 8.5,
+        lat = sd * (g.w + 1.2),
+        f = c * rr - sn * lat,
+        s2 = sn * rr + c * lat,
+        y = W.cityFloor(f, s2);
+      if (bi < 0 || y >= W.BLOCK) continue;
+      posts[bi] = [f, s2, y, sn * sd, -c * sd];
+      taken.add(bi);
+    }
+  }
   const gp = guardPosts(posts);
   group.add(gp.group);
   // ENKIDU berlalu-lalang di jalan-jalan dalam kota (posisi & waktu muncul acak)
@@ -3196,6 +3224,35 @@ export function createUrukLife(detail: number): UrukLife {
     I.broom,
   ];
   const solList = [SOL.blue, SOL.red, SOL.leg, SOL.face];
+  // REVISI v74: OBOR prajurit patroli tembok saat malam (tangan kanan) — 2 InstancedMesh (gagang + api), tanpa lampu baru
+  const nWallSol = patrolSoldiers.filter((p) => p.p < 3).length;
+  const torchStick = (() => {
+    const Lg: THREE.BufferGeometry[] = [];
+    put(Lg, cyl(0.03, 0.035, 0.85, 6), 0x5a3a20, [0.34, 1.05, 0.22]);
+    put(Lg, cyl(0.075, 0.05, 0.14, 8), 0x3a3a3a, [0.34, 1.5, 0.22]);
+    return merge(Lg);
+  })();
+  const TOR = {
+    stick: mkSoldierIM(torchStick, nWallSol),
+    fire: mkSoldierIM(
+      (() => {
+        const g = new THREE.ConeGeometry(0.11, 0.42, 7);
+        g.translate(0.34, 1.76, 0.22);
+        return g;
+      })(),
+      nWallSol,
+      new THREE.MeshBasicMaterial({
+        color: 0xffa040,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      }),
+    ),
+  };
+  const _tm = new THREE.Matrix4(),
+    _tf = new THREE.Matrix4();
   const cntO = new Int32Array(8),
     cntH = new Int32Array(8);
   let lastHash = 0;
@@ -3267,7 +3324,9 @@ export function createUrukLife(detail: number): UrukLife {
       let si = 0,
         iBlue = 0,
         iRed = 0,
-        iLeg = 0;
+        iLeg = 0,
+        iTor = 0;
+      const torchNight = civicView.hour >= 0 && lightsOn(civicView.hour);
       for (const p of patrolSoldiers) {
         const path = patrolP[p.p]!;
         p.u += p.sp * step * p.dir;
@@ -3300,6 +3359,17 @@ export function createUrukLife(detail: number): UrukLife {
         _m2.copy(_m).multiply(_r.makeRotationZ(Math.sin(ph) * 0.025));
         (p.blue ? SOL.blue : SOL.red).setMatrixAt(bi, _m2);
         SOL.face.setMatrixAt(idx, _m2);
+        if (torchNight && p.p < 3) {
+          const ti = iTor++;
+          TOR.stick.setMatrixAt(ti, _m2);
+          const fl = 1 + Math.sin(t * 17 + p.ph * 3) * 0.12;
+          _tm
+            .copy(_m2)
+            .multiply(_tf.makeTranslation(0.34, 1.58, 0.22))
+            .multiply(_tf.makeScale(1, fl, 1))
+            .multiply(_tf.makeTranslation(-0.34, -1.58, -0.22));
+          TOR.fire.setMatrixAt(ti, _tm);
+        }
         for (let k = 0; k < 2; k++) {
           const sd = k ? -1 : 1;
           _r.copy(_m)
@@ -3312,6 +3382,14 @@ export function createUrukLife(detail: number): UrukLife {
       SOL.red.count = iRed;
       SOL.leg.count = iLeg * 2;
       SOL.face.count = iLeg;
+      TOR.stick.count = iTor;
+      TOR.fire.count = iTor;
+      for (const m of [TOR.stick, TOR.fire])
+        if (m.count > 0) {
+          m.instanceMatrix.clearUpdateRanges();
+          m.instanceMatrix.addUpdateRange(0, m.count * 16);
+          m.instanceMatrix.needsUpdate = true;
+        }
       for (const m of solList)
         if (m.count > 0) {
           m.instanceMatrix.clearUpdateRanges();
