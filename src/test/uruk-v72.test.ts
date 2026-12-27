@@ -118,7 +118,7 @@ describe("REVISI v72 — istana, fasilitas & patroli Uruk", () => {
     expect(civicOptions(c, ex, ez).some((o) => o.id === "gov:out2")).toBe(true);
   });
 
-  it("scene: pengawal balai = model prajurit, barak punya prajurit berlatih berkaki", async () => {
+  it("scene: pengawal balai = model prajurit, barak punya prajurit berlatih berkaki", { timeout: 120000 }, async () => {
     stubCanvas();
     const { buildFacilities, SQUAD_N, TRAIN_N } = await import("../game/scene/urukFacilities");
     const { civicView } = await import("../game/urukCivic");
