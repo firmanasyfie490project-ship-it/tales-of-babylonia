@@ -26,8 +26,8 @@ const PI = Math.PI,
 type L = THREE.BufferGeometry[];
 const Y = W.GOV_Y;
 
-/** pembangun satu ruang: koordinat ruang (u, v, y) → dunia */
-class Room {
+/** pembangun satu ruang: koordinat ruang (u, v, y) → dunia (REVISI v74: diekspor untuk ruang dalam rumah sakit) */
+export class Room {
   K: PBRKit;
   Ld: L = [];
   ROT: V3;
@@ -295,6 +295,8 @@ function shell(
   root: THREE.Group,
   palette: { wall: number; plaster: number; floorTint: number },
   stairHole?: W.HomeBox,
+  /** REVISI v74: tapak rak dinding — pilaster (berpita lazuardi) di belakang rak dilewati */
+  skip: W.HomeBox[] = [],
 ) {
   const { G } = R,
     hu = G.hu,
@@ -389,6 +391,18 @@ function shell(
       if (alongU && dv === -1 && Math.abs(c) < 4.2) continue;
       const pu = alongU ? u + c : u + du * 0.55,
         pv = alongU ? v + dv * 0.55 : v + c;
+      // REVISI v74 (GLITCH TEMBOK BIRU DI RAK): dulu pilaster bata + balok lazuardi 0,96 m menembus badan rak dinding
+      //  (muka balok lazuardi berimpit dengan papan punggung rak → berkedip biru). Pilaster di belakang rak dilewati.
+      if (
+        skip.some(
+          (b) =>
+            pu + 0.55 > b.u0 - 0.1 &&
+            pu - 0.55 < b.u1 + 0.1 &&
+            pv + 0.55 > b.v0 - 0.1 &&
+            pv - 0.55 < b.v1 + 0.1,
+        )
+      )
+        continue;
       R.box("brick", pu, pv, Y, 0.9, h - 1.1, 0.9, palette.wall);
       R.box("gold", pu, pv, Y + h - 1.6, 1.05, 0.22, 1.05);
       R.box("lapis", pu, pv, Y + 1.25, 0.96, 0.5, 0.96);
@@ -463,7 +477,7 @@ function mergePlain(list: L) {
 }
 
 /** lampu gantung perunggu berapi (rantai dari balok plafon) */
-function lamps(
+export function lamps(
   R: Room,
   root: THREE.Group,
   anim: ((t: number) => void)[],
@@ -563,7 +577,9 @@ function shelf(
   B("cedar", 0, 0, Y, len, 0.18, dep, 0x6a4428);
   B("cedar", 0, 0, Y + h - 0.12, len + 0.12, 0.14, dep + 0.1, 0x7a5232);
   B("gold", 0, 0, Y + h + 0.02, len + 0.14, 0.05, dep + 0.12);
-  B("cedar", 0, 0, Y, len, h, 0.06, 0x5a3a20);
+  // REVISI v74: rak dinding (satu muka) → papan punggung menempel sisi dinding, 12 cm di depan pita dinding (dulu di
+  //  tengah rak & berimpit dengan balok lazuardi pilaster → kedip biru). Rak dua muka tetap berpunggung di tengah.
+  B("cedar", 0, faces.length === 1 ? -faces[0]! * (dep / 2 - 0.12) : 0, Y, len, h, 0.06, 0x5a3a20);
   const bays = Math.max(1, Math.round(len / 1.5));
   for (let i = 0; i <= bays; i++)
     B("cedar", -len / 2 + (i * len) / bays, 0, Y, 0.08, h, dep, 0x6a4428);
@@ -781,7 +797,10 @@ function buildFloor1(G: W.GovRoom, detail: number, anim: ((t: number) => void)[]
   root.name = "uruk-gov-floor1";
   const R = new Room(G, detail);
   const rnd = rng(911);
-  shell(R, root, { wall: 0xf2d8c0, plaster: 0xfff0dc, floorTint: 0xf4e6d0 });
+  shell(R, root, { wall: 0xf2d8c0, plaster: 0xfff0dc, floorTint: 0xf4e6d0 }, undefined, [
+    { u0: -24, u1: -22.6, v0: -18, v1: 18 },
+    { u0: 22.6, u1: 24, v0: -4, v1: 18 },
+  ]);
   const staff: StaffSpec[] = [];
   const S = (
     u: number,
@@ -1242,7 +1261,11 @@ function buildFloor2(G: W.GovRoom, detail: number, anim: ((t: number) => void)[]
   const R = new Room(G, detail);
   const rnd = rng(1212);
   const hole = { u0: 16.6, u1: 24, v0: -17, v1: -9 };
-  shell(R, root, { wall: 0xf6e2c8, plaster: 0xfff4e4, floorTint: 0xf0e2ce }, hole);
+  shell(R, root, { wall: 0xf6e2c8, plaster: 0xfff4e4, floorTint: 0xf0e2ce }, hole, [
+    { u0: -24, u1: -22.6, v0: -17, v1: 17 },
+    { u0: -22.6, u1: -4, v0: -17, v1: -15.6 },
+    { u0: 22.6, u1: 24, v0: -5, v1: 17 },
+  ]);
   const staff: StaffSpec[] = [];
   const S = (
     u: number,
@@ -1699,7 +1722,7 @@ function buildFloor2(G: W.GovRoom, detail: number, anim: ((t: number) => void)[]
 }
 
 /** mesh PBR ruang dalam → klon material dengan pancaran hangat (malam: lampu minyak; siang: cahaya jendela) */
-function warmMats(meshes: THREE.Mesh[]) {
+export function warmMats(meshes: THREE.Mesh[]) {
   const mats: THREE.MeshStandardMaterial[] = [];
   for (const m of meshes) {
     const src = m.material as THREE.MeshStandardMaterial;
