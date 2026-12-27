@@ -14,8 +14,14 @@ describe("REVISI v77 — tata kota Uruk", () => {
       hospital: "cadangan-barat",
       barracks: "cadangan-belakang",
       granary: "lumbung",
-      tavern: "kedai-malam",
+      // REVISI v79: kedai bir pindah ke Kavling Cadangan Timur; kavling lamanya jadi Pos Bea Cukai;
+      //  2 taman kurma di kiri-kanan gerbang utama & pasar terbuka di kanan
+      tavern: "cadangan-timur",
       crafts: "pandai-besi",
+      customs: "kedai-malam",
+      palmLeft: "pasar-timur",
+      palmRight: "pasar-barat",
+      bazaar: "kandang",
     } as const;
     for (const F of W.facilities()) {
       const P = W.PLOTS.find((q) => q.id === want[F.id])!;
