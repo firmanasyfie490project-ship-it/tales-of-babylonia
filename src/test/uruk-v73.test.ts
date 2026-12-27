@@ -1,4 +1,5 @@
 // REVISI v73 — rumah sakit besar (pendaftaran, bangsal, konsultasi, shift malam), barak HD berpagar, regu Arthur & Heracles
+// (disesuaikan v74: gedung rumah sakit tertutup, ruang dalam diuji di uruk-v74.test.ts)
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { civicPlaces, civicView, squadLeaders } from "../game/urukCivic";
@@ -30,22 +31,19 @@ const F = (id: string) => W.facilities().find((f) => f.id === id)!;
 const at = (f: W.Facility, u: number, t: number) => W.toWorld(...W.facPoint(f, u, t));
 
 describe("REVISI v73 — rumah sakit & barak", () => {
-  it("rumah sakit lebih besar: pendaftaran, bangsal & ruang konsultasi bisa dimasuki dari gerbang", () => {
+  it("rumah sakit lebih besar: kini gedung TERTUTUP (v74), halaman tersambung ke jalan kota", () => {
     const H = F("hospital");
     expect(H.r1 - H.r0).toBeGreaterThan(28);
-    expect(H.solids.filter((b) => b.kind === "bed").length).toBeGreaterThanOrEqual(12);
+    // REVISI v74: ranjang pindah ke ruang dalam (HOSP_BEDS), badan gedung padat dari luar
+    expect(W.HOSP_BEDS.length).toBeGreaterThanOrEqual(12);
+    expect(H.solids.some((b) => b.kind === "hosp")).toBe(true);
     const gate = W.facPoint(H, -17, 0);
-    for (const [u, t] of [
-      [-3, 2], // pendaftaran
-      [3, -18], // bangsal
-      [-2.6, 20], // konsultasi 1
-      [8.6, 20], // konsultasi 2
-    ] as const) {
-      const [x, z] = at(H, u, t);
-      expect(W.exploreFloor(x, z)).toBeLessThan(W.CY + 0.5);
-    }
-    // halaman di balik gerbang tersambung ke jalan kota
+    const [bx, bz] = at(H, 3, 0);
+    expect(W.exploreFloor(bx, bz)).toBeGreaterThanOrEqual(W.BLOCK);
+    // halaman di balik gerbang tersambung ke jalan kota & pintu depan
     expect(routeBetween(gate, W.facPoint(H, -11.5, 0))).not.toBeNull();
+    const [dx, dz] = W.toWorld(...W.hospDoor().at);
+    expect(W.exploreFloor(dx, dz)).toBeLessThan(W.CY + 0.5);
   });
   it("barak dipagari: rute warga dari luar tidak menembus pagar", () => {
     const B = F("barracks");
@@ -87,17 +85,9 @@ describe("REVISI v73 — rumah sakit & barak", () => {
     buildFacilities(g, anim);
     expect(SQUAD_N).toBe(60);
     expect((g.getObjectByName("uruk-train-arms") as THREE.InstancedMesh).count).toBe(TRAIN_N);
-    const H = F("hospital");
-    civicView.me = at(H, 0, 0);
-    civicView.hour = 10;
-    for (const a of anim) a(1);
-    expect(g.getObjectByName("uruk-hospital-day")!.visible).toBe(true);
-    expect(g.getObjectByName("uruk-hospital-night")!.visible).toBe(false);
-    expect(g.getObjectByName("uruk-hospital-roof")!.visible).toBe(false); // pemain di dalam → atap disembunyikan
-    civicView.hour = 22;
-    for (const a of anim) a(1.2);
-    expect(g.getObjectByName("uruk-hospital-night")!.visible).toBe(true);
-    expect(g.getObjectByName("uruk-hospital-day")!.visible).toBe(false);
+    // REVISI v74: staf medis di ruang dalam (urukHospital) — di luar hanya penjaga; tak ada lagi atap yang disembunyikan
+    expect(g.getObjectByName("uruk-hospital-roof")).toBeUndefined();
+    expect(g.getObjectByName("uruk-fac-staff-always")).toBeTruthy();
     // tusukan tombak: lengan bergerak maju-mundur
     const arms = g.getObjectByName("uruk-train-arms") as THREE.InstancedMesh;
     civicView.hour = 10;
