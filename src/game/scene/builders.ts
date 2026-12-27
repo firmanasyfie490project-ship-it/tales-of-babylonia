@@ -80,7 +80,7 @@ export function shard(w: number, len: number, thick = 0.25) {
 /** Faceted volumetric crystal spike pointing +Y, base at the origin. `base` is where the widest point sits (0..1). */
 export function crystal(w: number, len: number, seg = 6, base = 0.16, thick = 1) {
   const l = new THREE.LatheGeometry([new THREE.Vector2(0.0001, 0), new THREE.Vector2(w, len * base), new THREE.Vector2(0.0001, len)], seg);
-  const g = l.toNonIndexed();
+  const g = l.index ? l.toNonIndexed() : l.clone(); // tanpa peringatan "already non-indexed"
   l.dispose();
   if (thick !== 1) g.scale(1, 1, thick);
   g.computeVertexNormals();
