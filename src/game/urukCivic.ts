@@ -43,6 +43,11 @@ import {
   BOAT_DECK_Y,
   GOV_DOORS,
   GOV_ROOMS,
+  HOSP_ROOM,
+  hospDoor,
+  gateNightAt,
+  setGatesShut,
+  GATE_NIGHT,
   govAt,
   govLocal,
   govWorld,
@@ -736,7 +741,8 @@ export function civicPlaces() {
     adminP: [number, number] = [(ADMIN.deskP.f0 + ADMIN.deskP.f1) / 2, ADMIN.deskP.s1 + 1.1];
   const temple: [number, number] = settle(TEMPLE.stair.f0 + 5, TEMPLE.s + 6);
   // REVISI v73: Rukkhadevata merawat pasien di BANGSAL (sisi ranjang), Arthur & Heracles di titik apel regunya
-  const hosp = facAt("hospital", 3, -23.3),
+  // REVISI v74: gedung rumah sakit kini tertutup (ruang dalam terpisah) → Rukkhadevata merawat KEBUN HERBAL di halaman depan
+  const hosp = facAt("hospital", -11.9, -10.4),
     yardA = facAt("barracks", 6.2, 24),
     yardH = facAt("barracks", 6.2, -13);
   const squad = squadPlan();
@@ -764,7 +770,7 @@ export function civicPlaces() {
       name: "Rukkhadevata",
       hero: 8,
       at: hosp,
-      face: facAt("hospital", 3, -25.4),
+      face: facAt("hospital", -11.9, -15),
       act: "read",
       rom: true,
     },
@@ -1515,6 +1521,8 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
     teleYaw: null,
   };
   const { x, z } = inp;
+  // REVISI v74: gerbang besi kota ditutup malam (19.00–05.00) — tabrakan daun gerbang mengikuti jam kota
+  setGatesShut(gateNightAt(civicHour(c)));
   // REVISI v35: pengaman perahu — quest perahu batal/dihukum → turun ke dermaga; quest perahu tanpa perahu → ulang naik
   if (
     boatRide() &&
@@ -1822,6 +1830,11 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
   if (G) {
     const [u, v] = govLocal(G, x, z);
     const at = (p: [number, number], r: number) => (p[0] - u) ** 2 + (p[1] - v) ** 2 < r * r;
+    // REVISI v74: di dalam RUMAH SAKIT — pintu keluar
+    if (G === HOSP_ROOM) {
+      if (at(G.exitAt, 2.8)) o.push({ id: "hosp:out", label: "KELUAR RUMAH SAKIT" });
+      return o;
+    }
     if (at(G.stairAt, 2.8))
       o.push(
         G.floor === 1
@@ -1838,6 +1851,21 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     return o;
   }
   const P = civicPlaces();
+  // REVISI v74: pintu depan RUMAH SAKIT URUK (terbuka untuk semua, siang & malam)
+  {
+    const D = hospDoor();
+    if (near(D.at, x, z, D.r)) o.push({ id: "hosp:in", label: "MASUK RUMAH SAKIT URUK" });
+  }
+  // REVISI v74: gerbang kota ditutup malam — beri tahu pemain di depan gerbang utama
+  if (gateNightAt(civicHour(c))) {
+    const [f, s] = toLocal(x, z);
+    const r = Math.hypot(f, s);
+    if (f > 0 && Math.abs(s) < 12 && r > WALL_R - 16 && r < WALL_R + 16)
+      o.push({
+        id: "none",
+        label: `GERBANG UTAMA DITUTUP MALAM (${GATE_NIGHT[0]}.00–0${GATE_NIGHT[1]}.00) — LEWAT GERBANG SAMPING`,
+      });
+  }
   // REVISI v71: pintu Balai Pemerintahan — lantai 1 (serambi kaki istana, terbuka untuk rakyat) & lantai 2 (teras 1)
   {
     const busyG = c.wanted > 0 || c.chasers.length > 0;
@@ -2010,6 +2038,35 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
       to: homeWorld(H, H.spawn.u, H.spawn.v),
       yaw: H.spawn.yaw,
       moved: false,
+    };
+    return null;
+  }
+  // REVISI v74: masuk / keluar RUMAH SAKIT (layar transisi sama dengan rumah & balai)
+  if (id === "hosp:in" || id === "hosp:out") {
+    if (id === "hosp:in") {
+      const sp = HOSP_ROOM.spawn;
+      c.trans = {
+        t: 0,
+        home: 0,
+        to: govWorld(HOSP_ROOM, sp.u, sp.v),
+        yaw: govYaw(sp.du, sp.dv),
+        moved: false,
+        fade: "Memasuki Rumah Sakit Uruk…",
+        banner: "RUMAH SAKIT URUK — ADMINISTRASI · APOTEK · IGD · RAWAT JALAN · RAWAT INAP",
+      };
+      return null;
+    }
+    const D = hospDoor();
+    const [ax, az] = W2(D.out),
+      [bx, bz] = W2(D.away);
+    c.trans = {
+      t: 0,
+      home: 0,
+      to: [ax, az],
+      yaw: Math.atan2(bx - ax, bz - az),
+      moved: false,
+      fade: "Keluar rumah sakit…",
+      banner: "HALAMAN RUMAH SAKIT URUK",
     };
     return null;
   }
