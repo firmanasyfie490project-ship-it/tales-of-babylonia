@@ -119,21 +119,57 @@ function signTexture(text: string) {
   g.moveTo(80, 170);
   g.lineTo(128, 86);
   g.stroke();
+  // REVISI v76: seluruh tulisan papan dalam ruangan rumah sakit menggunakan aksara paku Uruk (bukan bahasa Indonesia)
   const x0 = 170,
-    x1 = 990,
-    maxW = x1 - x0;
-  let fs = 104;
-  g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
-  while (fs > 40 && (g.measureText?.(text)?.width ?? 0) > maxW) {
-    fs -= 4;
-    g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+    x1 = 980;
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  const rnd = () => {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    return ((h >>> 0) % 10000) / 10000;
+  };
+  const wedge = (x: number, y: number, len: number, ang: number, col: string) => {
+    const hw = len * 0.19;
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(0, -hw);
+    g.lineTo(0, hw);
+    g.lineTo(len, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  g.strokeStyle = "rgba(232,184,74,0.32)";
+  g.lineWidth = 3;
+  for (const dy of [66, 190]) {
+    g.beginPath();
+    g.moveTo(x0, dy);
+    g.lineTo(x1, dy);
+    g.stroke();
   }
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillText(text, (x0 + x1) / 2 + 3, 134);
-  g.fillStyle = "#fff6e0";
-  g.fillText(text, (x0 + x1) / 2, 131);
+  const nGlyph = Math.max(5, Math.min(10, Math.round(text.length * 0.65)));
+  const step = (x1 - x0) / nGlyph;
+  for (let i = 0; i < nGlyph; i++) {
+    const gx = x0 + (i + 0.5) * step;
+    const gw = Math.min(step * 0.72, 82);
+    const strokes = 3 + Math.floor(rnd() * 3);
+    for (let k = 0; k < strokes; k++) {
+      const mode = Math.floor(rnd() * 4);
+      const ox = (rnd() - 0.5) * gw * 0.55;
+      const oy = (rnd() - 0.5) * 56;
+      const len = 42 + rnd() * 34;
+      const ang = mode === 0 ? PI / 2 : mode === 1 ? 0 : mode === 2 ? PI / 4 : PI * 0.72;
+      const sx = mode === 0 ? gx + ox : gx - len * 0.45 + ox * 0.4;
+      const sy = mode === 0 ? 128 - len * 0.45 + oy * 0.35 : 128 + oy;
+      wedge(sx + 2, sy + 2, len, ang, "rgba(0,0,0,0.34)");
+      wedge(sx, sy, len, ang, "#fff6e0");
+    }
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
