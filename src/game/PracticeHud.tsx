@@ -742,8 +742,8 @@ function TimeSkipPanel({ hour, onPick, onClose }: { hour: number; onPick: (h: nu
 }
 function TeleportPanel({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
   return (
-    <div className="explore-time pointer-events-auto absolute z-30 w-[13.5rem] rounded-xl border border-amber-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl backdrop-blur-sm">
-      <div className="mb-1.5 flex items-center justify-between">
+    <div role="dialog" aria-label={L("Teleport Uruk")} className="explore-time explore-teleport pointer-events-auto absolute z-30 flex w-[13.5rem] flex-col overflow-hidden rounded-xl border border-amber-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl backdrop-blur-sm">
+      <div className="mb-1.5 flex shrink-0 items-center justify-between">
         <span className="flex items-center gap-1 font-display text-[10px] font-black tracking-[0.14em] text-amber-200 uppercase">
           <MapPin className="size-3" /> {L("Teleport Uruk")}
         </span>
@@ -751,7 +751,8 @@ function TeleportPanel({ onPick, onClose }: { onPick: (id: string) => void; onCl
           ✕
         </button>
       </div>
-      <div className="flex flex-col gap-1">
+      <div className="min-h-0 overflow-y-auto overscroll-contain" tabIndex={0} aria-label={L("Tujuan teleport")}>
+        <div className="flex flex-col gap-1">
         {TELEPORT_SPOTS.map((sp) => (
           <button
             key={sp.id}
@@ -763,6 +764,7 @@ function TeleportPanel({ onPick, onClose }: { onPick: (id: string) => void; onCl
             <span>{L(sp.label)}</span>
           </button>
         ))}
+        </div>
       </div>
     </div>
   );

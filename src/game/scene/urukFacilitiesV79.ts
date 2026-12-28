@@ -449,7 +449,7 @@ function canopy(
   let i = 0;
   for (let t = t0; t < t1 - 0.01; t += strip, i++) {
     const w = Math.min(strip, t1 - t);
-    B.box((u0 + u1) / 2, t + w / 2, (yF + yB) / 2, w, 0.05, L, i & 1 ? c2 : c1, -rx);
+    B.box((u0 + u1) / 2, t + w / 2, (yF + yB) / 2, Math.max(0.01, w - 0.01), 0.05, L, i & 1 ? c2 : c1, -rx);
   }
   for (let t = t0; t <= t1 + 0.01; t += 0.4) B.box(u0 - 0.03, t, yF - 0.14, 0.05, 0.26, 0.03, GOLD);
 }
@@ -660,9 +660,9 @@ function buildTavern(C: Ctx, L: THREE.BufferGeometry[]) {
     for (let k = 0; k < 4; k++) {
       const g = new THREE.BoxGeometry(0.32, 0.006, 3.6);
       g.rotateY((k * PI) / 4);
-      B.geo(g, S.u, S.t, CY + S.h + 0.006, k % 2 ? GOLD : 0x3a6ab8);
+      B.geo(g, S.u, S.t, CY + S.h + 0.03 + k * 0.012, k % 2 ? GOLD : 0x3a6ab8);
     }
-    B.geo(cyl(0.6, 0.6, 0.012, 24), S.u, S.t, CY + S.h + 0.01, GOLD);
+    B.geo(cyl(0.6, 0.6, 0.012, 24), S.u, S.t, CY + S.h + 0.09, GOLD);
     for (const b of solid(F, "spost")) column(B, b.u, b.t, b.h, 0.18, false);
     const top = CY + 5.6;
     B.geo(new THREE.TorusGeometry(4.55, 0.22, 8, 48).rotateX(PI / 2), S.u, S.t, top + 0.1, GOLD);

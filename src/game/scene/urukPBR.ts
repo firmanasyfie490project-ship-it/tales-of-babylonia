@@ -919,6 +919,7 @@ const _m4 = new THREE.Matrix4(),
 const ZV: V3 = [0, 0, 0];
 export class PBRKit {
   lists = new Map<PK, THREE.BufferGeometry[]>();
+  private openLists = new Map<PK, THREE.BufferGeometry[]>();
   constructor(public detail: number) {}
   /** tambahkan geometri: warna = tint (dikalikan tekstur), p/r/s seperti put(); keepUV = pakai UV asli geometri */
   add(
@@ -930,6 +931,7 @@ export class PBRKit {
     s: V3 | number = 1,
     keepUV = false,
     keepColor = false,
+    doubleSided = false,
   ) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     geo.dispose();
@@ -956,21 +958,26 @@ export class PBRKit {
     for (const key of Object.keys(g.attributes))
       if (key !== "position" && key !== "normal" && key !== "color" && key !== "uv")
         g.deleteAttribute(key);
-    let L = this.lists.get(k);
-    if (!L) this.lists.set(k, (L = []));
+    const lists = doubleSided ? this.openLists : this.lists;
+    let L = lists.get(k);
+    if (!L) lists.set(k, (L = []));
     L.push(g);
   }
   /** gabungkan & pasang ke group → 1 mesh per material */
   build(group: THREE.Group) {
     const out: THREE.Mesh[] = [];
-    for (const [k, L] of this.lists) {
+    for (const [lists, open] of [[this.lists, false], [this.openLists, true]] as const) {
+    for (const [k, L] of lists) {
       if (!L.length) continue;
-      const m = new THREE.Mesh(mergeUV(L), pbrMaterial(k, this.detail));
-      m.name = `uruk-pbr-${k}`;
+      const material = open ? pbrMaterial(k, this.detail).clone() : pbrMaterial(k, this.detail);
+      if (open) material.side = THREE.DoubleSide;
+      const m = new THREE.Mesh(mergeUV(L), material);
+      m.name = `uruk-pbr-${k}${open ? "-open" : ""}`;
       group.add(m);
       out.push(m);
     }
-    this.lists.clear();
+    lists.clear();
+    }
     return out;
   }
 }

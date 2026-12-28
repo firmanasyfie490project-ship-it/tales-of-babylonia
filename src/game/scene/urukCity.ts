@@ -253,7 +253,9 @@ export function buildUrukCity(
         // di CY → menutupi SUNGAI CINCIN (air y −0.55) dan tidak cocok dengan lantai jelajah. Kini tinggi tanah = fungsi
         // yang sama dengan tabrakan (W.urukSurfaceY): lembah tebing ke sungai, tepi lempeng melandai menyatu ke gurun.
         // REVISI v81: di bawah halaman fasilitas tanah diturunkan (lantai halaman & paving masuk jadi permukaan teratas)
-        const y = wet ? CY - 0.9 : W.facGroundCut(f, sv) ? CY - 0.04 : W.urukSurfaceY(x, z) + 0.05;
+        const surface = W.urukSurfaceY(x, z);
+        // Margin satu petak mencegah interpolasi tanah menimbun ambang gerbang dan dermaga.
+        const y = wet ? CY - 0.9 : W.facGroundCut(f, sv, 4) ? CY - 0.12 : W.harborAt(f, sv, 4) ? surface - 0.3 : surface + 0.05;
         const rd = W.riverDist(x, z);
         if (rd < W.RIVER_HALF_W + 8) {
           // tebing basah: tanah lembap → lumpur gelap ke arah air

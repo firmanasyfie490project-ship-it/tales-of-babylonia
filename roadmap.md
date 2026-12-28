@@ -34,3 +34,8 @@
 - [ ] World Boss lebih tebal, dua nyawa, stagger dan transformasi bertema.
 - [ ] Variasi monster tiap zona, arena organik serta feedback hantaman.
 - [ ] Zirah punggung emas, rapikan HUD dan verifikasi pertarungan desktop/HP.
+
+## Perbaikan glitch Uruk
+- [ ] Perbaiki permukaan gerbang fasilitas, panggung/atap bar, dan pelabuhan/tangga sungai tanpa mengurangi kualitas.
+- [ ] Batasi tinggi menu teleport dan sediakan gulir pada layar pendek.
+- [ ] Periksa kelancaran, tes regresi, dan jalur Jelajah/Arena di browser.

@@ -521,7 +521,7 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
     du = q.u1 - q.u0,
     wt = q.t1 - q.t0;
   // ---- dermaga batu: lempeng dasar tebal (menutup lereng tebing) + ubin paving bervariasi warna (pola bata susun)
-  box(uc, 0, top - 0.62, wt, 1.2, du, STONE2);
+  box(uc, 0, top - 0.66, wt, 1.2, du, STONE2);
   {
     const nt = Math.round(wt / 2.4),
       nu = Math.round(du / 2.4);
@@ -539,7 +539,7 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
   }
   // REVISI v76: dinding penahan tebing & lis batu dipotong RAPI di kedua tangga air (t = −14 & 13.6) → tanpa glitch tembus!
   {
-    const STAIR_T = [-14, 13.6],
+    const STAIR_T = W.HARBOR_STAIRS.centers,
       cuts: [number, number][] = [
         [q.t0 - 0.4, STAIR_T[0]! - 1.35],
         [STAIR_T[0]! + 1.35, STAIR_T[1]! - 1.35],
@@ -614,11 +614,11 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
     box((q.u0 + q.u1) / 2, t, top + 0.1, 1.0, 0.2, du + 0.2, 0xe0caa0);
   }
   // tangga batu turun ke air di antara dermaga
-  for (const tc of [-14, 13.6])
-    for (let k = 0; k < 6; k++)
-      box(q.u1 + 0.4 + k * 0.5, tc, top - 0.25 - k * 0.42, 2.4, 0.42, 0.55, k % 2 ? STONE : STONE2);
+  for (const [k, step] of W.harborStairSteps().entries())
+    box((step.u0 + step.u1) / 2, (step.t0 + step.t1) / 2, step.top - W.HARBOR_STAIRS.rise / 2, step.t1 - step.t0, W.HARBOR_STAIRS.rise, step.u1 - step.u0, k % 2 ? STONE : STONE2);
   // tiang tambat batu
   for (let t = q.t0 + 2; t <= q.t1 - 2; t += 4.6) {
+    if (W.HARBOR_STAIRS.centers.some((tc) => Math.abs(t - tc) < 1.7)) continue;
     if (H.piers.some((p) => t > p.t0 - 0.8 && t < p.t1 + 0.8)) continue;
     P(cyl(0.2, 0.26, 0.7, 10), 0x8a7858, Q(q.u1 - 0.5, t, top + 0.45));
     P(sph(0.24, 10, 6), 0x9a886a, Q(q.u1 - 0.5, t, top + 0.85), [0, 0, 0], [1, 0.6, 1]);

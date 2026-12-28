@@ -42,12 +42,13 @@ export function closedGeo(g: THREE.BufferGeometry) {
   const full = (v: unknown, m: number) => v === undefined || (v as number) >= m - 1e-4;
   switch (g.type) {
     case "BoxGeometry":
-    case "TorusGeometry":
     case "IcosahedronGeometry":
     case "OctahedronGeometry":
     case "DodecahedronGeometry":
     case "ExtrudeGeometry":
       return true;
+    case "TorusGeometry":
+      return full(P["arc"], Math.PI * 2);
     case "CylinderGeometry":
     case "ConeGeometry":
       return !P["openEnded"] && full(P["thetaLength"], Math.PI * 2);
@@ -130,23 +131,22 @@ export function frameWriter(
     }
     put(L, g, col, p);
   };
-  /** REVISI v81 (TANAH HALAMAN BERKEDIP): lempeng lantai tipis yang menumpuk di tinggi yang SAMA (paving di atas
-   *  paving, jalur di atas halaman) dulu saling berebut piksel (z-fighting). Kini tiap lempeng baru yang menimpa
-   *  lempeng lain di puncak yang sama dinaikkan 6 mm → urutan lapis tegas, tanpa kedip. */
+  /** Lapisan horizontal perlu jarak nyata, bukan hanya 6 mm: dari jauh kedalaman GPU bisa membulatkan keduanya
+   *  ke piksel yang sama. Berlaku juga pada ambang gerbang/teras, bukan hanya lantai di bawah CY+0.12. */
   const plates = plateMap.get(at) ?? [];
   plateMap.set(at, plates);
   const lift = (u: number, t: number, y: number, wt: number, h: number, du: number) => {
-    if (h > 0.08 || wt < 0.6 || du < 0.6 || wt * du < 2 || y + h / 2 > W.CY + 0.12 || y - h / 2 < W.CY - 0.1) return y;
+    if (h > 0.3 || wt < 0.6 || du < 0.6 || wt * du < 2) return y;
     let top = y + h / 2;
     for (let k = 0; k < 8; k++) {
-      const hit = plates.some(
+      const hit = plates.find(
         (p) =>
-          Math.abs(p.top - top) < 0.004 &&
+          Math.abs(p.top - top) < 0.025 &&
           Math.abs(p.u - u) < (p.du + du) / 2 - 0.01 &&
           Math.abs(p.t - t) < (p.wt + wt) / 2 - 0.01,
       );
       if (!hit) break;
-      top += 0.006;
+      top = hit.top + 0.03;
     }
     plates.push({ u, t, wt, du, top });
     return top - h / 2;
@@ -162,8 +162,9 @@ export function frameWriter(
       else put(L, g, col, Q(u, t, y));
     },
     pgeo(k: PK, g: THREE.BufferGeometry, u: number, t: number, y: number, col: number) {
+      const open = !closedGeo(g);
       g.rotateY(yaw);
-      if (kit) kit.add(k, g, col, Q(u, t, y));
+      if (kit) kit.add(k, g, col, Q(u, t, y), [0, 0, 0], 1, false, false, open);
       else put(L, g, col, Q(u, t, y));
     },
     /** kotak: lebar wt (arah t), tinggi h, dalam du (arah u); y = pusat */

@@ -1947,7 +1947,7 @@ export function facGroundCut(f: number, s: number, pad = 0.6): boolean {
       rc = (F.r0 + F.r1) / 2;
     const u = f * c + s * sn - rc,
       t = -f * sn + s * c;
-    if (u >= -FAC_HALF_U - 6.9 && u <= F.ub + pad && Math.abs(t) <= F.hwx + pad) return true;
+    if (u >= -FAC_HALF_U - 6.9 - pad && u <= F.ub + pad && Math.abs(t) <= F.hwx + pad) return true;
   }
   return false;
 }
@@ -2349,6 +2349,18 @@ export interface HarborRect {
   t1: number;
   top: number;
 }
+/** Sumber bersama gambar & pijakan tangga batu ke sungai. */
+export const HARBOR_STAIRS = { centers: [-14, 13.6], width: 2.4, count: 6, start: 0.4, run: 0.5, depth: 0.55, rise: 0.42, firstTop: -0.04 } as const;
+let _harborSteps: HarborRect[] | null = null;
+export function harborStairSteps(): HarborRect[] {
+  if (_harborSteps) return _harborSteps;
+  const H = harborFrame(), S = HARBOR_STAIRS;
+  _harborSteps = S.centers.flatMap((t) => Array.from({ length: S.count }, (_, k) => {
+    const u = H.quay.u1 + S.start + k * S.run;
+    return { u0: u - S.depth / 2, u1: u + S.depth / 2, t0: t - S.width / 2, t1: t + S.width / 2, top: H.quay.top + S.firstTop - k * S.rise };
+  }));
+  return _harborSteps;
+}
 let _harbor: {
   a: number;
   c: number;
@@ -2415,7 +2427,7 @@ export function harborAt(f: number, s: number, pad = 0) {
   const H = harborFrame(),
     u = f * H.c + s * H.sn,
     t = -f * H.sn + s * H.c;
-  return _inR(H.quay, u, t, pad) || H.piers.some((p) => _inR(p, u, t, pad));
+  return _inR(H.quay, u, t, pad) || H.piers.some((p) => _inR(p, u, t, pad)) || harborStairSteps().some((p) => _inR(p, u, t, pad));
 }
 /** tinggi lantai pelabuhan pada titik dunia; NaN bila di luar pelabuhan */
 export function harborFloor(x: number, z: number): number {
@@ -2425,6 +2437,7 @@ export function harborFloor(x: number, z: number): number {
     t = -f * H.sn + s * H.c;
   if (Math.abs(t) > 30 || u < H.quay.u0 - 1 || u > H.rb + 18) return NaN;
   for (const q of H.solids) if (_inR(q, u, t, 0.15)) return BLOCK;
+  for (const step of harborStairSteps()) if (_inR(step, u, t)) return step.top;
   for (const p of H.piers) if (_inR(p, u, t)) return p.top;
   if (_inR(H.quay, u, t)) return H.quay.top;
   return NaN;
