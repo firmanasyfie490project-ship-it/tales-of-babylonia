@@ -993,6 +993,10 @@ export interface Facility {
   r1: number;
   hw: number;
   solids: FacSolid[];
+  /** REVISI v81: batas belakang halaman (u) setelah diperluas mengisi kavling (dulu tetap 15.5) */
+  ub: number;
+  /** REVISI v81: setengah lebar pagar luar setelah diperluas (dulu = hw) */
+  hwx: number;
 }
 const _box = (
   u0: number,
@@ -1014,6 +1018,7 @@ const _box = (
 export const FAC_FRONT_R = PLOT_R.r0 + 2;
 /** setengah dalam radial kerangka fasilitas (pagar depan u −15.5 … pagar belakang u +15.5) */
 export const FAC_HALF_U = 15.5;
+type FacBase = Omit<Facility, "ub" | "hwx">;
 export function plotFacilityFrame(plotId: string, hw: number) {
   const P = PLOTS.find((q) => q.id === plotId)!;
   const R = FAC_FRONT_R,
@@ -1073,7 +1078,7 @@ export const GRANARY_SILOS: [number, number][] = [
   [10.4, -8.4],
 ];
 export const SILO_R = 3.2;
-function granaryFacility(): Facility {
+function granaryFacility(): FacBase {
   const o: FacSolid[] = [];
   _ring(o, 36, [[0, 5.5]], 2.4, "gwall", "gpost");
   for (const [u, t] of GRANARY_SILOS) _round(o, u, t, SILO_R, 9.4, "silo");
@@ -1173,7 +1178,7 @@ export const TAVERN_PLANTERS: [number, number][] = [
   [6.4, 19.2],
 ];
 export const TAVERN_PORTICO = [-14.5, -10, -5.5, 5.5, 10, 14.5];
-function tavernFacility(): Facility {
+function tavernFacility(): FacBase {
   const o: FacSolid[] = [];
   const HW = TAVERN_HW;
   _ring2(o, HW, [[0, 5]], [], 2.8, "twall", "tpost", 2.2);
@@ -1241,7 +1246,7 @@ export function customsTrackAt(f: number, s: number, pad = 0) {
     t < CUSTOMS_CART.sideT + 2.6 + pad
   );
 }
-function customsFacility(): Facility {
+function customsFacility(): FacBase {
   const o: FacSolid[] = [];
   const HW = CUSTOMS_HW;
   _ring2(o, HW, [[0, 5.5]], [CUSTOMS_SIDE_GATE], 2.4, "xwall", "gpost");
@@ -1312,7 +1317,7 @@ export const PALM_GAZEBOS: [number, number][] = [
   [11.2, -17],
   [11.2, 17],
 ];
-function palmFacility(id: "palmLeft" | "palmRight"): Facility {
+function palmFacility(id: "palmLeft" | "palmRight"): FacBase {
   const o: FacSolid[] = [];
   const HW = PALM_HW;
   // sisi yang menghadap koridor Gerbang Ishtar (a ≈ 0): taman kiri (+s) → −t, taman kanan (−s) → +t
@@ -1358,7 +1363,7 @@ export const BAZAAR_ROWS = [-8, 2.5];
 export const BAZAAR_COLS = [-33, -22, -11, 11, 22, 33];
 export const BAZAAR_TENTS = [-28, -10, 10, 28];
 export const BAZAAR_FOUNT = { u: -2.7, t: 0, r: 2.0, h: 0.8 };
-function bazaarFacility(): Facility {
+function bazaarFacility(): FacBase {
   const o: FacSolid[] = [];
   for (const uR of BAZAAR_ROWS)
     for (const tC of BAZAAR_COLS) {
@@ -1424,7 +1429,7 @@ export const CRAFT_FORGES: [number, number][] = [
   [4, 17.6],
   [4, 27.4],
 ];
-function craftsFacility(): Facility {
+function craftsFacility(): FacBase {
   const o: FacSolid[] = [];
   _ring(
     o,
@@ -1741,6 +1746,211 @@ export function cartPoint(R: CartRoute, d: number, out: [number, number, number,
 let _fac: Facility[] | null = null;
 /** RUMAH SAKIT (tabib Rukkhadevata) & BARAK MILITER (Arthur, Heracles, Il Capitano) — REVISI v72: keduanya di DALAM tembok,
  *  di belakang istana (sisi kiri & kanan jalan radial belakang), menggantikan beberapa rumah warga */
+/** REVISI v81 — HALAMAN FASILITAS DIPERLUAS MENGISI KAVLING. Dulu semua kompleks 31 m dalam (r 236–267) padahal kavling
+ *  r 234–278 → jalur belakang 8 m & tepi samping 6–7 m (rumah sakit, barak, bea cukai) terbuang. Kini pagar belakang
+ *  digeser ke u = FAC_UB (r ≈ 273, lorong 5 m di depan tembok kota tetap bebas) & pagar samping ke tepi kavling yang aman (tak menyentuh jalan
+ *  radial). Gedung & isi lama TIDAK digeser (ruang dalam, pintu & rute tetap); lahan baru diisi halaman HD (urukAnnex). */
+// 21.5 (r ≈ 273): sisa lorong ±5 m di depan tembok kota tetap bebas untuk tangga/obor menara & rute warga (Ghost)
+export const FAC_UB = 21.5;
+export const FAC_GROW: Record<FacilityId, { hwx: number; walls: string[]; edge: string[]; ub?: number }> = {
+  hospital: { hwx: 37.2, walls: ["cwall"], edge: ["herb"] },
+  barracks: { hwx: 37.2, walls: ["fence"], edge: ["tower", "barrel", "crate", "shield"] },
+  granary: { hwx: 37.8, walls: ["gwall"], edge: [] },
+  tavern: { hwx: 37.5, walls: ["twall"], edge: [] },
+  crafts: { hwx: 37.2, walls: ["kwall", "kdiv"], edge: [] },
+  // bea cukai TIDAK diperluas: sisi kanan & belakangnya sudah terpakai lintasan kereta cukai (CUSTOMS_CART)
+  customs: { hwx: 0, walls: ["xwall"], edge: [], ub: FAC_HALF_U },
+  palmLeft: { hwx: 24, walls: ["pwall"], edge: [] },
+  palmRight: { hwx: 24, walls: ["pwall"], edge: [] },
+  bazaar: { hwx: 38, walls: [], edge: ["bpole"] },
+} as Record<FacilityId, { hwx: number; walls: string[]; edge: string[]; ub?: number }>;
+function _setU(b: FacSolid, u0: number, u1: number) {
+  b.u = (u0 + u1) / 2;
+  b.hu = (u1 - u0) / 2;
+}
+function _setT(b: FacSolid, t0: number, t1: number) {
+  b.t = (t0 + t1) / 2;
+  b.ht = (t1 - t0) / 2;
+}
+/** pagar belakang → u FAC_UB, pagar samping → ±hwx (ujung belakang ikut memanjang), ujung pagar depan memanjang ke
+ *  pagar samping baru; benda kecil yang MENEMPEL pagar samping/belakang (menara jaga, tong, peti, tiang sudut) ikut. */
+function _grow(F0: Omit<Facility, "ub" | "hwx">): Facility {
+  const F = F0 as Facility;
+  const G = FAC_GROW[F.id];
+  const hw = F.hw,
+    hwx = Math.max(hw, G.hwx),
+    ub = G.ub ?? FAC_UB,
+    dT = hwx - hw,
+    dU = ub - FAC_HALF_U;
+  const isWall = (b: FacSolid) => G.walls.includes(b.kind);
+  for (const b of F.solids) {
+    const u0 = b.u - b.hu,
+      u1 = b.u + b.hu,
+      t0 = b.t - b.ht,
+      t1 = b.t + b.ht;
+    if (isWall(b)) {
+      if (b.hu < 0.45 && u0 > 14.6) {
+        // pagar belakang
+        _setU(b, ub - 0.4, ub);
+        _setT(b, t0 <= -hw + 0.05 ? -hwx : t0, t1 >= hw - 0.05 ? hwx : t1);
+      } else if (b.hu < 0.45 && u1 < -14.6) {
+        // pagar depan: segmen ujung memanjang ke pagar samping baru
+        _setT(b, t0 <= -hw + 0.05 ? -hwx : t0, t1 >= hw - 0.05 ? hwx : t1);
+      } else if (b.ht < 0.45 && Math.abs(Math.abs(b.t) - (hw - 0.2)) < 0.35) {
+        // pagar samping
+        if (b.t > 0) _setT(b, hwx - 0.4, hwx);
+        else _setT(b, -hwx, -hwx + 0.4);
+        if (u1 >= 14.6) _setU(b, u0, ub - 0.4);
+      } else if (b.ht < 0.45 && u1 >= 14.6) {
+        // sekat dalam (bengkel) memanjang ke pagar belakang
+        _setU(b, u0, ub - 0.4);
+      }
+    } else if (G.edge.includes(b.kind)) {
+      if (Math.abs(b.t) + b.ht > hw - 3) b.t += Math.sign(b.t) * dT;
+      if (b.kind === "bpole" && b.u > 14) b.u += dU;
+    } else if ((b.kind === "post" || b.kind === "ppost" || b.kind === "gpost" || b.kind === "tpost") && b.hu < 0.7) {
+      // tiang pagar samping (gerbang samping taman/bea cukai) ikut pagar samping
+      if (Math.abs(Math.abs(b.t) - (hw - 0.2)) < 0.8 && dT > 0) b.t += Math.sign(b.t) * dT;
+    }
+  }
+  F.ub = ub;
+  F.hwx = hwx;
+  for (const q of annexLayout(F)) if (q.solid) F.solids.push(_box(q.u - q.hu, q.u + q.hu, q.t - q.ht, q.t + q.ht, q.h, q.kind));
+  return F;
+}
+/** REVISI v81 — ISI LAHAN PERLUASAN (jalur belakang u 15.5…FAC_UB & tepi samping |t| hw…hwx). Satu tata letak dipakai
+ *  gambar (scene/urukAnnex.ts) & tabrakan (benda padat ikut F.solids). */
+export interface AnnexItem {
+  kind: string;
+  u: number;
+  t: number;
+  hu: number;
+  ht: number;
+  h: number;
+  solid: boolean;
+  v: number;
+}
+const _annex = new Map<string, AnnexItem[]>();
+export function annexLayout(F: Facility): AnnexItem[] {
+  const hit = _annex.get(F.id);
+  if (hit) return hit;
+  const o: AnnexItem[] = [];
+  const it = (kind: string, u: number, t: number, hu: number, ht: number, h: number, solid = true, v = 0) =>
+    o.push({ kind, u, t, hu, ht, h, solid, v });
+  const hw = F.hw,
+    hx = F.hwx - 0.4,
+    U0 = FAC_HALF_U + 0.4,
+    U1 = F.ub - 0.4,
+    UC = (U0 + U1) / 2;
+  // titik t sepanjang jalur belakang (menjauhi celah tengah lorong |t| < gap)
+  const row = (step: number, gap: number, edge = 3) => {
+    const out: number[] = [];
+    for (let t = -hx + edge; t <= hx - edge + 0.01; t += step) if (Math.abs(t) >= gap) out.push(t);
+    return out;
+  };
+  const sides = F.hwx - F.hw > 3;
+  // tanpa lahan belakang baru (mis. bea cukai) → tak ada isi tambahan
+  if (U1 - U0 < 3 && !sides) {
+    _annex.set(F.id, o);
+    return o;
+  }
+  const sideT = (sd: number) => sd * (hw + (F.hwx - hw) / 2);
+  switch (F.id) {
+    case "hospital": {
+      // TAMAN PEMULIHAN: bedeng herbal obat bersekat jalan setapak, pohon kurma peneduh & bangku pasien
+      let k = 0;
+      for (const t of row(6.4, 3.2, 3.4)) {
+        it("axbed", UC - 1.5, t, 1.1, 2.2, 0.42, false, k++);
+        if (k % 2) it("axpalm", U1 - 1.2, t + 3.2, 0.35, 0.35, 6, true, k);
+      }
+      for (const t of [-8, 8]) it("axbench", UC + 1.6, t, 0.3, 1.2, 0.48);
+      it("axpergola", UC, 0, Math.min(3.0, (U1 - U0) / 2 - 0.2), 3.2, 3.0, false);
+      if (sides)
+        for (const sd of [-1, 1]) {
+          const tc = sideT(sd);
+          for (let u = -11; u <= 19; u += 6) it("axbed", u, tc, 2.0, 1.4, 0.42, false, u + sd * 7);
+          for (const u of [-13, 2, 16]) it("axpalm", u + 3, tc + sd * 2.4, 0.35, 0.35, 6, true, u + 40);
+          it("axjar", 9, tc - sd * 1.6, 0.5, 0.5, 1.0, true);
+        }
+      break;
+    }
+    case "barracks": {
+      // LAPANGAN PANAH: sasaran jerami menghadap halaman, tumpukan jerami & rak tombak tambahan
+      for (const t of row(7, 4, 4)) it("axtarget", U1 - 0.8, t, 0.25, 0.8, 2.2);
+      for (const t of [-34, -18, 18, 34]) it("axhay", U0 + 1.2, t, 0.9, 1.2, 1.2);
+      it("axrack", U0 + 1.0, 0, 0.4, 1.6, 2.1);
+      if (sides)
+        for (const sd of [-1, 1]) {
+          const tc = sideT(sd);
+          for (const u of [-0.5, 9.5, 15]) it("axtent", u, tc, 2.2, 2.4, 2.6, true, u);
+          it("axrack", 20, tc, 0.4, 1.6, 2.1);
+        }
+      break;
+    }
+    case "granary":
+      for (const t of row(7.5, 4.5, 4)) it("axsacks", UC, t, 1.4, 1.8, 1.3, true, t);
+      for (const t of [-20, 20]) it("axhay", UC, t, 0.9, 1.2, 1.2);
+      break;
+    case "tavern": {
+      // TAMAN BIR berpergola anggur di belakang aula: meja panjang, bangku, tong bir & lentera
+      for (const t of row(8, 5, 5)) it("axtable", UC, t, 0.6, 1.6, 0.8, true, t);
+      for (const t of [-34, 34]) it("axbarrel", UC, t, 0.6, 0.6, 1.1);
+      it("axvine", UC, 0, Math.min(3.4, (U1 - U0) / 2 - 0.2), hx - 2, 3.2, false);
+      break;
+    }
+    case "crafts":
+      for (const z of [-24, 0, 24]) {
+        if (z === -24) for (const dt of [-6, 0, 6]) it("axclay", UC, z + dt, 1.2, 1.2, 0.9, true, dt);
+        if (z === 0) for (const dt of [-5, 5]) it("axline", UC, z + dt, 0.2, 3.4, 2.6, true, dt);
+        if (z === 24) for (const dt of [-6, 0, 6]) it("axlog", UC, z + dt, 1.0, 1.6, 1.0, true, dt);
+      }
+      break;
+    case "customs": {
+      // HALAMAN BARANG KAFILAH: peti bersegel, karung & bal kain menunggu pemeriksaan
+      for (const t of row(5.5, 4, 3)) it(Math.round(t) % 2 ? "axcrate" : "axsacks", UC, t, 1.2, 1.4, 1.2, true, t);
+      if (sides)
+        for (const sd of [-1, 1]) for (const u of [-6, 6, 18]) it("axcrate", u, sideT(sd), 1.2, 1.4, 1.2, true, u + sd);
+      break;
+    }
+    case "palmLeft":
+    case "palmRight":
+      // KEBUN KURMA belakang: deret kurma, kolam teratai kecil berair & bedeng bunga
+      for (const t of row(6, 0.1, 2.5)) it("axpalm", U1 - 1.4, t, 0.35, 0.35, 6.5, true, t);
+      it("axpool", UC - 0.6, 0, 1.8, 4.2, 0.45, true);
+      for (const t of [-13, 13]) it("axbed", UC - 0.6, t, 1.2, 3.0, 0.42, false, t);
+      break;
+    case "bazaar":
+      // LAPAK PERMADANI & TEMBIKAR di deret belakang (permadani digelar, gulungan & tumpukan guci)
+      for (const t of row(9.5, 3, 4)) {
+        it("axrug", UC - 0.4, t, 2.4, 1.6, 0.04, false, t);
+        it("axcrate", U1 - 0.9, t, 0.6, 0.8, 0.9, true, t);
+      }
+      break;
+  }
+  _annex.set(F.id, o);
+  return o;
+}
+/** REVISI v81: lantai halaman menutup seluruh kompleks yang sudah diperluas (pusat u, lebar t, dalam u) */
+export const yardU = (F: Facility) => (F.ub - FAC_HALF_U) / 2;
+export const yardW = (F: Facility) => F.hwx * 2 + 0.4;
+export const yardD = (F: Facility) => F.ub + FAC_HALF_U + 0.3;
+/** REVISI v81: tanah kota DITURUNKAN di bawah halaman fasilitas & jalan masuknya — dulu lempeng tanah kota (CY+0.05)
+ *  menimbun lantai halaman (CY+0.02…0.045) → paving & tanah halaman tak terlihat / berkedip (glitch tanah masuk). */
+export function facGroundCut(f: number, s: number, pad = 0.6): boolean {
+  const rr = f * f + s * s,
+    lo = FAC_FRONT_R - 9,
+    hi = FAC_FRONT_R + FAC_HALF_U + FAC_UB + 2;
+  if (rr < lo * lo || rr > hi * hi) return false;
+  for (const F of facilities()) {
+    const c = Math.cos(F.a),
+      sn = Math.sin(F.a),
+      rc = (F.r0 + F.r1) / 2;
+    const u = f * c + s * sn - rc,
+      t = -f * sn + s * c;
+    if (u >= -FAC_HALF_U - 6.9 && u <= F.ub + pad && Math.abs(t) <= F.hwx + pad) return true;
+  }
+  return false;
+}
 export function facilities(): Facility[] {
   if (_fac) return _fac;
   // REVISI v73 — RUMAH SAKIT DIROMBAK & DIPERBESAR (31 × 60 m, sabuk rumah luar r 187.5–218.5 → rumah warga dikorbankan),
@@ -1830,7 +2040,7 @@ export function facilities(): Facility[] {
     { clear: _c1, ...barF } = plotFacilityFrame("cadangan-belakang", 30);
   void _c0;
   void _c1;
-  _fac = [
+  _fac = (<FacBase[]>[
     {
       id: "hospital",
       name: "Rumah Sakit Uruk",
@@ -1861,7 +2071,7 @@ export function facilities(): Facility[] {
     palmFacility("palmLeft"),
     palmFacility("palmRight"),
     bazaarFacility(),
-  ];
+  ]).map(_grow);
   return _fac;
 }
 /** titik lokal kota (f, s) dari koordinat fasilitas (u, t) */
@@ -1877,7 +2087,7 @@ export function facilityAt(f: number, s: number, pad = 0): Facility | null {
   //  (fungsi ini dipanggil ribuan kali: tata rumah, lantai, ladang, prajurit berbaris) tanpa memutar 5 fasilitas
   const rr = f * f + s * s,
     lo = FAC_FRONT_R - 6 - pad,
-    hi = FAC_FRONT_R + FAC_HALF_U * 2 + 20 + pad;
+    hi = FAC_FRONT_R + FAC_HALF_U + FAC_UB + 20 + pad;
   if (rr < lo * lo || rr > hi * hi) return null;
   for (const F of facilities()) {
     const c = Math.cos(F.a),
@@ -1885,7 +2095,7 @@ export function facilityAt(f: number, s: number, pad = 0): Facility | null {
       rc = (F.r0 + F.r1) / 2;
     const u = f * c + s * sn - rc,
       t = -f * sn + s * c;
-    if (Math.abs(u) <= (F.r1 - F.r0) / 2 + pad && Math.abs(t) <= F.hw + pad) return F;
+    if (u >= -FAC_HALF_U - pad && u <= F.ub + pad && Math.abs(t) <= F.hwx + pad) return F;
   }
   return null;
 }
