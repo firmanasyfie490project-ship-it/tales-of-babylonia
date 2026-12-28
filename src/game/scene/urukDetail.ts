@@ -764,6 +764,8 @@ export function buildCityDetail(
         if (
           W.inStreet(f, s, 0) ||
           W.cityWater(f, s) ||
+          // REVISI v81: tanpa kerb di muka fasilitas (dulu kerb melintang menutup jalan masuk berpaving)
+          W.facGroundCut(f, s, 1.5) ||
           nearBridge(Math.cos(th) * rr, Math.sin(th) * rr, 1)
         )
           continue;
