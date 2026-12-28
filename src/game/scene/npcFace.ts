@@ -755,13 +755,19 @@ export function veilGeometry(h: HeadShape, NU = 18, NV = 14) {
 /** rambut wanita bergelombang lembut: tudung, ikal pembingkai wajah, kepang panjang di punggung + sanggul */
 export function addWavyHair(Lg: L, h: HeadShape, color: number, long = 1) {
   const s = h.ry / 0.1365;
+  // REVISI v81 (MATA HITAM SEPERTI KACAMATA): tudung rambut dulu satu kubah sampai di bawah garis mata (θ 0…0.56π) di
+  //  SELURUH keliling → di muka wajah kubah itu menutupi kedua mata jadi pita hitam. Kini: kubah atas hanya sampai garis
+  //  dahi (0.34π), sisi & belakang tetap turun panjang, bagian depan wajah (±0.95 rad dari +Z) dibiarkan terbuka.
+  const sc: V3 = [1, (h.ry / h.rx) * 0.98, (h.rz / h.rx) * 1.04],
+    hp: V3 = [0, h.cy + 0.012 * s, h.cz - 0.016 * s];
+  put(Lg, new THREE.SphereGeometry(h.rx * 1.12, 14, 6, 0, TAU, 0, PI * 0.34), color, hp, Z, sc);
   put(
     Lg,
-    new THREE.SphereGeometry(h.rx * 1.12, 14, 9, 0, TAU, 0, PI * 0.56),
+    new THREE.SphereGeometry(h.rx * 1.12, 12, 5, PI / 2 + 0.95, TAU - 1.9, PI * 0.34, PI * 0.22),
     color,
-    [0, h.cy + 0.012 * s, h.cz - 0.016 * s],
+    hp,
     Z,
-    [1, (h.ry / h.rx) * 0.98, (h.rz / h.rx) * 1.04],
+    sc,
   );
   // ikal bergelombang di kiri-kanan wajah (turun sampai bahu)
   for (const sd of [-1, 1])
