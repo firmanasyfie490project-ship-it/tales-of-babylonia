@@ -549,8 +549,34 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
       const mid = (a + b) / 2,
         len = b - a;
       box(q.u1 - 0.4, mid, top - 1.7, len, 3.4, 0.8, 0xa88a60);
-      box(q.u1 - 0.3, mid, top + 0.08, len, 0.22, 1.04, 0xe4d0a6);
-      box(q.u1 + 0.01, mid, top - 0.18, len, 0.16, 0.08, LAPIS);
+      // REVISI v81 (GLITCH TEMBOK PENOPANG DI BAWAH JEMBATAN KAYU): lis batu (puncak top+0.19) dulu MENEMBUS papan
+      //  dermaga kayu (geladak top+0.06, pangkalnya menumpang 1.5 m di dermaga batu) → tonjolan krem berkedip di
+      //  pangkal setiap jembatan. Kini lis & pita lazuardi dipotong rapi di tiap jembatan; di bawahnya dipasang
+      //  balok tumpuan kayu yang rata di bawah papan + 2 tiang penopang ke air.
+      let segs: [number, number][] = [[a, b]];
+      for (const pr of H.piers) {
+        const c0 = pr.t0 - 0.12,
+          c1 = pr.t1 + 0.12;
+        segs = segs.flatMap(([s0, s1]) => {
+          if (c1 <= s0 || c0 >= s1) return [[s0, s1]] as [number, number][];
+          const o: [number, number][] = [];
+          if (c0 - s0 > 0.05) o.push([s0, c0]);
+          if (s1 - c1 > 0.05) o.push([c1, s1]);
+          return o;
+        });
+      }
+      for (const [s0, s1] of segs) {
+        box(q.u1 - 0.3, (s0 + s1) / 2, top + 0.08, s1 - s0, 0.22, 1.04, 0xe4d0a6);
+        box(q.u1 + 0.01, (s0 + s1) / 2, top - 0.18, s1 - s0, 0.16, 0.08, LAPIS);
+      }
+    }
+    for (const pr of H.piers) {
+      const tc = (pr.t0 + pr.t1) / 2,
+        w = pr.t1 - pr.t0;
+      // balok tumpuan melintang tepat di bawah papan (puncak = dasar papan) menutup sambungan batu→kayu
+      box(q.u1 + 0.05, tc, pr.top - 0.17, w + 0.24, 0.14, 0.5, 0x5a3e24);
+      box(q.u1 + 0.05, tc, pr.top - 0.43, w + 0.1, 0.38, 0.4, 0x8a7050);
+      for (const sd of [-1, 1]) box(q.u1 + 0.1, tc + sd * (w / 2 - 0.15), top - 1.5, 0.3, 2.6, 0.3, 0x6a4a2c);
     }
     for (let k = 0; k < 24; k++) {
       const tk = q.t0 + (k + 0.5) * (wt / 24);
