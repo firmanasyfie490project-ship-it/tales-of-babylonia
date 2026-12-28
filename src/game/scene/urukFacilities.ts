@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { cone, cyl, sph, type V3 } from "./builders";
 import { addFire, merge, put } from "./oasisKit";
 import * as W from "../urukWorld";
+import { buildAnnex } from "./urukAnnex";
 import { civicView, squadLeaders, type SquadLeader } from "../urukCivic";
 import { residentPose, blankPose, onPatrol, RES_WALK } from "../urukRoutes";
 import { buildStaff, type StaffSpec } from "./urukGovStaff";
@@ -20,7 +21,7 @@ import { GUARD_HIP, guardGeo, guardLegGeo, indexed, WAR_FACE } from "./urukLife"
 import { faceMaterial } from "./npcFace";
 import { PBRKit, type PK } from "./urukPBR";
 import { cityBrickMat } from "./urukBrickMat";
-import { facSign, facStaff, frameWriter, wallTorch, type FrameWriter } from "./facKit";
+import { facSign, facStaff, frameWriter, wallTorch, wellShaft, type FrameWriter } from "./facKit";
 import { buildFacilitiesV78 } from "./urukFacilitiesV78";
 
 const { CY, CITY_ROT } = W;
@@ -48,7 +49,7 @@ function buildHospital(
     GOLD = 0xe0b048,
     RED = 0xa8302a;
   // HALAMAN: satu lapis paving batu (atas CY+0.02) + jalur keramik krem ke pintu utama & jalur IGD (atas CY+0.045)
-  B.pbox("pave", 0, 0, CY + 0.005, 60.4, 0.03, 30.6, 0xf2e6d0);
+  B.pbox("pave", W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0xf2e6d0);
   B.pbox("pave", -11.9, 0, CY + 0.0225, 4.2, 0.045, 6.8, 0xfff6e6);
   for (const e of [-1, 1]) B.box(-11.9, e * 2.0, CY + 0.047, 0.16, 0.01, 6.8, LAPIS);
   B.pbox("pave", -11.6, -21, CY + 0.0225, 7.0, 0.045, 7.4, 0xfff0e4);
@@ -116,8 +117,7 @@ function buildHospital(
             (a * 3 + e) % 2 > 0.6 ? 0x6a9a3a : GREEN,
           );
     } else if (b.kind === "well") {
-      B.pgeo("sand", cyl(0.8, 0.85, b.h, 16), b.u, b.t, CY + b.h / 2, 0xf0e0c4);
-      B.geo(cyl(0.62, 0.62, 0.04, 14), b.u, b.t, CY + b.h - 0.1, 0x3a5a6a);
+      wellShaft(B, b.u, b.t, 0.8, b.h, 0xf0e0c4, 0xe8d8b8);
       for (const e of [-1, 1]) B.box(b.u, b.t + e * 0.75, CY + 1.4, 0.1, 2.0, 0.1, WOOD2);
       B.box(b.u, b.t, CY + 2.4, 1.8, 0.12, 0.14, WOOD);
     }
@@ -591,7 +591,12 @@ function buildBarracks(
     LAPIS = 0x2a5aa0;
   // REVISI v73: lapangan tanah padat (top CY+0.02), arena duel berpasir & jalur gerbang (top CY+0.035) — kaki prajurit
   //  menapak tepat di permukaan ini (dulu lapangan 13 cm di atas tanah → kaki prajurit barisan "hilang")
-  B.box(0, 0, CY + 0.005, 60.4, 0.03, 30.8, 0xa88a62);
+  B.box(W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0xa88a62);
+  // REVISI v81: JALAN MASUK BATU di luar gerbang barak (dulu pasir gurun bergelombang langsung di depan gerbang)
+  for (let j = 0; j < 5; j++)
+    for (let i = 0; i < 4; i++)
+      B.pbox("pave", -21.2 + j * 1.24, -2.25 + i * 1.5, CY + 0.02, 1.42, 0.04, 1.16, (i + j) % 2 ? 0xc8b08a : 0xbca27c);
+  for (const e of [-1, 1]) B.box(-18.7, e * 3.2, CY + 0.06, 0.3, 0.12, 6.2, 0x9a8a6a);
   B.box(2.2, 0, CY + 0.025, 10.5, 0.02, 7.4, 0xc4a87c);
   B.box(-11, 0, CY + 0.025, 8.4, 0.02, 9, 0xb89a70);
   for (const [u, t] of [
@@ -1286,6 +1291,8 @@ export function buildFacilities(group: THREE.Group, anim: ((t: number) => void)[
   }
   // REVISI v78: lumbung & gudang distribusi (+ kereta kuda), kedai bir (+ penari), kawasan bengkel kerajinan
   buildFacilitiesV78(group, anim, L, LB, kit, fires, extra);
+  // REVISI v81: isi HD lahan perluasan (jalur belakang & tepi samping kompleks)
+  buildAnnex(L, kit, fires);
   const roads = buildBorderRoads(L, fires);
   const m = new THREE.Mesh(merge(L), lam());
   m.name = "uruk-facilities";
