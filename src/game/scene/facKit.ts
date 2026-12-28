@@ -101,6 +101,7 @@ export function hdTint(k: PK, col: number) {
   return col;
 }
 
+const plateMap = new WeakMap<object, { u: number; t: number; wt: number; du: number; top: number }[]>();
 /** penulis kotak & benda pada kerangka lokal (u maju, t samping) yang diputar `yaw` di titik dunia `at(u,t)` */
 export function frameWriter(
   L: THREE.BufferGeometry[],
@@ -129,10 +130,32 @@ export function frameWriter(
     }
     put(L, g, col, p);
   };
+  /** REVISI v81 (TANAH HALAMAN BERKEDIP): lempeng lantai tipis yang menumpuk di tinggi yang SAMA (paving di atas
+   *  paving, jalur di atas halaman) dulu saling berebut piksel (z-fighting). Kini tiap lempeng baru yang menimpa
+   *  lempeng lain di puncak yang sama dinaikkan 6 mm → urutan lapis tegas, tanpa kedip. */
+  const plates = plateMap.get(at) ?? [];
+  plateMap.set(at, plates);
+  const lift = (u: number, t: number, y: number, wt: number, h: number, du: number) => {
+    if (h > 0.08 || wt < 0.6 || du < 0.6 || wt * du < 2 || y + h / 2 > W.CY + 0.12 || y - h / 2 < W.CY - 0.1) return y;
+    let top = y + h / 2;
+    for (let k = 0; k < 8; k++) {
+      const hit = plates.some(
+        (p) =>
+          Math.abs(p.top - top) < 0.004 &&
+          Math.abs(p.u - u) < (p.du + du) / 2 - 0.01 &&
+          Math.abs(p.t - t) < (p.wt + wt) / 2 - 0.01,
+      );
+      if (!hit) break;
+      top += 0.006;
+    }
+    plates.push({ u, t, wt, du, top });
+    return top - h / 2;
+  };
   return {
     Q,
     /** REVISI v75: kotak bertekstur PBR (plester, bata glasir, emas, paving) — warna polos bila tanpa kit */
     pbox(k: PK, u: number, t: number, y: number, wt: number, h: number, du: number, col: number) {
+      y = lift(u, t, y, wt, h, du);
       const g = new THREE.BoxGeometry(wt, h, du);
       g.rotateY(yaw);
       if (kit) kit.add(k, g, col, Q(u, t, y));
@@ -155,6 +178,7 @@ export function frameWriter(
       rx = 0,
       rz = 0,
     ) {
+      if (!rx && !rz) y = lift(u, t, y, wt, h, du);
       const g = new THREE.BoxGeometry(wt, h, du);
       if (rx) g.rotateX(rx);
       if (rz) g.rotateZ(rz);
@@ -356,4 +380,26 @@ export function wallTorch(B: FrameWriter, fires: V3[], faceU: number, t: number,
   B.box(faceU - 0.24, t, y - 0.1, 0.05, 0.26, 0.05, IRON, 0.55);
   B.geo(cyl(0.13, 0.08, 0.22, 8), faceU - 0.38, t, y + 0.12, 0x8a6a3a);
   fires.push(B.Q(faceU - 0.38, t, y + 0.3));
+}
+/** REVISI v81 (SUMUR TANPA AIR): bibir sumur dulu silinder PADAT → tutupnya menutupi cakram air di dalamnya, sumur tampak
+ *  terisi pasir. Kini cincin terbuka: dinding luar, dinding dalam gelap (berlumut), bibir torus, air biru berkilau
+ *  0.3 m di bawah bibir & cincin riak terang. */
+export function wellShaft(
+  B: FrameWriter,
+  u: number,
+  t: number,
+  r: number,
+  h: number,
+  col: number,
+  rim: number,
+) {
+  const wall = 0.16;
+  B.geo(new THREE.CylinderGeometry(r, r + 0.08, h, 28, 1, true), u, t, W.CY + h / 2, col);
+  const inner = new THREE.CylinderGeometry(r - wall, r - wall, h + 0.5, 24, 1, true);
+  inner.scale(-1, 1, 1); // sisi dalam menghadap ke tengah (terlihat dari atas)
+  B.flat(inner, u, t, W.CY + h / 2 - 0.25, 0x4a4a3a);
+  B.geo(new THREE.TorusGeometry(r - wall / 2, wall * 0.62, 6, 28).rotateX(Math.PI / 2), u, t, W.CY + h, rim);
+  B.flat(new THREE.CircleGeometry(r - wall, 24).rotateX(-Math.PI / 2), u, t, W.CY + h - 0.32, 0x2f7fae);
+  B.flat(new THREE.RingGeometry((r - wall) * 0.55, (r - wall) * 0.62, 24).rotateX(-Math.PI / 2), u, t, W.CY + h - 0.315, 0x7ac4e0);
+  B.flat(new THREE.CircleGeometry((r - wall) * 0.18, 12).rotateX(-Math.PI / 2), u + 0.2, t - 0.15, W.CY + h - 0.314, 0xbfe6f4);
 }
