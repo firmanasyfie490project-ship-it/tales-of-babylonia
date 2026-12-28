@@ -23,6 +23,7 @@ import {
   frameWriter,
   signTex,
   wallTorch,
+  wellShaft,
   type FrameWriter,
 } from "./facKit";
 import { DANCER_STYLES, dancerRig, type DancerRig } from "./urukDancer";
@@ -458,7 +459,7 @@ function buildTavern(C: Ctx, L: THREE.BufferGeometry[]) {
   const { B, BB, F } = C;
   const HW = W.TAVERN_HW;
   // lantai: paving kapur hangat, jalan prosesi lazuardi ke rotunda, lingkar mosaik di sekeliling panggung
-  B.pbox("pave", 0, 0, CY + 0.005, HW * 2 + 0.4, 0.03, 30.8, 0xe8d4ac);
+  B.pbox("pave", W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0xe8d4ac);
   B.pbox("pave", -10, 0, CY + 0.0225, 6.2, 0.045, 11, 0xf4e6c4);
   for (const e of [-1, 1]) B.box(-10, e * 3.0, CY + 0.05, 0.2, 0.02, 11, LAPIS);
   for (let k = 0; k < 5; k++)
@@ -986,7 +987,7 @@ function buildCustoms(C: Ctx) {
   const HW = W.CUSTOMS_HW,
     P = W.CUSTOMS_PLAT,
     G = W.CUSTOMS_SIDE_GATE;
-  B.box(0, 0, CY + 0.005, HW * 2 + 0.4, 0.03, 30.8, 0xb49a72);
+  B.box(W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0xb49a72);
   B.pbox("pave", -10.5, 0, CY + 0.0225, 7, 0.045, 9.2, 0xe0d0b0);
   B.pbox("pave", G.u, (P.t1 + HW) / 2, CY + 0.0225, HW - P.t1, 0.045, 6.4, 0xe0d0b0);
   for (const e of [-1, 1])
@@ -1406,7 +1407,7 @@ function buildPalm(C: Ctx, L: THREE.BufferGeometry[]) {
     e = F.id === "palmLeft" ? -1 : 1,
     seed = F.id === "palmLeft" ? 311 : 733;
   // rumput & jalan batu silang (gerbang depan → sumur ← bukaan samping ke koridor Gerbang Ishtar)
-  B.box(0, 0, CY + 0.005, HW * 2 + 0.4, 0.03, 30.8, 0x6f9446);
+  B.box(W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0x6f9446);
   B.pbox("pave", 0, 0, CY + 0.0225, 3.6, 0.045, 30.2, 0xe8dcc0);
   B.pbox("pave", 0, 0, CY + 0.0226, HW * 2, 0.045, 3.6, 0xe8dcc0);
   B.geo(
@@ -1491,9 +1492,7 @@ function buildPalm(C: Ctx, L: THREE.BufferGeometry[]) {
   // ---- SUMUR UMUM berkatrol beratap
   {
     const S = W.PALM_WELL;
-    B.pgeo("lime", cyl(S.r, S.r + 0.1, S.h, 28), S.u, S.t, CY + S.h / 2, 0xd8ccb0);
-    B.geo(new THREE.TorusGeometry(S.r, 0.12, 6, 28).rotateX(PI / 2), S.u, S.t, CY + S.h, 0xe8dcc4);
-    B.geo(cyl(S.r - 0.2, S.r - 0.2, 0.02, 24), S.u, S.t, CY + S.h - 0.25, 0x1a3a4a);
+    wellShaft(B, S.u, S.t, S.r, S.h, 0xd8ccb0, 0xe8dcc4);
     for (let k = 0; k < 14; k++) {
       const a = (k / 14) * TAU;
       B.box(
@@ -1641,7 +1640,7 @@ const FAB = [0x9a2a22, 0x2456b8, 0xd8a840, 0x6a2a7a, 0x2a7a5a, 0xc85a2a];
 function buildBazaar(C: Ctx) {
   const { B, F } = C;
   const HW = W.BAZAAR_HW;
-  B.box(0, 0, CY + 0.005, HW * 2 + 0.4, 0.03, 30.8, 0xc2a478);
+  B.box(W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0xc2a478);
   // lorong berpaving: muka pasar, lorong tengah, lorong belakang, alun-alun air mancur
   B.pbox("pave", -12.6, 0, CY + 0.0225, HW * 2, 0.045, 5.4, 0xe0d0b0);
   B.pbox("pave", -2.75, 0, CY + 0.0225, HW * 2, 0.045, 6.6, 0xe0d0b0);
@@ -2053,7 +2052,79 @@ export function facilityWalkers(F: W.Facility): WalkerSpec[] {
       0.65,
     );
   }
+  // REVISI v81 (NPC FASILITAS KURANG AKTIF): tiap fasilitas mendapat pejalan tambahan di LINTASAN BEBAS yang dicari
+  //  otomatis (tak menabrak benda padat / hiasan lahan perluasan) → halaman depan, lorong & lahan belakang ramai bergerak.
+  const want: Partial<Record<W.FacilityId, number>> = {
+    tavern: 3,
+    granary: 3,
+    crafts: 3,
+    hospital: 3,
+    bazaar: 2,
+  };
+  const n = want[F.id] ?? 0;
+  if (n) {
+    const KINDS: [WalkerSpec["kind"], WalkerSpec["act"]][] = [
+      ["citizen", "carry"],
+      ["citizenF", "listen"],
+      ["elder", "gesture"],
+      ["citizenF", "carry"],
+      ["citizen", "gesture"],
+      ["steward", "point"],
+    ];
+    autoLanes(F, n).forEach((ln, i) => {
+      const [k, a] = KINDS[(i + F.id.length) % KINDS.length]!;
+      add(ln, k, a, 300 + i * 17 + F.id.length * 7, 0.6 + ((i * 7) % 5) * 0.06);
+    });
+  }
   return o;
+}
+/** cari lintasan lurus bebas hambatan ≥ 8 m di halaman fasilitas (sejajar u maupun t), saling berjauhan */
+export function autoLanes(F: W.Facility, n: number): [number, number][][] {
+  const ann = W.annexLayout(F).filter((q) => q.h > 0.25);
+  const clear = (u: number, t: number) => {
+    if (u < -14.4 || u > F.ub - 1.2 || Math.abs(t) > F.hwx - 1.2) return false;
+    for (const b of F.solids) if (Math.abs(u - b.u) < b.hu + 0.75 && Math.abs(t - b.t) < b.ht + 0.75) return false;
+    for (const q of ann) if (Math.abs(u - q.u) < q.hu + 0.5 && Math.abs(t - q.t) < q.ht + 0.5) return false;
+    return true;
+  };
+  type Ln = { a: [number, number]; b: [number, number]; len: number; c: [number, number] };
+  const cand: Ln[] = [];
+  const scan = (fixed: number, alongT: boolean, lo: number, hi: number) => {
+    let s0: number | null = null;
+    for (let x = lo; x <= hi + 0.001; x += 0.5) {
+      const ok = x <= hi && (alongT ? clear(fixed, x) : clear(x, fixed));
+      if (ok && s0 === null) s0 = x;
+      if (!ok && s0 !== null) {
+        const e = x - 0.5;
+        if (e - s0 >= 8) {
+          const a: [number, number] = alongT ? [fixed, s0 + 0.3] : [s0 + 0.3, fixed],
+            b: [number, number] = alongT ? [fixed, e - 0.3] : [e - 0.3, fixed];
+          cand.push({ a, b, len: e - s0, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] });
+        }
+        s0 = null;
+      }
+    }
+  };
+  for (let u = -14; u <= F.ub - 1.5; u += 1.5) scan(u, true, -F.hwx + 1.2, F.hwx - 1.2);
+  for (let t = -F.hwx + 1.5; t <= F.hwx - 1.5; t += 1.5) scan(t, false, -14.4, F.ub - 1.2);
+  cand.sort((p, q) => Math.min(q.len, 22) - Math.min(p.len, 22) || p.c[0] - q.c[0] || p.c[1] - q.c[1]);
+  const out: Ln[] = [];
+  for (const c of cand) {
+    if (out.length >= n) break;
+    if (out.some((o) => Math.hypot(o.c[0] - c.c[0], o.c[1] - c.c[1]) < 9)) continue;
+    out.push(c);
+  }
+  return out.map((l) => {
+    // lintasan dibatasi maks 22 m supaya pejalan tak menyeberang seluruh kompleks
+    const L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]),
+      f = Math.min(1, 22 / L);
+    const cx = l.c[0],
+      ct = l.c[1];
+    return [
+      [cx + (l.a[0] - cx) * f, ct + (l.a[1] - ct) * f],
+      [cx + (l.b[0] - cx) * f, ct + (l.b[1] - ct) * f],
+    ];
+  });
 }
 
 // =========================================================================================== RAKIT SEMUA
@@ -2099,7 +2170,7 @@ export function buildFacilitiesV79(
     const [x, z] = W.toWorld(...W.facPoint(F, 0, 0));
     walkers.push({ w, x, z });
   };
-  for (const F of [X, PL, PR, BZ]) if (F) walk(F);
+  for (const F of [X, PL, PR, BZ, T, fac("granary"), fac("crafts"), fac("hospital")]) if (F) walk(F);
   if (T) {
     buildTavern(ctx(T, L, LB, kit, fires, extra), L);
     crew(T, tavernStaff(T).always, "uruk-tavern-staff", false);
