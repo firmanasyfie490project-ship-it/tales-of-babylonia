@@ -211,7 +211,8 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
       const want =
         W.facilities().find((F) => {
           const [u, t] = toFac(F, f, s);
-          return Math.abs(u) <= (F.r1 - F.r0) / 2 + 1 && Math.abs(t) <= F.hw + 1;
+          // REVISI v81: halaman diperluas mengisi kavling → batas belakang F.ub & samping F.hwx
+          return u >= -(F.r1 - F.r0) / 2 - 1 && u <= F.ub + 1 && Math.abs(t) <= F.hwx + 1;
         }) ?? null;
       if (got?.id !== want?.id) n++;
     }
@@ -293,7 +294,8 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
       g.traverse(
         (o) => (o as THREE.Mesh).isMesh && !o.name.startsWith("uruk-fac-sign-") && meshes++,
       );
-      expect(meshes).toBeLessThan(260);
+      // REVISI v81: + pejalan kaki di kedai/lumbung/bengkel/rumah sakit (disembunyikan bila jauh → tak membebani)
+      expect(meshes).toBeLessThan(300);
     },
   );
 });
