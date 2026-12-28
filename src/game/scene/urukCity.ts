@@ -252,7 +252,8 @@ export function buildUrukCity(
         // REVISI URUK HD v4 (AKAR MASALAH SUNGAI TAK TERLIHAT & KARAKTER TENGGELAM): lempeng tanah kota (r 445) dulu rata
         // di CY → menutupi SUNGAI CINCIN (air y −0.55) dan tidak cocok dengan lantai jelajah. Kini tinggi tanah = fungsi
         // yang sama dengan tabrakan (W.urukSurfaceY): lembah tebing ke sungai, tepi lempeng melandai menyatu ke gurun.
-        const y = wet ? CY - 0.9 : W.urukSurfaceY(x, z) + 0.05;
+        // REVISI v81: di bawah halaman fasilitas tanah diturunkan (lantai halaman & paving masuk jadi permukaan teratas)
+        const y = wet ? CY - 0.9 : W.facGroundCut(f, sv) ? CY - 0.04 : W.urukSurfaceY(x, z) + 0.05;
         const rd = W.riverDist(x, z);
         if (rd < W.RIVER_HALF_W + 8) {
           // tebing basah: tanah lembap → lumpur gelap ke arah air
