@@ -131,7 +131,7 @@ const solid = (F: W.Facility, kind: string) => F.solids.filter((b) => b.kind ===
 function buildGranary(C: Ctx) {
   const { B, BB, F } = C;
   // halaman tanah padat + jalur kereta berpaving (gerbang → lajur datang & berangkat → petak muat sepanjang dermaga)
-  B.box(0, 0, CY + 0.005, 72.4, 0.03, 30.8, 0xae9068);
+  B.box(W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0xae9068);
   const Y = W.CART_YARD;
   B.pbox("pave", -12.4, 0, CY + 0.0225, 11, 0.045, 6.4, 0xd8c8a8);
   B.pbox("pave", (Y.arrive + Y.park) / 2 - 0.4, 17, CY + 0.0225, 34, 0.045, 11, 0xd8c8a8);
@@ -364,7 +364,7 @@ export function granaryStaff(F: W.Facility) {
 // =========================================================================================== BENGKEL KERAJINAN
 function buildCrafts(C: Ctx) {
   const { B, BB, F } = C;
-  B.box(0, 0, CY + 0.005, 72.4, 0.03, 30.8, 0xa88a64);
+  B.box(W.yardU(F), 0, CY + 0.005, W.yardW(F), 0.03, W.yardD(F), 0xa88a64);
   B.pbox("pave", -12, 0, CY + 0.0225, 71, 0.045, 6, 0xd8c8a8);
   for (const z of W.CRAFT_ZONES) approach(C, z.t, W.CRAFT_GATE_W * 2 + 0.8);
   walls(
