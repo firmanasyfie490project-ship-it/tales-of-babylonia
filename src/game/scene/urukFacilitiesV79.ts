@@ -521,11 +521,35 @@ function buildTavern(C: Ctx, L: THREE.BufferGeometry[]) {
     B.pbox("lime", b.u, b.t, CY + 0.45, wt + 0.16, 0.9, du + 0.16, STONE);
     B.pbox("glaze", b.u, b.t, CY + 4.75, wt + 0.08, 0.5, du + 0.08, LAPIS);
     B.pbox("glaze", b.u, b.t, CY + b.h - 0.45, wt + 0.08, 0.7, du + 0.08, LAPIS);
-    B.box(b.u, b.t, CY + b.h - 0.08, wt + 0.3, 0.16, du + 0.3, GOLD);
+    // REVISI v82: ATAP AULA HD — dulu satu pelat emas datar raksasa menutup atap (tampak gelap & berkedip
+    //  dengan kanopi). Sekarang: lis emas tipis di tepi saja, dak atap plester krem dengan ubin teras,
+    //  talang, parapet bergerigi di KEEMPAT sisi (dulu hanya depan) + kepala emas di tiap gerigi.
+    for (const [ou, ot, w, d] of [
+      [b.u - b.hu, b.t, wt + 0.3, 0.3],
+      [b.u + b.hu, b.t, wt + 0.3, 0.3],
+      [b.u, b.t - b.ht, 0.3, du - 0.3],
+      [b.u, b.t + b.ht, 0.3, du - 0.3],
+    ] as const)
+      B.box(ou, ot, CY + b.h - 0.08, w, 0.16, d, GOLD);
+    B.pbox("lime", b.u, b.t, CY + b.h + 0.03, wt - 0.2, 0.06, du - 0.2, 0xe4d2ac);
+    for (let a = -b.ht + 2; a < b.ht - 1; a += 2)
+      B.box(b.u, b.t + a, CY + b.h + 0.065, 0.06, 0.01, du - 0.8, 0xc8b48a);
+    for (let a = -b.hu + 2; a < b.hu - 1; a += 2)
+      B.box(b.u + a, b.t, CY + b.h + 0.065, 0.06, 0.01, wt - 0.8, 0xc8b48a);
+    const mer = (u: number, t: number) => {
+      B.box(u, t, CY + b.h + 0.3, 0.6, 0.5, 0.6, 0xf0e2c0);
+      B.box(u, t, CY + b.h + 0.6, 0.32, 0.1, 0.32, GOLD);
+    };
     for (let a = -b.ht + 0.55; a < b.ht - 0.3; a += 1.5) {
-      B.box(b.u - b.hu, b.t + a, CY + b.h + 0.25, 0.7, 0.5, 0.5, 0xf0e2c0);
-      B.box(b.u - b.hu, b.t + a, CY + b.h + 0.62, 0.36, 0.24, 0.36, GOLD);
+      if (Math.abs(a) > 4.9) mer(b.u - b.hu + 0.3, b.t + a); // jangan menembus gonjong tengah
+      mer(b.u + b.hu - 0.3, b.t + a);
     }
+    for (let a = -b.hu + 1.8; a < b.hu - 1.2; a += 1.5) {
+      mer(b.u + a, b.t - b.ht + 0.3);
+      mer(b.u + a, b.t + b.ht - 0.3);
+    }
+    // talang cedar kecil di belakang
+    for (const e of [-1, 1]) B.box(b.u + b.hu + 0.2, b.t + e * (b.ht - 2), CY + b.h - 0.3, 0.5, 0.14, 0.2, 0x8a5a2a);
     // 5 pintu berlengkung di lantai dasar
     for (const d of [-12, -6, 0, 6, 12]) {
       const w = d === 0 ? 2.4 : 1.7;
@@ -624,7 +648,7 @@ function buildTavern(C: Ctx, L: THREE.BufferGeometry[]) {
     );
     for (const tt of [-13, -4, 4, 13])
       for (const uu of [b.u - b.hu + 1.2, b.u + b.hu - 1.2])
-        B.geo(cyl(0.06, 0.06, 1.9, 6), uu, b.t + tt, CY + b.h + 0.95, CEDAR);
+        B.geo(cyl(0.07, 0.07, 1.86, 8), uu, b.t + tt, CY + b.h + 0.99, CEDAR);
   }
   // serambi: tiang cedar berkepala palem + balkon kayu berlangkan di lantai 2
   for (const b of solid(F, "tcol")) column(B, b.u, b.t, b.h, 0.26, true);
@@ -726,7 +750,16 @@ function buildTavern(C: Ctx, L: THREE.BufferGeometry[]) {
     ] as const)
       B.pbox("lime", ou, ot, CY + b.h / 2, w, b.h, d, 0xeae0c8);
     B.box(b.u, b.t, CY + b.h - 0.14, wt - 0.5, 0.04, du - 0.5, WATER);
-    B.box(b.u, b.t, CY + b.h - 0.02, wt + 0.04, 0.04, du + 0.04, GOLD);
+    // REVISI v82: lis emas hanya di atas 4 dinding tepi kolam (dulu satu pelat emas utuh menutupi air
+    //  sehingga kolam tampak seperti "2 kotak emas" di depan penari) + dasar kolam biru tua.
+    for (const [ou, ot, w, d] of [
+      [b.u - b.hu + 0.15, b.t, wt + 0.04, 0.38],
+      [b.u + b.hu - 0.15, b.t, wt + 0.04, 0.38],
+      [b.u, b.t - b.ht + 0.15, 0.38, du - 0.34],
+      [b.u, b.t + b.ht - 0.15, 0.38, du - 0.34],
+    ] as const)
+      B.box(ou, ot, CY + b.h + 0.02, w, 0.04, d, GOLD);
+    B.box(b.u, b.t, CY + 0.06, wt - 0.5, 0.04, du - 0.5, 0x1e4a6a);
     for (let k = 0; k < 9; k++) {
       const pu = b.u - b.hu + 0.8 + ((k * 1.37) % (du - 1.4)),
         pt = b.t - b.ht + 0.6 + ((k * 0.83) % (wt - 1.0));
