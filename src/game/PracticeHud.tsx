@@ -187,7 +187,7 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
   const btn =
     "flex h-6 items-center justify-center gap-1 rounded-md border px-1.5 text-[8px] font-bold active:scale-95";
   return (
-    <div className="practice-meter pointer-events-auto absolute z-20 w-36 rounded-lg border border-holy/30 bg-ink/70 p-1.5 text-primary-foreground shadow-lg backdrop-blur-sm">
+    <div className="practice-meter pointer-events-auto absolute z-20 w-36 rounded-lg border border-holy/30 bg-ink/70 p-1.5 text-primary-foreground shadow-lg">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -290,7 +290,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
             type="button"
             onClick={() => practiceAuto(!p.auto)}
             aria-pressed={p.auto}
-            className={`flex h-7 items-center gap-1 rounded-lg border px-2 font-display text-[9px] font-black tracking-wider shadow-md backdrop-blur-sm active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/60 to-[#ffd257]/40 text-white" : "border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-600/30 text-[#ffe9a8]"}`}
+            className={`flex h-7 items-center gap-1 rounded-lg border px-2 font-display text-[9px] font-black tracking-wider shadow-md active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/60 to-[#ffd257]/40 text-white" : "border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-600/30 text-[#ffe9a8]"}`}
           >
             <Swords className="size-3" />
             {L(p.auto ? "STOP AI" : "AI GIL vs ENKIDU")}
@@ -301,14 +301,14 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label="BOSS TRAINING PANEL"
-          className={`flex h-7 items-center gap-1 rounded-lg border px-2 font-display text-[9px] font-black tracking-[0.14em] shadow-md backdrop-blur-sm active:scale-95 ${open ? "border-emerald-300 bg-emerald-600/40 text-white" : "border-emerald-400/50 bg-ink/75 text-emerald-200"}`}
+          className={`flex h-7 items-center gap-1 rounded-lg border px-2 font-display text-[9px] font-black tracking-[0.14em] shadow-md active:scale-95 ${open ? "border-emerald-300 bg-emerald-600/40 text-white" : "border-emerald-400/50 bg-ink/75 text-emerald-200"}`}
         >
           <Dumbbell className="size-3.5" /> TRAINING
           {open ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
         </button>
       </div>
       {open && (
-        <div className="boss-panel-body flex w-64 flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl border border-emerald-400/40 bg-ink/90 p-2 text-primary-foreground shadow-xl backdrop-blur-md">
+        <div className="boss-panel-body flex w-64 flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl border border-emerald-400/40 bg-ink/90 p-2 text-primary-foreground shadow-xl">
           <div className="flex items-center justify-between text-[9px] font-bold">
             <span className="text-primary-foreground/70">
               {L("FASE")} {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}
@@ -713,7 +713,7 @@ function TimeSkipPanel({ hour, onPick, onClose }: { hour: number; onPick: (h: nu
   const fmt = (h: number) => `${String(h).padStart(2, "0")}:00`;
   const tomorrow = sel <= hour;
   return (
-    <div className="explore-time pointer-events-auto absolute z-30 w-[13.5rem] rounded-xl border border-sky-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl backdrop-blur-sm">
+    <div className="explore-time pointer-events-auto absolute z-30 w-[13.5rem] rounded-xl border border-sky-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl">
       <div className="mb-1.5 flex items-center justify-between">
         <span className="flex items-center gap-1 font-display text-[10px] font-black tracking-[0.14em] text-sky-200 uppercase">
           <Clock className="size-3" /> {L("Lompat waktu")}
@@ -759,7 +759,7 @@ function TimeSkipPanel({ hour, onPick, onClose }: { hour: number; onPick: (h: nu
 }
 function TeleportPanel({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
   return (
-    <div role="dialog" aria-label={L("Teleport Uruk")} className="explore-time explore-teleport pointer-events-auto absolute z-30 flex w-[13.5rem] flex-col overflow-hidden rounded-xl border border-amber-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl backdrop-blur-sm">
+    <div role="dialog" aria-label={L("Teleport Uruk")} className="explore-time explore-teleport pointer-events-auto absolute z-30 flex w-[13.5rem] flex-col overflow-hidden rounded-xl border border-amber-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl">
       <div className="mb-1.5 flex shrink-0 items-center justify-between">
         <span className="flex items-center gap-1 font-display text-[10px] font-black tracking-[0.14em] text-amber-200 uppercase">
           <MapPin className="size-3" /> {L("Teleport Uruk")}
@@ -1159,7 +1159,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
       )}
       {/* REVISI v30: status hubungan target terdekat — kartu kecil di atas tombol aksi (landscape HP) */}
       {cv?.rel && (relOn || socialOpen) && (
-        <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-48 rounded-lg border border-[#ff9ac0]/45 bg-[#2a0f1c]/80 px-2 py-1 text-[9px] leading-tight text-primary-foreground shadow-lg backdrop-blur-sm">
+        <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-48 rounded-lg border border-[#ff9ac0]/45 bg-[#2a0f1c]/80 px-2 py-1 text-[9px] leading-tight text-primary-foreground shadow-lg">
           <p className="flex items-center justify-between font-display font-black tracking-wider">
             <span className="text-[#ffd0e0]">{cv.rel.name}</span>
             <span className={cv.rel.dating ? "text-[#ff7aa8]" : "text-primary-foreground/80"}>
