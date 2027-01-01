@@ -56,6 +56,7 @@ import {
   GOV_Y,
   riverDist,
   toLocal as urukToLocal,
+  facilityAt as urukFacilityAt,
 } from "./urukWorld";
 import { civicView, crowdNear } from "./urukCivic";
 import { cam, held, input, joy, keys, PINCH_MAX, PINCH_MIN } from "./input";
@@ -553,6 +554,9 @@ function syncHud() {
     // REVISI: sisa mode Pedang Hitam Firman (tombol skill terkunci rantai) & Aura Api Xbalaque
     firmanSword: g.firman.swordT,
     gilEaKey: !!g.gilEaKey,
+    gilArsCd: g.gilArsCd ? g.gilArsCd.map((c) => Math.round(c * 10) / 10) : [0, 0, 0, 0, 0, 0],
+    gilShield: g.gilShield?.layers ?? 0,
+    gilShieldCd: Math.round((g.gilShieldCd ?? 0) * 10) / 10,
     gilEaEnergy: g.gilEaEnergy ?? 0,
     practice: practiceStats(g),
     xbalAura: g.xbal.auraT,
@@ -731,7 +735,13 @@ function Scene({
     if (game.phase === "playing" && !isPaused) {
       const hasWorldBoss = game.enemies.some((e) => e.kind === 2 && e.boss >= 3 && !e.dead);
       // ARENA LATIHAN: ambien gurun (zona Persia); drum tempur hanya saat duel
-      updateChapterBgm(hasWorldBoss && game.practice?.mode !== "dummy");
+      // REVISI v83: lagu tema Kedai Ninkasi saat Firman berada di halaman kedai (mode Jelajah)
+      const inTavern =
+        !!game.explore &&
+        !!game.civic &&
+        !game.civic.home &&
+        urukFacilityAt(...urukToLocal(game.p.x, game.p.z))?.id === "tavern";
+      updateChapterBgm(hasWorldBoss && game.practice?.mode !== "dummy", inTavern);
     } else {
       stopGameplayMusic(0.6);
     }
@@ -1575,6 +1585,8 @@ export default function GameScreen() {
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
+      else if (c >= "Digit4" && c <= "Digit9")
+        input.gob = Number(c.slice(5)) - 4; // REVISI v83: jurus Gudang Harta Gate of Babylon (Gilgamesh)
       else if (c >= "Digit1" && c <= "Digit3") {
         // tombol 1–3 = slot party 1–3
         const slot = Number(c.slice(5)) - 1,
