@@ -777,8 +777,8 @@ export const GIL_E = {
   weapons: 250,
   dur: 6,
   cd: 1.5,
-  /** REVISI v82: 110 → 190 per senjata (setara hero modern) */
-  dmg: 190,
+  /** REVISI v82: 110 → 190 per senjata; REVISI v83: 190 → 260 */
+  dmg: 260,
   hitR: 1.7,
   rMin: 18,
   rMax: 25,
@@ -820,9 +820,10 @@ export const GIL_T = {
   storm: 1.8,
   len: 36,
   half: 0.85,
-  dmg: 42000,
+  /** REVISI v83: 42.000 → 58.000, tick 1.800 → 2.500 */
+  dmg: 58000,
   tick: 0.25,
-  tickDmg: 1800,
+  tickDmg: 2500,
   push: 70,
   height: 6,
 };
@@ -859,8 +860,8 @@ export const GIL_F = {
   volleyGap: 0.4,
   stream: 0.03,
   weapons: 200,
-  /** REVISI v82: 220 → 380 per senjata Tembok Babylon */
-  dmg: 380,
+  /** REVISI v82: 220 → 380; REVISI v83: 380 → 520 per senjata Tembok Babylon */
+  dmg: 520,
   hitR: 1.7,
   speed: 70,
   range: 42,
@@ -880,9 +881,13 @@ export const GIL_M = {
   dash: 0.4,
   len: 11,
   w: 2.6,
-  /** REVISI v82: 2.400 → 3.800 per terjangan Merodach */
-  dmg: 3800,
+  /** REVISI v82: 2.400 → 3.800; REVISI v83: 3.800 → 5.200 per terjangan Merodach */
+  dmg: 5200,
+  /** tambahan khusus jurus Ea per stack (di atas allBuff) */
   eaBuff: 0.25,
+  /** REVISI v83: Restu Merodach kini membuff SEMUA skill Gilgamesh (+15%/stack, maks 3 = +45%) — bertahan penuh
+   *  `buffDur` dtk, TIDAK lagi habis saat Ea dilepas */
+  allBuff: 0.15,
   buffDur: 15,
 };
 export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 600, dmgMax: 1000 };
@@ -915,7 +920,8 @@ export const GIL_Q = {
   /** Enuma Elish playable dibuff jadi ±100.000 damage. */
   /** damage ulti DISETARAKAN dengan ulti Xbalaque di inti meteor: 9.500 × pengali hero Xbalaque 7 × inti 1,5 = 99.750,
    *  lalu sama-sama AUTO KRITIKAL (pengali hero Gilgamesh = 1, jadi angka dasarnya langsung 99.750). */
-  nuke: 99750,
+  /** REVISI v83: 99.750 → 130.000 */
+  nuke: 130000,
   slow: 0.5,
   slowScale: 0.3,
   /** Gilgamesh terbang JAUH lebih tinggi saat Enuma Elish (14 → 30). */
@@ -2469,7 +2475,8 @@ export const GIL_EA_SK = {
     len: 64,
     w: 2.2,
     tick: 0.12,
-    dmg: 5200,
+    /** REVISI v83: 5.200 → 7.000 */
+    dmg: 7000,
     turn: 0,
     hover: 2.6,
     push: 7,
@@ -2491,7 +2498,8 @@ export const GIL_EA_SK = {
     window: 3,
     dash: 0.55,
     len: 24,
-    dmg: 6400,
+    /** REVISI v83: 6.400 → 8.600 */
+    dmg: 8600,
     /** REVISI v82: badan pusaran lebih lebar & mengisi energi lebih cepat */
     w: 4.2,
     gain: 6,
@@ -2506,9 +2514,10 @@ export const GIL_EA_SK = {
     gap: 0.2,
     fall: 0.35,
     r: 4.4,
-    dmg: 7600,
+    /** REVISI v83: 7.600 → 10.200, pilar raksasa 24.000 → 32.000 */
+    dmg: 10200,
     bigR: 9,
-    bigDmg: 24000,
+    bigDmg: 32000,
     /** tanpa batas jarak — pilar mengejar target sejauh apapun */
     range: 9999,
     gain: 4,
