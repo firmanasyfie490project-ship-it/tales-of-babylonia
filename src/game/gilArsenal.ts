@@ -766,6 +766,8 @@ export function aegisPortals(x: number, y: number, z: number, yaw: number, ang: 
   }
   return out;
 }
+/** REVISI v92: varian senjata yang boleh menghujam dari Lorong Langit (0 pedang · 1 tombak · 2 keris; 3 kapak DIBUANG) */
+export const CORRIDOR_WEAPONS = [0, 1, 2] as const;
 /** REVISI v86: satu tembakan formasi MENGEJAR (Semburan Tanah / Lorong Langit) di titik (x,z), `at` = waktu tembak */
 export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: number, at: number, rnd: () => number): ArsShot {
   if (kind === "erupt") {
@@ -814,7 +816,8 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
     tid: -1,
     d: C.dmg,
     hr: C.hr,
-    v: Math.floor(rnd() * 4),
+    // REVISI v92: senjata Lorong Langit hanya PEDANG / TOMBAK / KERIS (varian 0–2) — kapak (varian 3) tidak ikut turun
+    v: CORRIDOR_WEAPONS[Math.floor(rnd() * CORRIDOR_WEAPONS.length)]!,
     s: C.s,
     sp: C.speed,
     hold: C.hold,
