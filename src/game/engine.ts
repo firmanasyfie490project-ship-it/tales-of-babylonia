@@ -517,6 +517,10 @@ export interface GilFang {
   tid: number;
   round: number;
   trail: number[];
+  /** REVISI v89: arah hadap portal TETAP (titik yang dihadap) */
+  tx: number;
+  ty: number;
+  tz: number;
 }
 export interface Blade {
   x: number;
@@ -1137,7 +1141,7 @@ export interface Game {
   /** REVISI v88: formasi 7 Taring Enkidu — 4 portal, rantai bertombak mengejar sangat jauh */
   gilFang?: { t: number; fangs: GilFang[]; end?: number } | null;
   /** REVISI v88: formasi 2 Gerbang Pemburu — portal mengepung & mengejar musuh */
-  gilHunt?: { t: number; acc: number; n: number; tid: number; hx: number; hz: number } | null;
+  gilHunt?: { t: number; acc: number; n: number; tid: number; hx: number; hz: number; cx?: number; cz?: number } | null;
   /** REVISI v84: formasi 6 Kubah Pertahanan Depan (memblokir serangan + tembakan balasan) */
   gilAegis?: { t: number; fire: number; idx: number; yaw: number; blocks: number; flash: number; ang?: number } | null;
   /** REVISI v86: formasi MENGEJAR (Semburan Tanah / Lorong Langit) — kursor portal mengejar musuh */
@@ -4001,13 +4005,13 @@ function gilArsCast(g: Game, i: number) {
     const K = GIL_ARS.orbit;
     g.gilFang = {
       t: 0,
-      fangs: fangPortals(p.x, Math.max(0, p.y), p.z, p.yaw).map((q, k) => ({ px: q.x, py: q.y, pz: q.z, hx: q.x, hy: q.y, hz: q.z, vx: 0, vy: 0, vz: 0, ph: 0, at: K.open + k * K.gap, ct: 0, tid: -1, round: 0, trail: [q.x, q.y, q.z] })),
+      fangs: fangPortals(p.x, Math.max(0, p.y), p.z, p.yaw).map((q, k) => ({ tx: q.tx, ty: q.ty, tz: q.tz, px: q.x, py: q.y, pz: q.z, hx: q.x, hy: q.y, hz: q.z, vx: 0, vy: 0, vz: 0, ph: 0, at: K.open + k * K.gap, ct: 0, tid: -1, round: 0, trail: [q.x, q.y, q.z] })),
     };
     sfx(g, "king_portal");
     return true;
   }
   if (def.id === "wings") {
-    // REVISI v88: GERBANG PEMBURU — portal mengepung musuh dari segala sisi & mengejarnya ke mana pun
+    // REVISI v89: GERBANG PEMBURU — KUBAH portal mengurung musuh, semua tombak memusat ke badannya; kubah mengejar bila musuh kabur
     g.gilHunt = { t: 0, acc: 0.05, n: 0, tid: f.e?.id ?? -1, hx: p.x + Math.sin(p.yaw) * 16, hz: p.z + Math.cos(p.yaw) * 16 };
     sfx(g, "king_portal");
     return true;
@@ -4314,13 +4318,9 @@ function gilFangUpdate(g: Game, dt: number, P: ArsPortal[]) {
   const end = F.end;
   const kc = end === undefined ? 1 : portalCloseEase((F.t - end) / GIL_ARS.close);
   const ko = portalOpenEase(F.t / K.open);
-  for (const f of F.fangs) {
-    const n = f.trail.length;
-    const lx = n >= 6 ? f.trail[3]! : f.hx !== f.px ? f.hx : g.p.x + (f.px - g.p.x) * 3,
-      ly = n >= 6 ? f.trail[4]! : f.hx !== f.px ? f.hy : f.py + 1.5,
-      lz = n >= 6 ? f.trail[5]! : f.hx !== f.px ? f.hz : g.p.z + (f.pz - g.p.z) * 3;
-    P.push({ x: f.px, y: f.py, z: f.pz, tx: lx, ty: ly, tz: lz, s: 0.85 * ko * kc });
-  }
+  // REVISI v89: portal DIAM — posisi & arah hadap tetap sejak jurus dilepas (dulu arah hadapnya mengikuti jejak rantai
+  //  sehingga portal tampak berputar / bergerak-gerak)
+  for (const f of F.fangs) P.push({ x: f.px, y: f.py, z: f.pz, tx: f.tx, ty: f.ty, tz: f.tz, s: K.ps * ko * kc });
   if ((end !== undefined && F.t - end > GIL_ARS.close) || F.t > K.dur + 3 || g.active !== 4) g.gilFang = null;
 }
 function gilArsUpdate(g: Game, dt: number) {
@@ -4380,10 +4380,17 @@ function gilArsUpdate(g: Game, dt: number) {
       const al = Math.hypot(ax, az) || 1;
       ax /= al;
       az /= al;
-      const q = huntPortal(HU.n++, T, ax, az, gY, rnd);
+      // REVISI v89: pusat KUBAH tetap (rapi) selama musuh diam; bila musuh kabur > 2,5 m, kubah ikut pindah mengejarnya
+      if (HU.cx === undefined || HU.cz === undefined || Math.hypot(T.x - HU.cx, T.z - HU.cz) > 2.5) {
+        HU.cx = T.x;
+        HU.cz = T.z;
+      }
+      const q = huntPortal(HU.n++, { ...T, x: HU.cx, z: HU.cz }, ax, az, gY, rnd);
+      q.fx = T.x;
+      q.fz = T.z;
       const add: ArsShot[] = [];
       for (let k = 0; k < W.shots; k++)
-        add.push({ px: q.x, py: q.y, pz: q.z, at: A2.t + W.op + k * W.gap2, op: W.op, fx: q.fx, fy: q.fy, fz: q.fz, tx: T.x, ty: T.y, tz: T.z, tid: T.id, d: W.dmg, hr: W.hr, v: [1, 4, 0, 8][Math.floor(rnd() * 4)]!, s: W.s, sp: W.sp, hold: W.hold });
+        add.push({ px: q.x, py: q.y, pz: q.z, at: A2.t + W.op + k * W.gap2, op: W.op, fx: q.fx, fy: q.fy, fz: q.fz, tx: T.x, ty: T.y, tz: T.z, tid: T.id, d: W.dmg, hr: W.hr, v: [1, 4, 0, 8][Math.floor(rnd() * 4)]!, s: W.s, gs: W.gs, sp: W.sp, hold: W.hold });
       A2.shots.push(...add);
       (A2.gates ??= []).push(...arsGates(add));
     }
