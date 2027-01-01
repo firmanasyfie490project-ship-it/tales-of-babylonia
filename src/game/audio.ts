@@ -187,6 +187,7 @@ const SOUND_LEN: Record<string, number> = {
   ea_q_after: 2.7,
   ea_q_land: 3.1,
   ea_t_form: 2.9,
+  ea_t_merge: 2.2,
   ea_hit: 1.0,
   ea_a0: 1.2,
   ea_a1: 1.2,
@@ -776,6 +777,47 @@ function eaDebris(vol: number, delay = 0, span = 1.2) {
   }
   nz({ dur: span, vol: vol * 0.5, type: "lowpass", f: 700, f2: 200, q: 0.7, att: 0.1, rel: span * 0.7, delay });
 }
+// ================================================================
+// REVISI v92: PALET "MEGAH" EA — permintaan: tiap tahap jurus punya suara SENDIRI, pelepasan "DUAARRR" menggelegar,
+//  "WUSHH-WUSHH" hembusan berlapis & "GRRRRR" geraman bass. Semua waktu TETAP (tanpa acak) supaya jatuh tepat di visual.
+// ================================================================
+/** "GRRRRR" — geraman bass berat yang bergetar (gergaji rendah berdistorsi + tremolo parau + sub) */
+function eaGrowl(dur: number, vol: number, delay = 0, f0 = 46, f1 = 34) {
+  voice({ f: f0, f2: f1, dur, type: "sawtooth", vol, drive: 5, ff: 420, ff2: 240, q: 1.2, trem: 28, trem2: 13, depth: 0.6, att: 0.03, rel: dur * 0.5, delay });
+  voice({ f: f0 * 2, f2: f1 * 2, dur: dur * 0.9, type: "square", vol: vol * 0.35, drive: 3, filt: "bandpass", ff: 260, ff2: 180, q: 1.6, trem: 31, trem2: 16, depth: 0.5, att: 0.04, rel: dur * 0.5, delay, det: 14 });
+  voice({ f: f0 * 0.5, f2: f1 * 0.6, dur, type: "sine", vol: vol * 1.2, ff: 140, att: 0.02, rel: dur * 0.6, delay });
+}
+/** "WUSHHH" — satu hembusan besar yang lewat (naik lalu lenyap) */
+function eaWhoosh(vol: number, delay = 0, dur = 0.6, f0 = 220, f1 = 2600) {
+  nz({ dur, vol, type: "bandpass", f: f0, f2: f1, q: 1.1, att: dur * 0.55, rel: dur * 0.42, delay });
+  nz({ dur, vol: vol * 0.7, type: "lowpass", f: 180, f2: 1200, q: 0.7, att: dur * 0.5, rel: dur * 0.45, delay });
+  nz({ dur: dur * 0.8, vol: vol * 0.3, type: "highpass", f: 2200, f2: 5200, q: 0.6, att: dur * 0.6, rel: dur * 0.35, delay: delay + dur * 0.1 });
+}
+/** NAIK KE ATAS — tarikan bernada naik (dua gergaji mekar + desau naik + riser badai), berhenti tepat di ujung `dur` */
+function eaAscend(dur: number, vol: number, delay = 0) {
+  eaRiser(dur, vol * 0.6, delay, 1.5, 12);
+  voice({ f: 110, f2: 440, dur, type: "sawtooth", vol: vol * 0.18, ff: 600, ff2: 3200, att: dur * 0.7, rel: dur * 0.1, delay, det: 7 });
+  voice({ f: 165, f2: 660, dur, type: "sawtooth", vol: vol * 0.12, ff: 600, ff2: 3200, att: dur * 0.7, rel: dur * 0.1, delay, det: -8 });
+  nz({ dur, vol: vol * 0.5, type: "bandpass", f: 400, f2: 4800, q: 1.6, att: dur * 0.8, rel: dur * 0.12, delay });
+}
+/** MENYATU JADI BOLA EMAS — semua tersedot ke satu titik (`dur` dtk) lalu "WHUMMM" emas: akor kilau + dentum bulat */
+function goldMerge(vol: number, delay = 0, dur = 0.7) {
+  eaSuck(dur, vol * 0.8, delay);
+  const t = delay + dur;
+  gThump(70, vol * 1.6, 1.1, t);
+  for (const [f, v] of [[293.7, 1], [440, 0.8], [587.3, 0.6], [740, 0.45], [880, 0.35]] as const) {
+    tone(f, 1.4, "sine", vol * 0.22 * v, f * 1.002, t);
+    tone(f * 2.01, 0.8, "sine", vol * 0.06 * v, f * 2.0, t + 0.01);
+  }
+  nz({ dur: 1.2, vol: vol * 0.5, type: "bandpass", f: 5200, f2: 7800, q: 1.1, att: 0.02, rel: 1.0, trem: 9, depth: 0.35, delay: t });
+  voice({ f: 73.4, f2: 73.6, dur: 1.4, type: "triangle", vol: vol * 0.5, ff: 700, att: 0.03, rel: 1.1, delay: t });
+}
+/** pelepasan MEGAH — "BRAAAM" kerajaan + dua taiko (tanpa paduan suara) */
+function eaMajesty(vol: number, delay = 0, len = 2.2) {
+  braam(N.D2, len, vol, delay);
+  taiko(vol * 2.2, delay, 78);
+  taiko(vol * 1.6, delay + 0.2, 64);
+}
 /** badai dalam satu bungkus gema terbuka (gema lembah, bukan aula) */
 const storm = (len: number, fn: () => void, k = 1) => hall(0.22 * k, len, fn, k);
 // nada kerajaan (D minor → D mayor)
@@ -945,21 +987,22 @@ const SOUNDS: Record<string, () => void> = {
   ea_q_gate: () => storm(2.4, () => { /* portal emas terbuka di antara kaki — kilau "shiiing" menyapu + dengung gerbang dalam + denting harta */ sst(0.45, 0.05); goldShimmer(0.06, 0, 8); eaGate(0.5, 0.02); eaRumble(1.6, 0.22, 48, 38, 0.02, 0.2); clang(1175, 0.03, 0.1, 0.9); }, 0.8),
   ea_q_rise: () => storm(1.6, () => { /* Ea naik dari portal 0,4 dtk — gesekan logam meluncur ke atas + silinder mulai bergerak */ swish(0.14, 300, 2600, 0.42); eaGrind(0.42, 0.12, 0, 1.5, 4, 120, 200); eaWhine(0.42, 0.05, 0, 90, 220, 0.3); }, 0.7),
   ea_q_grip: () => storm(2.2, () => { /* Ea digenggam — KLAK genggaman, tiga ruas silinder mengunci satu per satu, percik merah, dengung Ea hidup */ eaLock(0.2, 0, 520); eaLock(0.14, 0.09, 440); eaLock(0.12, 0.17, 380); eaLock(0.16, 0.26, 300); eaSpark(0.1, 0.3, 5, 0.25); voice({ f: 55, f2: 58, dur: 0.8, type: "sawtooth", vol: 0.08, drive: 2, ff: 420, att: 0.25, rel: 0.5, delay: 0.3 }); }, 0.8),
-  ea_gather: () => storm(3.4, () => { /* badai langit tersedot ke pucuk Ea 2,8 dtk — angin naik, petir jauh, percik makin rapat, silinder berputar pelan, sedotan berhenti tepat saat segel pecah */ gale(2.8, 0.1, 0, 220, 620, 0.4, 1.6); thunderFar(0.16, 0.25); thunderFar(0.2, 1.2); eaCrack(0.16, 1.9, 1.0); eaSpark(0.07, 0.6, 4, 0.5); eaSpark(0.09, 1.5, 6, 0.5); eaSpark(0.12, 2.2, 8, 0.5); eaGrind(2.8, 0.07, 0, 0.8, 3); eaSuck(2.8, 0.1); }, 0.8),
-  ea_seal: () => storm(3.2, () => { /* SEGEL EA PECAH — serpihan segel cahaya + DOOOM + petir besar, lalu dengung merah mencekam saat Ea diam sejenak */ eaShatter(0.2); eaDoom(0.6, 0, 2.6); eaCrack(0.42, 0.01, 2.2); voice({ f: 41, f2: 44, dur: 0.9, type: "sawtooth", vol: 0.07, drive: 2.4, ff: 300, att: 0.2, rel: 0.5, delay: 0.5, trem: 3, depth: 0.5 }); }, 0.8),
+  ea_gather: () => storm(3.4, () => { /* REVISI v92 Q: badai langit tersedot ke pucuk Ea 2,8 dtk — PETIR menyambar beruntun + ANGIN PUSARAN makin cepat + angin naik + percik makin rapat, berhenti tepat saat menyatu */ vortex(2.8, 0.13, 0, 1.2, 9); gale(2.8, 0.1, 0, 220, 620, 0.4, 1.6); eaCrack(0.26, 0.2, 1.4); eaCrack(0.32, 1.05, 1.6); eaCrack(0.38, 1.85, 1.6); thunderFar(0.18, 0.5); eaSpark(0.07, 0.6, 4, 0.5); eaSpark(0.09, 1.5, 6, 0.5); eaSpark(0.12, 2.2, 8, 0.5); eaGrind(2.8, 0.06, 0, 0.8, 3); eaSuck(2.8, 0.09); }, 0.8),
+  ea_seal: () => storm(3.2, () => { /* REVISI v92 Q: petir & pusaran MENYATU jadi BOLA EMAS — tarikan singkat → WHUMMM akor emas berkilau + DOOOM bulat, lalu dengung emas berat saat Ea diam sejenak */ goldMerge(0.2, 0, 0.25); eaDoom(0.5, 0.25, 2.4); eaShatter(0.1, 0.25); voice({ f: 73.4, f2: 74, dur: 0.9, type: "sawtooth", vol: 0.06, drive: 2, ff: 420, att: 0.2, rel: 0.5, delay: 0.55, trem: 3, depth: 0.4 }); }, 0.8),
   ea_thunder_big: () => storm(2.8, () => { /* PETIR MENGGELEGAR — dua sambaran + dentuman + gemuruh awan */ eaCrack(0.44, 0, 2.4); eaCrack(0.28, 0.42, 1.8); eaDoom(0.34, 0, 2.0); thunderFar(0.14, 0.6); }, 0.8),
-  ea_spinup: () => storm(1.8, () => { /* Ea berputar makin cepat 1,3 dtk — gerinda silinder makin rapat, dengung bor naik, pusaran angin, berhenti tepat saat diayunkan */ eaGrind(1.3, 0.16, 0, 2, 22, 140, 320); eaWhine(1.3, 0.1, 0, 120, 880, 1.1); vortex(1.3, 0.12, 0, 1.5, 14); eaSpark(0.08, 0.5, 6, 0.75); }, 0.8),
-  ea_fire: () => storm(3.0, () => { /* ENUMA ELISH DIAYUNKAN & DITEMBAKKAN — ayunan berat, ruang robek, raungan sinar 0,45 dtk yang menyedot tepat ke titik hantaman */ eaSwing(0.3, 0, 0.22, 200, 1800); eaCrack(0.34, 0.06, 1.2); eaBeam(0.4, 0.36, 0.06, 49); swell(0.42, 0.18, 0.03); eaSuck(0.45, 0.14); }, 0.6),
-  ea_boom: () => storm(5.2, () => { /* HANTAMAN ENUMA ELISH — DOOOOM terbesar + petir + gelombang kejut kedua (0,2 dtk) + badai menyapu + reruntuhan batu */ eaDoom(0.9, 0, 4.6); eaCrack(0.38, 0.01, 2.6); eaDoom(0.5, 0.2, 3.0); gust(0.24, 0.2, 1.6, 900, 180); eaDebris(0.12, 0.35, 1.6); }, 0.6),
+  ea_spinup: () => storm(1.8, () => { /* Ea berputar makin cepat 1,3 dtk — gerinda rapat, dengung bor naik, PUSARAN ANGIN + GRRRR bass naik, berhenti tepat saat diayunkan */ eaGrind(1.3, 0.15, 0, 2, 22, 140, 320); eaWhine(1.3, 0.09, 0, 120, 880, 1.1); vortex(1.3, 0.13, 0, 1.5, 14); eaGrowl(1.3, 0.07, 0, 36, 58); eaSpark(0.08, 0.5, 6, 0.75); }, 0.8),
+  ea_fire: () => storm(3.2, () => { /* REVISI v92 ENUMA ELISH DILEPAS — "DUAARRR" MENGGELEGAR: ayunan berat + petir + BRAAAM kerajaan + taiko + WUSHH-WUSHH-WUSHH berlapis + GRRRRR bass panjang + raungan sinar yang melesat ke titik hantaman */ eaSwing(0.3, 0, 0.22, 200, 1800); eaCrack(0.4, 0.04, 1.6); eaDoom(0.5, 0.02, 2.4); eaMajesty(0.15, 0.02, 2.0); eaWhoosh(0.3, 0, 0.42, 200, 3000); eaWhoosh(0.24, 0.18, 0.5, 240, 2600); eaWhoosh(0.2, 0.38, 0.6, 280, 2200); eaGrowl(1.8, 0.17, 0.03, 44, 30); eaBeam(0.45, 0.34, 0.04, 49); eaSuck(0.45, 0.12); }, 0.6),
+  ea_boom: () => storm(5.4, () => { /* REVISI v92 HANTAMAN ENUMA ELISH — DOOOOM terbesar + PETIR menggelegar + gelombang kejut kedua + GRRRRR bass bergulung + hembusan balik WUSHH + badai menyapu + reruntuhan */ eaDoom(1.0, 0, 4.8); eaCrack(0.44, 0.01, 2.8); taiko(0.36, 0, 60); eaDoom(0.55, 0.22, 3.0); eaGrowl(2.4, 0.15, 0.06, 40, 26); eaWhoosh(0.26, 0.15, 1.0, 2600, 200); gust(0.24, 0.3, 1.6, 900, 180); eaDebris(0.12, 0.35, 1.6); }, 0.6),
   ea_q_after: () => storm(2.4, () => { /* sisa petir merah memercik di kawah hantaman + angin badai mereda */ eaSpark(0.08, 0, 6, 1.4); eaCrack(0.14, 0.5, 0.9); gale(1.8, 0.06, 0, 500, 240, 1.2, 0.4); thunderFar(0.14, 0.2); }, 0.7),
   ea_q_land: () => storm(2.8, () => { /* Gilgamesh turun pelan — putaran Ea melambat & berhenti, angin turun, KLAK + kilau emas saat mendarat */ eaGrind(2.0, 0.08, 0, 8, 1, 260, 140); eaWhine(1.8, 0.05, 0, 520, 110, 0.05, 1.5); gust(0.1, 0, 2.2, 1200, 220); eaLock(0.1, 2.0, 360); goldShimmer(0.03, 2.1, 5); }, 0.7),
   // --- Raungan Ea (T): gerbang samping → kunci dicabut → diangkat (garis merah naik) → runtuh jadi bola emas → bola jadi portal → Ea keluar & berputar → MERAUNG
   ea_t_gate: () => storm(2.2, () => { /* gerbang emas terbuka di samping Gilgamesh — kilau menyapu + dengung gerbang */ sst(0.35, 0.045); eaGate(0.44, 0); goldShimmer(0.05, 0.02, 7); eaRumble(1.2, 0.16, 52, 40, 0, 0.15); }, 0.8),
   ea_t_grip: () => storm(2.0, () => { /* kunci Ea dicabut dari gerbang — gesek logam ditarik keluar + KLAK kunci + percik */ swish(0.12, 2600, 500, 0.3); eaLock(0.2, 0.22, 480); eaLock(0.13, 0.3, 360); eaSpark(0.08, 0.3, 4, 0.2); }, 0.8),
-  ea_charge_t: () => storm(2.6, () => { /* Ea diangkat: garis sirkuit merah naik (dengung listrik naik & percik rapat) 1,4 dtk → semua runtuh jadi bola emas (sedotan 0,7 dtk) */ eaWhine(1.4, 0.07, 0, 110, 440, 1.1); eaGrind(1.4, 0.08, 0, 1, 6); eaSpark(0.07, 0.2, 5, 1.1); eaSpark(0.09, 0.9, 6, 0.5); eaSuck(0.7, 0.14, 1.4); goldShimmer(0.04, 1.6, 6); }, 0.8),
+  ea_charge_t: () => storm(2.2, () => { /* REVISI v92 — Ea DIANGKAT & garis merah NAIK KE ATAS 1,4 dtk: tarikan bernada naik + desau naik + percik makin rapat + gerinda, berhenti tepat saat semuanya runtuh jadi bola */ eaAscend(1.4, 0.16, 0); eaWhine(1.4, 0.06, 0, 110, 440, 1.1); eaGrind(1.4, 0.07, 0, 1, 8); eaSpark(0.07, 0.2, 5, 1.1); eaSpark(0.09, 0.9, 6, 0.5); eaWhoosh(0.1, 0.0, 1.4, 160, 3200); }, 0.8),
+  ea_t_merge: () => storm(2.0, () => { /* REVISI v92 — semua garis merah MENYATU jadi BOLA EMAS (0,7 dtk): udara tersedot ke satu titik → "WHUMMM" akor emas berkilau + dentum bulat */ goldMerge(0.16, 0, 0.7); eaShatter(0.05, 0.7); }, 0.8),
   ea_t_form: () => storm(2.6, () => { /* bola emas mekar jadi PORTAL — WHUMM + cincin cahaya melebar + dengung gerbang */ eaDoom(0.42, 0, 1.8); eaGate(0.4, 0.02); goldShimmer(0.06, 0.03, 8); eaShatter(0.08, 0.02); }, 0.8),
   ea_t_spinup: () => storm(1.2, () => { /* Ea keluar dari portal & berputar kencang 0,7 dtk — gerinda rapat + bor naik, berhenti tepat saat meraung */ eaGrind(0.7, 0.16, 0, 4, 24, 150, 340); eaWhine(0.7, 0.1, 0, 180, 1000, 0.55); eaSuck(0.7, 0.12); }, 0.8),
-  ea_roar: () => storm(3.8, () => { /* RAUNGAN EA — geraman purba + DOOOM + petir, lalu topan mengaum 1,8 dtk menyapu ke depan & mereda */ eaDoom(0.72, 0, 3.0); eaCrack(0.38, 0.02, 2.0); beastRoar(1.9, 0.16, 70, 44, 0.02); gale(1.9, 0.14, 0.05, 280, 160, 3, 1.2); eaGrind(1.8, 0.08, 0.05, 20, 6); }, 0.6),
+  ea_roar: () => storm(4.0, () => { /* REVISI v92 RAUNGAN EA DILEPAS — MEGAH: BRAAAM kerajaan + taiko + DOOOM + petir + raungan purba + GRRRR bass + dua hembusan WUSHH menyapu ke depan + topan mengaum lalu mereda */ eaDoom(0.78, 0, 3.4); eaCrack(0.4, 0.02, 2.2); eaMajesty(0.13, 0, 2.4); beastRoar(1.9, 0.15, 70, 44, 0.02); eaGrowl(2.0, 0.13, 0.04); eaWhoosh(0.24, 0.02, 0.6, 200, 2800); eaWhoosh(0.18, 0.45, 0.8, 260, 2200); gale(1.9, 0.13, 0.05, 280, 160, 3, 1.2); eaGrind(1.8, 0.07, 0.05, 20, 6); }, 0.6),
   // --- Jurus Ea lain
   ea_spin: () => storm(1.2, () => { /* Ea berputar — gerinda silinder + pusaran + dum */ eaGrind(0.6, 0.14, 0, 8, 14); eaStorm(0.6, 0.12, 0, 9); gThump(90, 0.26, 0.32, 0.02); }),
   ea_hit: () => storm(0.8, () => { /* hantaman energi Ea mengenai musuh — dentum remuk + percik merah */ impactHit(0.2); eaSpark(0.07, 0.01, 3, 0.08); }, 0.5),
@@ -968,15 +1011,15 @@ const SOUNDS: Record<string, () => void> = {
   ea_a2: () => storm(1.0, () => { /* serangan Ea 3: tebasan balik mendatar — ayunan lebar + desis angin merah */ eaSwing(0.24, 0, 0.2, 320, 1500); nz({ dur: 0.26, vol: 0.06, type: "highpass", f: 2600, f2: 4800, q: 0.6, att: 0.15, rel: 0.1 }); }, 0.6),
   ea_a3: () => storm(1.0, () => { /* serangan Ea 4 (penutup): Ea diangkat & berputar 0,43 dtk sebelum menghujam tanah */ eaGrind(0.43, 0.12, 0, 4, 20); eaWhine(0.43, 0.07, 0, 160, 700, 0.35); eaSuck(0.43, 0.1); }, 0.6),
   ea_a3_slam: () => storm(2.2, () => { /* pusaran Ea menghujam tanah — DOOM + tanah retak + petir kecil */ eaDoom(0.46, 0, 1.6); eaCrack(0.2, 0.02, 0.9); noise(0.3, 0.2, "lowpass", 900, 120, 1); }, 0.7),
-  ea_e_charge: () => storm(1.4, () => { /* E: Ea diarahkan ke depan — KLAK, ujung Ea berputar & menyedot energi 0,5 dtk, berhenti tepat saat laser keluar */ eaLock(0.14, 0, 460); eaGrind(0.5, 0.12, 0, 3, 18, 160, 320); eaWhine(0.5, 0.08, 0, 200, 900, 0.4); eaSuck(0.5, 0.12); eaSpark(0.07, 0.15, 4, 0.3); }, 0.7),
-  ea_beam: () => storm(3.4, () => { /* E: LASER PEMUTUS DUNIA — letupan tembakan + raungan sinar bertahan 2,6 dtk + bor spiral berputar + petir kecil, lalu padam */ eaCrack(0.3, 0, 1.4); gThump(70, 0.34, 0.5); eaBeam(2.6, 0.3, 0.02, 52); eaGrind(2.6, 0.07, 0.02, 18, 14, 200, 240); eaSpark(0.06, 0.6, 5, 1.6); }, 0.7),
-  ea_sky: () => storm(2.8, () => { /* F: LANGIT TERBELAH — robekan langit panjang yang menjalar + gemuruh awan + angin badai turun */ nz({ dur: 0.75, vol: 0.2, type: "bandpass", f: 900, f2: 3800, q: 1.1, att: 0.55, rel: 0.2 }); eaCrack(0.36, 0.7, 1.8); thunderFar(0.2, 0); gale(2.4, 0.07, 0.3, 200, 420, 0.8, 1.6); }, 0.75),
+  ea_e_charge: () => storm(1.5, () => { /* REVISI v92 E: Gilgamesh & Ea NAIK — hembusan naik ke atas + KLAK, ujung Ea berputar & menyedot energi 0,5 dtk, berhenti tepat saat laser keluar */ eaAscend(0.5, 0.12, 0); eaLock(0.14, 0, 460); eaGrind(0.5, 0.11, 0, 3, 18, 160, 320); eaWhine(0.5, 0.07, 0, 200, 900, 0.4); eaSuck(0.5, 0.1); eaSpark(0.07, 0.15, 4, 0.3); }, 0.7),
+  ea_beam: () => storm(3.4, () => { /* REVISI v92 E: LASER JARAK JAUH — letupan tembakan + WUSHH sinar melesat jauh + raungan sinar 2,6 dtk + GRRRR bass di bawahnya + bor spiral, lalu padam */ eaCrack(0.3, 0, 1.4); gThump(64, 0.38, 0.55); eaWhoosh(0.22, 0, 0.5, 300, 3600); eaBeam(2.6, 0.28, 0.02, 52); eaGrowl(2.5, 0.08, 0.04, 40, 36); eaGrind(2.6, 0.06, 0.02, 18, 14, 200, 240); eaSpark(0.06, 0.6, 5, 1.6); }, 0.7),
+  ea_sky: () => storm(2.9, () => { /* REVISI v92 F: LANGIT TERBELAH DI ATAS — tarikan naik ke langit + robekan langit menjalar + petir + gemuruh awan + angin badai turun */ eaAscend(0.7, 0.12, 0); nz({ dur: 0.75, vol: 0.18, type: "bandpass", f: 900, f2: 3800, q: 1.1, att: 0.55, rel: 0.2 }); eaCrack(0.38, 0.7, 1.9); thunderFar(0.2, 0); eaGrowl(1.4, 0.07, 0.7, 40, 30); gale(2.3, 0.07, 0.35, 200, 420, 0.8, 1.6); }, 0.75),
   ea_pillar: () => storm(1.2, () => { /* F: pilar badai menghujam — desing jatuh singkat + DUM tanah + petir */ nz({ dur: 0.12, vol: 0.14, type: "bandpass", f: 3000, f2: 500, q: 1 }); eaDoom(0.34, 0.08, 1.0); eaCrack(0.18, 0.08, 0.7); }),
   ea_f_fall: () => storm(1.0, () => { /* F: PILAR RAKSASA jatuh — raungan turun 0,35 dtk tepat ke hantaman */ eaSuck(0.35, 0.16); nz({ dur: 0.36, vol: 0.2, type: "bandpass", f: 4200, f2: 300, q: 1, att: 0.25, rel: 0.1 }); }),
   ea_f_big: () => storm(4.2, () => { /* F: PILAR RAKSASA menghantam — DOOOM + petir tebal + cincin badai + reruntuhan */ eaDoom(0.8, 0, 3.4); eaCrack(0.4, 0, 2.2); gust(0.18, 0.1, 1.3, 800, 160); eaDebris(0.1, 0.25, 1.2); }, 0.6),
-  ea_r_draw: () => storm(1.0, () => { /* R: Ea ditarik ke belakang — KLAK + pusaran mulai berputar */ eaLock(0.13, 0, 420); eaGrind(0.35, 0.1, 0, 4, 14); eaSpark(0.06, 0.05, 3, 0.15); }),
-  ea_drill: () => storm(1.6, () => { /* R: TERJANGAN PUSARAN — tolakan DUM + topan bor melaju 0,55 dtk + gerinda Ea */ gThump(64, 0.3, 0.35); gust(0.26, 0, 0.6, 300, 1600); eaGrind(0.55, 0.14, 0, 22, 18, 180, 300); eaStorm(0.6, 0.14, 0, 10); }),
-  ea_r_fin: () => storm(3.0, () => { /* R: terjangan terakhir — pusaran pecah ke segala arah: DOOM + petir + hembusan balik */ eaDoom(0.55, 0, 2.2); eaCrack(0.3, 0.02, 1.4); gust(0.2, 0.05, 1.0, 1200, 200); }, 0.7),
+  ea_r_draw: () => storm(1.2, () => { /* REVISI v92 R: Ea ditarik ke belakang — KLAK + hembusan tertarik mundur + geraman bass mulai + pusaran mulai berputar */ eaLock(0.14, 0, 420); eaWhoosh(0.12, 0, 0.35, 2400, 300); eaGrowl(0.45, 0.08, 0.05, 52, 44); eaGrind(0.35, 0.1, 0, 4, 14); eaSpark(0.06, 0.05, 3, 0.15); }, 0.7),
+  ea_drill: () => storm(1.8, () => { /* REVISI v92 R: TERJANGAN PUSARAN — tolakan DUM + WUSHH-WUSHH melaju + GRRRR bor bass + topan bor 0,55 dtk + gerinda Ea */ gThump(58, 0.36, 0.42); eaWhoosh(0.26, 0, 0.45, 200, 2600); eaWhoosh(0.2, 0.22, 0.45, 260, 2200); eaGrowl(0.6, 0.13, 0, 50, 40); eaGrind(0.55, 0.13, 0, 22, 18, 180, 300); eaStorm(0.6, 0.12, 0, 10); }, 0.7),
+  ea_r_fin: () => storm(3.0, () => { /* REVISI v92 R: terjangan terakhir — pusaran pecah ke segala arah: DOOM + petir + GRRRR + hembusan balik WUSHH */ eaDoom(0.58, 0, 2.3); eaCrack(0.3, 0.02, 1.4); eaGrowl(1.0, 0.12, 0.02, 44, 30); eaWhoosh(0.22, 0.05, 0.9, 2400, 220); gust(0.18, 0.1, 1.0, 1200, 200); }, 0.7),
   ea_crack: () => storm(1.0, () => { /* sambaran petir merah kecil di dalam topan */ eaCrack(0.2, 0, 0.7); eaSpark(0.06, 0.02, 4, 0.15); }),
   // Secret Final Boss Gilgamesh
   /** Dentingan rantai emas Enkidu: gemerincing logam berlapis + tarikan berat */
@@ -1046,9 +1089,9 @@ const SOUNDS: Record<string, () => void> = {
     goldShimmer(0.03, 0.5, 8);
   },
   // REVISI v91: GATE OF BABYLON DI LANGIT (Lorong Langit) — suara khas GoB sendiri, tidak lagi memakai dentuman Ea
-  gob_sky_open: () => { /* gerbang harta terbuka di LANGIT — kilau "shiiing" tinggi dari atas + dengung gerbang lapang + denting kunci */ sst(0.4, 0.05); goldShimmer(0.05, 0.02, 8); nz({ dur: 1.0, vol: 0.06, type: "bandpass", f: 1800, f2: 900, q: 0.9, att: 0.2, rel: 0.6 }); voice({ f: 147, f2: 131, dur: 1.1, type: "triangle", vol: 0.07, ff: 900, att: 0.1, rel: 0.8 }); clang(2349, 0.03, 0.08, 0.6); clang(3136, 0.02, 0.2, 0.45); },
-  gob_sky_drop: () => { /* portal langit mekar + senjata meluncur ke bawah: "tsing" + desing jatuh bernada turun */ ting(2637, 0.025, 0); sst(0.1, 0.022, 0.02); nz({ dur: 0.3, vol: 0.07, type: "bandpass", f: 4200, f2: 900, q: 2.2, att: 0.08, rel: 0.2, delay: 0.05 }); },
-  gob_sky_impact: () => { /* senjata harta MENANCAP tanah dari langit — "SHANK" bilah menembus + tanah remuk + bilah bergetar */ metalRing(740, 0.05, 0.5); noise(0.05, 0.22, "bandpass", 2200, 900, 1.2); gThump(86, 0.3, 0.34); nz({ dur: 0.35, vol: 0.12, type: "lowpass", f: 1600, f2: 180, q: 0.8, att: 0.004, rel: 0.3, delay: 0.01 }); voice({ f: 523, f2: 515, dur: 0.5, type: "sine", vol: 0.025, ff: 3000, att: 0.004, rel: 0.45, trem: 24, depth: 0.5, delay: 0.02 }); },
+  gob_sky_open: () => { /* REVISI v92 — gerbang harta terbuka di LANGIT: suara GoB yang SAMA dengan formasi lain (desis "sst" + denting logam bening beruntun + dengung gerbang) */ nz({ dur: 0.8, vol: 0.04, type: "highpass", f: 2600, f2: 6200, q: 0.7, att: 0.5, rel: 0.2 }); voice({ f: 98, f2: 147, dur: 0.9, type: "sine", vol: 0.08, ff: 500, att: 0.4, rel: 0.4 }); for (const [d, f] of [[0, 2093], [0.12, 2349], [0.22, 2637], [0.3, 2794], [0.36, 3136]] as const) { sst(0.08, 0.02, d); clang(f, 0.024, d + 0.02, 0.4); } goldShimmer(0.03, 0.1, 6); },
+  gob_sky_drop: () => { /* REVISI v92 — senjata keluar dari portal langit: "sst" + DENTING GoB + desir jatuh (sama seperti tembakan GoB lain) */ sst(0.08, 0.022, 0); clang(2349, 0.026, 0.02, 0.38); swish(0.08, 3200, 900, 0.26, 0.04); },
+  gob_sky_impact: () => { /* REVISI v92 — senjata harta menancap: hantaman GoB biasa ("DUG" + remuk) + DENTING bilah yang sama dengan GoB lain */ impactHit(0.15); clang(1760, 0.028, 0.0, 0.42); gThump(90, 0.2, 0.26); },
   /** Dentuman laser bass berat Enuma Elish */
   king_laser: () => { tone(48, 3.2, "sawtooth", 0.28, 30); tone(36, 3.4, "sine", 0.45, 22, 0.02); tone(96, 2.6, "square", 0.08, 40, 0.1); noise(3, 0.22, "lowpass", 400, 60, 2); },
   /** RAUNGAN EA (T) — Ea diangkat: SATU bunyi panjang mengalir (badai mengumpul, bor berputar makin cepat, listrik makin rapat, dengung naik). */
@@ -2408,6 +2451,47 @@ function lobbyBars(i: number) { const th = LOBBY_THEMES[i]!; return Math.max(16,
 /** tempo efektif: jumlah birama × 240 / tempo = tepat LOBBY_TRACK_SECONDS untuk SEMUA lagu */
 function lobbyBpm(i: number) { return lobbyBars(i) * 240 / LOBBY_TRACK_SECONDS; }
 function chunkEnd(b0: number, nBars: number) { return Math.min(nBars, b0 + (b0 === 0 ? 2 : b0 < 6 ? 4 : 8)); }
+/** REVISI v92: LAGU LOBBY DIARANSEMEN UTUH — dulu 16 birama yang SAMA diulang 5–6× selama 3 menit (membosankan, "jelek").
+ *  Kini tiap putaran 16 birama menjadi BAGIAN lagu yang berbeda:
+ *   · "verse"  — pembuka: melodi 1 oktaf lebih rendah & hangat, darbuka lembut tanpa riq, tanpa ostinato di 4 birama awal
+ *   · "full"   — reff penuh (aransemen asli + gesek menggandakan nada panjang)
+ *   · "answer" — sahut-menyahut: 2 birama alat utama ↔ 2 birama alat kedua (oud ↔ ney/qanun/seruling)
+ *   · "break"  — jeda napas: melodi hanya separuh, darbuka lembut, bass & pad lebih menonjol
+ *   · "lift"   — klimaks: separuh akhir naik 1 oktaf, penutup darbuka meredup di 2 birama terakhir */
+type LobbySec = "verse" | "full" | "answer" | "break" | "lift";
+const ALT_LEAD: Partial<Record<Inst, Inst>> = { oud: "ney", flute: "qanun", qanun: "flute", santur: "oud", ney: "oud" };
+/** salin lajur perkusi yang dipilih saja (tanpa nilai undefined) */
+function lanesOf<T extends Record<string, string | undefined>>(o: T, ...keys: (keyof T)[]): Partial<T> {
+  const r: Partial<T> = {};
+  for (const k of keys) if (o[k] !== undefined) r[k] = o[k];
+  return r;
+}
+function lobbySecOf(sec: number, nSec: number): LobbySec {
+  if (sec === 0) return "verse";
+  if (sec >= nSec - 1) return "lift";
+  if (nSec >= 5 && sec === nSec - 2) return "full";
+  return (["full", "answer", "break"] as const)[(sec - 1) % 3]!;
+}
+/** varian tema untuk satu bagian lagu (alt = birama sahutan dimainkan alat kedua) */
+function lobbySecTheme(th: Theme, kind: LobbySec, alt: boolean, barInSec: number): Theme {
+  if (kind === "verse") {
+    return { ...th, soft: true, leadVol: th.leadVol * 0.9, arpVol: barInSec < 4 ? 0 : (th.arpVol ?? 0.02) * 0.8,
+      drums: lanesOf(th.drums, "db", "k"), ...(th.fill ? { fill: lanesOf(th.fill, "db") } : {}) };
+  }
+  if (kind === "answer" && alt) {
+    const lead = ALT_LEAD[th.lead] ?? th.arpInst ?? th.lead;
+    return { ...th, lead, leadVol: th.leadVol * (lead === "ney" || lead === "flute" ? 0.85 : 0.95), arpVol: (th.arpVol ?? 0.02) * 0.6 };
+  }
+  if (kind === "break") {
+    return { ...th, soft: true, bassVol: th.bassVol * 1.15, padVol: th.padVol * 1.8, arpVol: (th.arpVol ?? 0.02) * 1.2,
+      drums: lanesOf(th.drums, "db", "df"), ...(th.fill ? { fill: lanesOf(th.fill, "db", "rq") } : {}) };
+  }
+  if (kind === "lift" && barInSec >= th.chords.length - 2) {
+    const { fill: _f, ...rest } = th;
+    return { ...rest, soft: true, drums: lanesOf(th.drums, "db") };
+  }
+  return th;
+}
 const firstChunk = new Map<number, AudioBuffer>();
 const firstChunkBusy = new Map<number, Promise<AudioBuffer | null>>();
 function renderLobbyChunk(i: number, b0: number, b1: number): Promise<AudioBuffer | null> {
@@ -2435,6 +2519,14 @@ function renderLobbyChunk(i: number, b0: number, b1: number): Promise<AudioBuffe
       bus.connect(d); d.connect(lp).connect(f).connect(d); lp.connect(wet);
     }
     const base = th.melody.map(parseBar);
+    // REVISI v92: melodi 1 oktaf lebih rendah untuk bagian pembuka (bila tidak terlalu rendah)
+    const low = th.melody.map((b) => {
+      const bar = parseBar(b), bot = Math.min(127, ...bar.map((x) => x[1]));
+      return bot - 12 >= 57 ? bar.map(([st, n, l]) => [st, n - 12, l] as [number, number, number]) : bar;
+    });
+    // bagian jeda: hanya 2 birama pertama tiap 4 birama yang bermelodi
+    const sparse = base.map((bar, bi) => (bi % 4 < 2 ? bar : []));
+    const nSec = Math.ceil(nBars / cyc);
     // putaran terakhir: separuh akhir naik 1 oktaf (bila tidak terlalu tinggi) → klimaks sebelum lagu memudar
     const half = th.melody.length / 2;
     const lift = th.melody.map((b, bi) => {
@@ -2444,10 +2536,11 @@ function renderLobbyChunk(i: number, b0: number, b1: number): Promise<AudioBuffe
     const liftFrom = Math.max(cyc, Math.floor((nBars - 1) / cyc) * cyc);
     for (let s2 = b0 * 8; s2 < b1 * 8; s2++) {
       const barAbs = Math.floor(s2 / 8), tt = (s2 - b0 * 8) * sd + 0.001;
-      melodyCache = barAbs >= liftFrom ? lift : base;
-      scheduleStep(th, bus, tt, s2);
+      const sec = Math.floor(barAbs / cyc), kind = lobbySecOf(sec, nSec), bIn = barAbs % cyc;
+      melodyCache = kind === "verse" ? low : kind === "break" ? sparse : barAbs >= liftFrom || kind === "lift" ? lift : base;
+      scheduleStep(lobbySecTheme(th, kind, bIn % 4 >= 2, bIn), bus, tt, s2);
       // putaran ke-2 dst: seksi gesek menggandakan nada panjang melodi 1 oktaf di bawah → lebih penuh & merdu
-      if (barAbs >= cyc && th.lead !== "strings" && th.lead !== "kaman") {
+      if (barAbs >= cyc && kind !== "break" && th.lead !== "strings" && th.lead !== "kaman") {
         const bar = barAbs % cyc, ii = s2 % 8;
         for (const [st, n, l] of base[bar] ?? []) if (st === ii && l >= 2) playInst(bus, "strings", n - 12, tt, sd * l, th.leadVol * 0.32);
       }
