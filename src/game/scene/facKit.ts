@@ -151,10 +151,22 @@ export function frameWriter(
     plates.push({ u, t, wt, du, top });
     return top - h / 2;
   };
+  /** REVISI v83 (GERBANG & TEMBOK BEBAS GLITCH): di sekitar fasilitas tanah diturunkan ke CY−0.12, sedangkan tembok,
+   *  pilar gerbang & alas bangunan dulu berhenti tepat di CY → ada CELAH GELAP 12 cm di kaki tembok yang terlihat dari
+   *  luar (tembok tampak melayang / berkedip di tepi tanah). Kini setiap balok tegak yang berdiri di CY ditanam
+   *  sampai CY−0.45 sehingga kakinya selalu masuk ke tanah. Bagian yang ditanam tak terlihat dari dalam halaman. */
+  const FOOT = W.CY - 0.45;
+  const sink = (y: number, h: number): [number, number] => {
+    const bot = y - h / 2;
+    if (h < 0.3 || Math.abs(bot - W.CY) > 0.035) return [y, h];
+    const nh = h + (bot - FOOT);
+    return [FOOT + nh / 2, nh];
+  };
   return {
     Q,
     /** REVISI v75: kotak bertekstur PBR (plester, bata glasir, emas, paving) — warna polos bila tanpa kit */
     pbox(k: PK, u: number, t: number, y: number, wt: number, h: number, du: number, col: number) {
+      [y, h] = sink(y, h);
       y = lift(u, t, y, wt, h, du);
       const g = new THREE.BoxGeometry(wt, h, du);
       g.rotateY(yaw);
@@ -179,7 +191,10 @@ export function frameWriter(
       rx = 0,
       rz = 0,
     ) {
-      if (!rx && !rz) y = lift(u, t, y, wt, h, du);
+      if (!rx && !rz) {
+        [y, h] = sink(y, h);
+        y = lift(u, t, y, wt, h, du);
+      }
       const g = new THREE.BoxGeometry(wt, h, du);
       if (rx) g.rotateX(rx);
       if (rz) g.rotateZ(rz);
