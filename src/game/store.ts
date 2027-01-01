@@ -111,6 +111,8 @@ export interface PracticeHud {
   ai: "passive" | "spar" | "rival"; tele: boolean; phase: number; od: boolean; skill: number; shield: number;
   /** REVISI: adu kekuatan Gilgamesh vs Enkidu (null = tidak aktif), canClash = tombol panggil tersedia */
   clash: { ph: number; t: number; power: number; bal?: number; win?: number } | null; canClash: boolean;
+  /** REVISI v92: hero yang dikendalikan AI melawan Enkidu (indeks HEROES) */
+  autoHero?: number;
   /** REVISI v14: bar stagger Gilgamesh 0..1 (1 = sedang BREAK) */
   gStag?: number;
   /** REVISI MODE AI: Gilgamesh dikendalikan AI melawan Enkidu */
