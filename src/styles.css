@@ -237,6 +237,10 @@
 }
 .lobby-side::-webkit-scrollbar { display: none; }
 .lobby-side { justify-content: safe center; }
+/* REVISI v92: isi kolom lobby TIDAK BOLEH MENGKERUT — dulu di layar landscape pendek tombol MAIN gepeng jadi 18 px
+   (bola ikon 36 px terpotong) karena item flex-kolom menyusut; kini kolom cukup menggulir bila sempit */
+.lobby-side > * { flex-shrink: 0; }
+.lobby-play { min-height: 3.6rem; }
 [dir="rtl"] .lobby-side { padding-left: 1rem; padding-right: max(1.25rem, env(safe-area-inset-right)); margin-left: auto; }
 .lobby-title { font-size: clamp(1.3rem, min(6vh, 2.55vw), 2.45rem); line-height: .98; white-space: nowrap; }
 .lobby-panel {
@@ -262,7 +266,7 @@
   .lobby-tile { padding-top: .3rem; padding-bottom: .3rem; }
   .lobby-tile-icon { width: 1.9rem; height: 1.9rem; }
   .lobby-title { font-size: 1.35rem; }
-  .lobby-play { padding-top: .5rem; padding-bottom: .5rem; }
+  .lobby-play { padding-top: .5rem; padding-bottom: .5rem; min-height: 3rem; }
   .lobby-tagline, .lobby-hint, .lobby-record { display: none; }
   .lobby-emblem svg { width: 40px; height: 40px; }
 }
@@ -354,6 +358,8 @@
 .tob-tagline { color: #ffe3a0; text-shadow: 0 1px 0 rgba(0,0,0,.9), 0 0 10px rgba(255,190,80,.35); }
 .tob-dot { width: 5px; height: 5px; transform: rotate(45deg); background: #ffd56b; box-shadow: 0 0 6px rgba(255,200,90,.8); display: inline-block; }
 .tob-rise { animation: tob-rise .7s cubic-bezier(.2,.8,.2,1) both; }
+/* REVISI v92: tombol MAIN memakai dua animasi sekaligus (muncul + kilau emas) — dulu .tob-rise menimpa kilau .tob-play */
+.tob-play.tob-rise { animation: tob-rise .7s cubic-bezier(.2,.8,.2,1) both, tob-shine 5s ease-in-out .7s infinite; }
 @keyframes tob-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .tob-load-name { background: linear-gradient(180deg, #fffbe8, #ffd56b 60%, #d8922c); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 rgba(0,0,0,.85)); }
 /* bara emas melayang */
@@ -376,4 +382,4 @@
   .tob-emblem-glow svg { width: 44px; height: 44px; }
   .tob-boot-title { width: min(420px, 70vw, 80vh); }
 }
-@media (prefers-reduced-motion: reduce) { .tob-mark-sweep, .tob-embers > i, .tob-play-sheen, .tob-play-orb::after, .tob-emblem-glow::before, .tob-rise { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tob-mark-sweep, .tob-embers > i, .tob-play-sheen, .tob-play-orb::after, .tob-emblem-glow::before, .tob-rise, .tob-play.tob-rise { animation: none; } }
