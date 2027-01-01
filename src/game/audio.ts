@@ -35,19 +35,20 @@ const IS_MOBILE = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|
 const MAX_VOICES = IS_MOBILE ? 18 : 26;
 /** REVISI v9: lama bunyi (detik) untuk SFX panjang — slot suara baru dibebaskan setelah bunyinya benar-benar selesai. */
 const SOUND_LEN: Record<string, number> = {
-  ea_spin: 1.6,
+  ea_spin: 1.3,
   king_laser: 3.5,
-  ea_charge_t: 4.6,
-  ea_roar: 4.4,
-  ea_gather: 4.6,
-  ea_thunder_big: 3.6,
-  ea_spinup: 3.2,
-  ea_fire: 5.6,
-  ea_beam: 4.2,
-  ea_sky: 3.0,
-  ea_pillar: 3.0,
-  ea_drill: 1.9,
-  ea_crack: 1.2,
+  ea_charge_t: 2.8,
+  ea_roar: 3.8,
+  ea_gather: 3.4,
+  ea_thunder_big: 2.8,
+  ea_spinup: 1.8,
+  ea_t_spinup: 1.2,
+  ea_fire: 3.2,
+  ea_beam: 3.4,
+  ea_sky: 2.4,
+  ea_pillar: 2.2,
+  ea_drill: 1.8,
+  ea_crack: 1.0,
   gil_mero: 0.9,
   gil_hit: 0.5,
   gil_shot: 0.45,
@@ -64,7 +65,7 @@ const SOUND_LEN: Record<string, number> = {
   gil_bow: 0.6,
   gil_grab: 1.0,
   gil_unlock: 1.4,
-  ea_boom: 5.2,
+  ea_boom: 5.4,
   pillar: 1.7,
   holy_q: 2.1,
   qin_gong: 2.7,
@@ -112,7 +113,7 @@ const SOUND_LEN: Record<string, number> = {
   pierro_e: 1.0,
   pierro_q: 2.4,
   gil_e: 0.9,
-  gil_q: 3.6,
+  gil_q: 2.6,
   ghost_haunt: 1.3,
   ali_shield: 1.0,
   ali_roar: 1.3,
@@ -176,12 +177,12 @@ const SOUND_LEN: Record<string, number> = {
   oda_rift: 0.7,
   honnoji: 3.0,
   // REVISI v88: suara Enuma Elish / Raungan Ea baru (ekor gema istana ikut dirender)
-  ea_q_gate: 2.8,
-  ea_q_rise: 3.0,
+  ea_q_gate: 2.4,
+  ea_q_rise: 1.8,
   ea_q_grip: 2.4,
-  ea_seal: 3.4,
-  ea_t_gate: 2.6,
-  ea_t_grip: 2.4,
+  ea_seal: 3.2,
+  ea_t_gate: 2.2,
+  ea_t_grip: 2.2,
 };
 
 export function initAudio() {
@@ -639,6 +640,60 @@ function gust(vol: number, delay = 0, dur = 1.2, f0 = 250, f1 = 1400) {
   nz({ dur, vol, type: "bandpass", f: f0, f2: f1, q: 1.2, att: dur * 0.45, rel: dur * 0.5, delay });
   nz({ dur: dur * 0.9, vol: vol * 0.7, type: "lowpass", f: 300, f2: 900, q: 0.7, att: dur * 0.45, rel: dur * 0.5, delay });
 }
+// ================================================================
+// REVISI v90: AUDIO EA DIROMBAK TOTAL — dulu tiap bunyi menumpuk 5–8 ledakan & petir di waktu ACAK (Math.random)
+//  + diputar dengan kecepatan acak 0,97–1,03 → dentuman tidak jatuh tepat di momen visual & terdengar "aneh".
+//  Kini satu palet suara Ea yang rapi & TERKUNCI ke waktu jurus:
+//   · eaDoom   — "DOOOOM" raksasa: pukulan dada + sub-bass turun panjang + badan ledakan + gemuruh bergulung
+//   · eaRiser  — tarikan badai yang NAIK tepat `dur` dtk lalu berhenti (dentuman berikutnya jatuh di ujungnya)
+//   · eaCrack  — satu sambaran petir merah yang bersih (tanpa 24 retakan acak)
+//   · eaStorm  — deru topan Ea yang bertahan (angin merah-hitam berputar)
+//  Semua waktu tetap (tanpa acak), tiap bunyi Ea diputar 1 variasi, kecepatan 1,0 & tidak pernah dibuang limiter suara.
+// ================================================================
+/** DOOOOM — dentuman dunia yang dalam & banter. `len` = panjang gemuruh. */
+function eaDoom(vol: number, delay = 0, len = 3.2) {
+  // pukulan dada (transien) — "DUM" yang terasa di speaker HP
+  voice({ f: 180, f2: 48, dur: 0.32, type: "sine", vol: vol * 1.15, drive: 2.6, ff: 900, ff2: 220, att: 0.002, rel: 0.26, delay });
+  noise(0.06, vol * 0.9, "lowpass", 3800, 700, 0.7, delay);
+  // sub-bass turun panjang (DOOOOOM)
+  voice({ f: 62, f2: 24, dur: len, type: "sine", vol: vol * 1.05, drive: 1.4, ff: 240, att: 0.006, rel: len * 0.85, delay });
+  voice({ f: 93, f2: 36, dur: len * 0.6, type: "triangle", vol: vol * 0.32, ff: 420, ff2: 160, att: 0.01, rel: len * 0.5, delay });
+  // badan ledakan: semburan udara berat yang meredup
+  nz({ dur: len * 0.55, vol: vol * 0.85, type: "lowpass", f: 2600, f2: 110, q: 0.6, att: 0.004, rel: len * 0.5, delay });
+  // gemuruh bergulung (batuan & udara bergetar)
+  nz({ dur: len, vol: vol * 0.55, type: "lowpass", f: 420, f2: 45, q: 0.8, att: 0.12, rel: len * 0.8, trem: 6, trem2: 1.5, depth: 0.45, delay: delay + 0.1 });
+  // serpihan di waktu TETAP (bukan acak)
+  for (const [d, f] of [[0.05, 2400], [0.11, 1700], [0.19, 3100], [0.3, 1300]] as const) noise(0.035, vol * 0.16, "bandpass", f, f * 0.7, 2, delay + d);
+}
+/** tarikan badai yang naik selama `dur` dtk dan BERHENTI tepat di ujung (pengantar dentuman) */
+function eaRiser(dur: number, vol: number, delay = 0, r0 = 1.2, r1 = 11) {
+  nz({ dur, vol, type: "bandpass", f: 240, f2: 1500, q: 1.3, att: dur * 0.92, rel: dur * 0.06, trem: r0, trem2: r1, depth: 0.6, delay });
+  nz({ dur, vol: vol * 0.55, type: "highpass", f: 1800, f2: 6200, q: 0.6, att: dur * 0.95, rel: dur * 0.04, delay });
+  voice({ f: 41, f2: 98, dur, type: "sine", vol: vol * 1.2, ff: 260, att: dur * 0.85, rel: dur * 0.08, delay });
+  voice({ f: 82, f2: 196, dur, type: "sawtooth", vol: vol * 0.1, ff: 260, ff2: 1100, att: dur * 0.9, rel: dur * 0.06, trem: r0, trem2: r1, depth: 0.5, delay });
+}
+/** satu sambaran petir merah yang bersih */
+function eaCrack(vol: number, delay = 0, len = 1.6) {
+  noise(0.025, vol * 1.2, "highpass", 1200, 2400, 0.6, delay);
+  for (const [d, f, v] of [[0.004, 5200, 0.8], [0.018, 3400, 0.6], [0.036, 4600, 0.5], [0.06, 2600, 0.4], [0.09, 3900, 0.3]] as const)
+    noise(0.022, vol * v, "bandpass", f, f * 0.6, 1.4, delay + d);
+  nz({ dur: 0.4, vol: vol * 0.6, type: "bandpass", f: 2800, f2: 600, q: 0.8, att: 0.004, rel: 0.34, trem: 34, depth: 0.6, delay });
+  nz({ dur: len, vol: vol * 0.7, type: "lowpass", f: 1200, f2: 70, q: 0.6, att: 0.02, rel: len * 0.8, trem: 7, trem2: 2, depth: 0.5, delay: delay + 0.04 });
+  voice({ f: 88, f2: 30, dur: Math.min(1.2, len * 0.6), type: "sine", vol: vol * 0.8, ff: 260, att: 0.004, rel: Math.min(1, len * 0.5), delay: delay + 0.02 });
+}
+/** deru topan Ea yang bertahan `dur` dtk (angin merah-hitam berputar) */
+function eaStorm(dur: number, vol: number, delay = 0, spin = 3) {
+  nz({ dur, vol, type: "bandpass", f: 300, f2: 520, q: 2.4, att: 0.08, rel: dur * 0.6, trem: spin, trem2: spin * 0.5, depth: 0.55, delay });
+  nz({ dur, vol: vol * 0.8, type: "lowpass", f: 700, f2: 260, q: 0.6, att: 0.06, rel: dur * 0.6, trem: spin * 0.6, depth: 0.4, delay });
+  nz({ dur: dur * 0.8, vol: vol * 0.18, type: "highpass", f: 2600, f2: 1800, q: 0.5, att: 0.05, rel: dur * 0.6, trem: spin * 2, depth: 0.5, delay });
+}
+/** gerbang emas Ea terbuka — dengung logam rendah + kilau */
+function eaGate(vol: number, delay = 0) {
+  voice({ f: 110, f2: 73, dur: 1.4, type: "triangle", vol: vol * 0.5, ff: 700, att: 0.02, rel: 1.1, delay });
+  clang(880, vol * 0.18, delay + 0.02, 0.8);
+  goldShimmer(vol * 0.2, delay + 0.04, 6);
+  nz({ dur: 1.0, vol: vol * 0.5, type: "bandpass", f: 260, f2: 900, q: 1.1, att: 0.25, rel: 0.6, delay });
+}
 /** badai dalam satu bungkus gema terbuka (gema lembah, bukan aula) */
 const storm = (len: number, fn: () => void, k = 1) => hall(0.22 * k, len, fn, k);
 // nada kerajaan (D minor → D mayor)
@@ -801,28 +856,29 @@ const SOUNDS: Record<string, () => void> = {
     voice({ f: 110, f2: 70, dur: 0.5, type: "sawtooth", vol: 0.08, ff: 700, drive: 2 });
   },
   // ===== REVISI v88: ENUMA ELISH & RAUNGAN EA — orkestra epik di aula bergema =====
-  gil_q: () => storm(3.2, () => { /* REVISI v89: Enuma Elish dimulai — angin topan bangkit + petir + dentuman */ gale(3.4, 0.2, 0, 220, 480, 0.5, 1.2); thunderStrike(0.32, 0.12, 2.4); blast(0.36, 0.15, 2.2); eaRumble(3.2, 0.22, 40, 30, 0, 0.4); thunderStrike(0.22, 1.6, 1.9); }, 0.85),
-  ea_q_gate: () => storm(2.6, () => { /* gerbang Ea terbuka — dentuman dalam + hembusan + petir */ blast(0.4, 0, 2.2, 60); gust(0.24, 0.05, 1.6, 180, 900); thunderStrike(0.22, 0.7, 2.0); }),
-  ea_q_rise: () => storm(2.8, () => { /* Ea naik — angin menderu + gemuruh + petir + dentuman */ gale(2.9, 0.22, 0, 200, 560, 0.6, 1.4); eaRumble(2.8, 0.26, 36, 50, 0, 0.6); thunderStrike(0.26, 0.5, 2.3); blast(0.32, 1.5, 1.4); }),
-  ea_q_grip: () => storm(2.4, () => { /* Ea digenggam — dentuman ganda + petir + hembusan */ blast(0.48, 0, 2.2, 80); blast(0.32, 0.22, 1.8, 60); thunderStrike(0.32, 0.02, 2.2); gust(0.22, 0, 1.0, 300, 1200); }, 0.8),
-  ea_gather: () => storm(3.4, () => { /* badai langit mengalir ke Ea — angin topan + petir beruntun + dentuman */ gale(4.5, 0.26, 0, 240, 640, 0.5, 1.6); eaRumble(4.4, 0.26, 34, 46, 0, 1.5); [0.2, 1.1, 1.9, 2.7, 3.3].forEach((d, i) => thunderStrike(0.3 - i * 0.02, d, Math.min(2.6, 4.5 - d))); blast(0.32, 1.1, 1.8); blast(0.36, 2.7, 1.7); }),
-  ea_seal: () => storm(3.0, () => { /* segel Ea terlepas — petir menggelegar + dentuman besar + hembusan */ thunderStrike(0.44, 0, 2.8); blast(0.52, 0.02, 2.6, 70); blast(0.32, 0.5, 2.0, 55); gust(0.26, 0, 1.4, 200, 1500); }, 0.72),
-  ea_thunder_big: () => storm(3.2, () => { /* PETIR MENGGELEGAR — tiga sambaran + dentuman */ thunderStrike(0.46, 0, 3.0); thunderStrike(0.36, 0.45, 2.6); thunderStrike(0.3, 1.1, 2.3); blast(0.42, 0.02, 2.6); }, 0.8),
-  ea_spinup: () => storm(2.8, () => { /* Ea berputar makin cepat — TORNADO (hembusan makin rapat) + gemuruh naik + petir + dentuman */ gale(3.1, 0.3, 0, 260, 900, 1.2, 9); eaRumble(3.0, 0.28, 38, 62, 0, 1.5); thunderStrike(0.26, 0.6, 2.0); thunderStrike(0.3, 1.5, 1.6); blast(0.32, 2.2, 0.9); }),
-  ea_fire: () => storm(4.4, () => { /* ENUMA ELISH DILEPAS — DHUAAR raksasa + petir + rentetan dentuman + topan menderu */ blast(0.72, 0, 3.6, 70); thunderStrike(0.46, 0.03, 3.2); blasts(6, 2.6, 0.42, 0.35); thunderStrike(0.36, 0.9, 2.8); thunderStrike(0.3, 1.9, 2.6); gale(5.2, 0.3, 0.05, 300, 160, 1.4, 0.5); eaRumble(5.2, 0.3, 40, 24, 0, 0.02); }, 0.5),
-  ea_boom: () => storm(4.2, () => { /* hantaman Enuma Elish — dentuman dunia + rentetan 8 ledakan + petir + angin sisa */ blast(0.78, 0, 3.8, 60); blasts(8, 3.0, 0.44, 0.25); thunderStrike(0.42, 0.05, 3.0); thunderStrike(0.32, 1.4, 2.6); gale(4.8, 0.24, 0.2, 260, 140, 1, 0.4); }, 0.5),
+  gil_q: () => storm(2.4, () => { /* Enuma Elish dimulai: Gilgamesh naik 1,2 dtk → tarikan badai yang berhenti tepat saat gerbang Ea terbuka */ eaRiser(1.2, 0.22); eaStorm(1.4, 0.08, 0.1, 1.5); }, 0.8),
+  ea_q_gate: () => storm(2.2, () => { /* gerbang emas di antara kaki terbuka */ eaDoom(0.3, 0, 1.6); eaGate(0.5, 0); }, 0.8),
+  ea_q_rise: () => storm(1.6, () => { /* Ea naik dari portal — tarikan 0,4 dtk ke genggaman */ eaRiser(0.4, 0.2); eaStorm(1.0, 0.1, 0.05, 2); }),
+  ea_q_grip: () => storm(2.2, () => { /* Ea digenggam: DUM + dering logam + petir kecil */ eaDoom(0.42, 0, 1.8); clang(523, 0.05, 0.01, 0.9); eaCrack(0.22, 0.05, 1.2); }, 0.8),
+  ea_gather: () => storm(3.2, () => { /* badai langit mengalir ke Ea 2,8 dtk, makin kencang, berhenti tepat saat segel lepas */ eaRiser(2.8, 0.24, 0, 0.8, 7); eaStorm(2.8, 0.12, 0, 2.5); eaCrack(0.2, 0.7, 1.2); eaCrack(0.24, 1.55, 1.2); eaCrack(0.28, 2.25, 0.9); }),
+  ea_seal: () => storm(3.0, () => { /* segel Ea terlepas — DOOOM + petir besar (satu-satunya bunyi di momen ini) */ eaDoom(0.62, 0, 2.8); eaCrack(0.46, 0, 2.4); }, 0.8),
+  ea_thunder_big: () => storm(2.6, () => { /* PETIR MENGGELEGAR — dua sambaran + dentuman */ eaCrack(0.46, 0, 2.4); eaCrack(0.3, 0.42, 1.8); eaDoom(0.36, 0, 2.0); }, 0.8),
+  ea_spinup: () => storm(1.6, () => { /* Ea berputar makin cepat 1,3 dtk → berhenti tepat saat dihempaskan */ eaRiser(1.3, 0.3, 0, 2, 16); eaStorm(1.3, 0.12, 0, 5); }),
+  ea_t_spinup: () => storm(1.0, () => { /* Raungan Ea: putaran 0,7 dtk sebelum raungan */ eaRiser(0.7, 0.3, 0, 3, 16); eaStorm(0.7, 0.1, 0, 6); }),
+  ea_fire: () => storm(3.0, () => { /* ENUMA ELISH DIHEMPASKAN — DOOOM + petir + sedotan 0,45 dtk yang berhenti tepat saat menghantam */ eaDoom(0.6, 0, 2.2); eaCrack(0.4, 0.01, 1.8); eaStorm(0.5, 0.2, 0, 8); swell(0.45, 0.2); }, 0.6),
+  ea_boom: () => storm(5.0, () => { /* HANTAMAN ENUMA ELISH — DOOOOOM terbesar + gelombang kejut kedua (tepat saat cincin ke-2 di 0,2 dtk) + gemuruh panjang */ eaDoom(0.9, 0, 4.6); eaDoom(0.5, 0.2, 3.2); eaCrack(0.36, 0.02, 2.6); eaStorm(3.0, 0.1, 0.3, 1.5); }, 0.6),
   // Raungan Ea (T)
-  ea_t_gate: () => storm(2.4, () => { /* gerbang samping terbuka — dentuman + hembusan + petir */ blast(0.38, 0, 2.0, 60); gust(0.26, 0.05, 1.5, 200, 1000); thunderStrike(0.2, 0.8, 1.7); }),
-  ea_t_grip: () => storm(2.2, () => { /* Ea dicabut — dentuman + petir + hembusan */ blast(0.48, 0, 2.1, 80); thunderStrike(0.34, 0.02, 2.2); gust(0.22, 0, 1.0, 300, 1400); }, 0.72),
-  ea_charge_t: () => storm(3.6, () => { /* Ea diangkat & mengumpulkan badai — topan makin kencang + petir beruntun + dentuman */ gale(4.5, 0.28, 0, 220, 700, 0.6, 5); eaRumble(4.4, 0.28, 34, 52, 0, 1.6); [0.4, 1.5, 2.5, 3.3].forEach((d) => thunderStrike(0.28, d, Math.min(2.4, 4.5 - d))); blast(0.32, 2.0, 1.6); }),
-  ea_roar: () => storm(3.8, () => { /* RAUNGAN EA — dentuman + TOPAN MENGAUM (angin berat) + petir + rentetan ledakan */ blast(0.62, 0, 3.2, 70); gale(4.2, 0.36, 0, 380, 200, 2, 0.6); gale(3.6, 0.24, 0.05, 140, 110, 1.2, 0.5); thunderStrike(0.46, 0.02, 3.0); blasts(5, 2.2, 0.38, 0.3); thunderStrike(0.32, 1.2, 2.4); }, 0.6),
+  ea_t_gate: () => storm(2.0, () => { /* gerbang samping terbuka */ eaDoom(0.26, 0, 1.4); eaGate(0.45, 0); }, 0.8),
+  ea_t_grip: () => storm(2.0, () => { /* Ea dicabut dari gerbang */ eaDoom(0.42, 0, 1.6); clang(523, 0.05, 0.01, 0.8); eaCrack(0.2, 0.04, 1.0); }, 0.8),
+  ea_charge_t: () => storm(2.6, () => { /* Ea diangkat & menarik badai 2,1 dtk → berhenti tepat saat segel lepas */ eaRiser(2.1, 0.24, 0, 0.8, 7); eaStorm(2.1, 0.12, 0, 2.5); eaCrack(0.22, 0.6, 1.1); eaCrack(0.26, 1.4, 0.9); }),
+  ea_roar: () => storm(3.6, () => { /* RAUNGAN EA — DOOOOM + topan mengaum 1,8 dtk menyapu ke depan */ eaDoom(0.8, 0, 3.2); eaCrack(0.4, 0.02, 2.2); eaStorm(1.9, 0.26, 0, 4); gust(0.22, 0.05, 1.6, 180, 900); }, 0.6),
   // Jurus Ea lain (E/F/R sesudah kunci terlepas) — kini juga di aula bergema dengan lapisan orkestra
-  ea_spin: () => storm(1.4, () => { /* Ea berputar — pusaran angin + dentum */ gale(1.4, 0.22, 0, 300, 700, 3, 8); blast(0.22, 0.02, 0.9, 90); }),
-  ea_beam: () => storm(3.4, () => { /* Sumbu Badai — dentuman + angin topan + petir beruntun */ blast(0.46, 0, 2.6); gale(4.0, 0.26, 0, 260, 420, 1.5, 3); eaRumble(4.0, 0.3, 46, 52); thunderStrike(0.32, 0.02, 2.4); thunderStrike(0.3, 1.3, 2.4); thunderStrike(0.26, 2.4, 1.7); }, 0.78),
-  ea_sky: () => storm(2.6, () => { /* langit terbelah — petir + dentuman + hembusan */ thunderStrike(0.46, 0, 2.6); blast(0.44, 0.02, 2.2); gust(0.24, 0, 1.2, 200, 1400); }, 0.78),
-  ea_pillar: () => storm(2.6, () => { /* pilar badai menghantam — dentuman + petir + hembusan */ blast(0.52, 0, 2.4); thunderStrike(0.38, 0.02, 2.4); gust(0.2, 0.05, 1.3, 250, 1100); }),
-  ea_drill: () => storm(1.6, () => { /* terjangan Ea — pusaran angin kencang + dentuman */ gale(1.5, 0.24, 0, 320, 900, 4, 10); blast(0.4, 0.03, 1.4); }),
-  ea_crack: () => storm(1.0, () => { /* retakan petir merah */ thunderStrike(0.32, 0, 1.0); }),
+  ea_spin: () => storm(1.2, () => { /* Ea berputar (serangan dasar) — desing pusaran + dum */ eaStorm(0.6, 0.16, 0, 9); gThump(90, 0.3, 0.32, 0.02); }),
+  ea_beam: () => storm(3.2, () => { /* Sumbu Badai ditembakkan — DOOOM + topan bertahan + petir */ eaDoom(0.5, 0, 2.2); eaStorm(2.8, 0.2, 0, 4); eaCrack(0.32, 0.02, 1.8); eaCrack(0.22, 1.2, 1.4); }, 0.75),
+  ea_sky: () => storm(2.2, () => { /* langit terbelah (awal Sumbu Badai) */ eaCrack(0.42, 0, 2.0); eaGate(0.35, 0.02); }, 0.75),
+  ea_pillar: () => storm(2.0, () => { /* pilar badai menghantam */ eaDoom(0.46, 0, 1.6); eaCrack(0.26, 0.02, 1.2); }),
+  ea_drill: () => storm(1.6, () => { /* terjangan bor Ea */ eaStorm(1.3, 0.24, 0, 12); eaDoom(0.32, 0, 1.0); }),
+  ea_crack: () => storm(0.9, () => { /* retakan petir merah kecil */ eaCrack(0.24, 0, 0.7); }),
   // Secret Final Boss Gilgamesh
   /** Dentingan rantai emas Enkidu: gemerincing logam berlapis + tarikan berat */
   king_chain: () => { for (let i = 0; i < 16; i++) { const f = 1500 + Math.random() * 2400, d = i * 0.03 + Math.random() * 0.015; noise(0.035, 0.12, "bandpass", f, f * 0.8, 6, d); tone(f * 1.2, 0.09, "triangle", 0.02, f * 0.8, d); } nz({ dur: 0.75, vol: 0.16, type: "bandpass", f: 600, f2: 3000, q: 1.4, att: 0.04 }); voice({ f: 98, f2: 55, dur: 0.7, type: "sawtooth", vol: 0.1, ff: 600, drive: 3 }); },
@@ -1321,6 +1377,9 @@ const SOUNDS: Record<string, () => void> = {
 // Pemutaran langsung hanya dipakai sampai render-nya selesai (beberapa ms, sekali per bunyi).
 // ================================================================
 const PRIORITY_SFX = new Set(["shadow_barrier", "shadow_nuke", "shadow_spike"]);
+/** REVISI v90: semua bunyi Ea / Enuma Elish — 1 variasi, kecepatan tetap 1,0 (tidak bergeser dari momen visual)
+ *  & tidak pernah dibuang batas suara. */
+const isEaSfx = (n: string) => n === "gil_q" || n.startsWith("ea_");
 /** REVISI v63: selama bunyi ulti Shadow (barier → DUAR) diputar, render SFX lain di latar DITUNDA → CPU audio HP
  *  tidak berebut dengan pemutaran ulti (salah satu sumber suara barier "nyendat"). */
 let ultQuietUntil = 0;
@@ -1340,7 +1399,7 @@ function renderSfx(name: string): void {
   const sr = ctx.sampleRate, len = Math.ceil(sfxLen(name) * sr);
   const jobs: Promise<AudioBuffer | null>[] = [];
   // REVISI v53: bunyi panjang ulti cukup 1 variasi (render 2× lebih cepat)
-  const nVar = PRIORITY_SFX.has(name) ? 1 : 2;
+  const nVar = PRIORITY_SFX.has(name) || isEaSfx(name) ? 1 : 2;
   for (let v = 0; v < nVar; v++) {
     let off: OfflineAudioContext;
     try { off = new Off(1, len, sr); } catch { break; }
@@ -1371,7 +1430,8 @@ export function prepareSfx(names: string[]) {
 /** Render semua SFX pelan-pelan di latar (1 bunyi / 120 ms) supaya tidak ada lonjakan CPU. */
 function prewarmSfx() {
   // REVISI v53: bunyi ulti Shadow dirender PALING AWAL
-  const names = [...PRIORITY_SFX, ...Object.keys(SOUNDS).filter((n) => !PRIORITY_SFX.has(n))];
+  const eaNames = Object.keys(SOUNDS).filter((n) => isEaSfx(n));
+  const names = [...PRIORITY_SFX, ...eaNames, ...Object.keys(SOUNDS).filter((n) => !PRIORITY_SFX.has(n) && !isEaSfx(n))];
   let k = 0;
   // REVISI ANTI KRESEK v12: tunda pra-render SFX selama musik sedang di-render (CPU audio tidak dipakai dua proses berat
   //  sekaligus saat masuk arena), dan jarak antar-render 200 ms.
@@ -1391,7 +1451,7 @@ export function play(name: string) {
   if (name === "shadow_barrier" || name === "shadow_nuke") ultQuietUntil = Math.max(ultQuietUntil, now + (SOUND_LEN[name] ?? 4));
   // sampel jauh lebih ringan dari synth langsung → boleh lebih banyak suara bersamaan
   // REVISI v41: bunyi PUNCAK (barier & DOOOM ulti Firman, duri) tidak boleh terbuang oleh batas suara
-  if (!PRIORITY_SFX.has(name) && (sfxFrame >= 6 || liveVoices >= (bufs ? MAX_VOICES + 10 : MAX_VOICES))) return;
+  if (!PRIORITY_SFX.has(name) && !isEaSfx(name) && (sfxFrame >= 6 || liveVoices >= (bufs ? MAX_VOICES + 10 : MAX_VOICES))) return;
   sfxFrame++;
   last[name] = now;
   liveVoices++;
@@ -1400,7 +1460,7 @@ export function play(name: string) {
     if (!sfxBus) { sfxBus = ctx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master); }
     const src = ctx.createBufferSource();
     src.buffer = bufs[Math.floor(Math.random() * bufs.length)]!;
-    src.playbackRate.value = PRIORITY_SFX.has(name) ? 1 : 0.97 + Math.random() * 0.06;   // variasi kecil supaya tidak monoton
+    src.playbackRate.value = PRIORITY_SFX.has(name) || isEaSfx(name) ? 1 : 0.97 + Math.random() * 0.06;   // variasi kecil supaya tidak monoton
     src.connect(sfxBus);
     src.start(now + 0.005);
     return;
@@ -1902,8 +1962,13 @@ function thump(bus: AudioNode, t: number, f0: number, f1: number, vol: number, d
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
   env(g, t, vol, 0.004, 0.01, dur); o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.05);
 }
+/** REVISI v90: darbuka lobby DIPERKERAS ×LOBBY_DRUM_BOOST (dulu tenggelam di bawah oud & seruling) — hanya lajur
+ *  darbuka/riq/daf; diaktifkan selama potongan lagu lobby dirender. */
+const LOBBY_DRUM_BOOST = 1.9;
+let drumBoost = 1;
+const DARBUKA = new Set(["DM", "TK", "KA", "SL", "RQ", "df"]);
 function drum(bus: AudioNode, kind: string, t: number, acc: boolean) {
-  const a = acc ? 1.35 : 1;
+  const a = (acc ? 1.35 : 1) * (DARBUKA.has(kind) ? drumBoost : 1);
   if (kind === "k") { thump(bus, t, 130, 48, 0.26 * a, 0.3); noiseHit(bus, t, "highpass", 2500, 0.7, 0.05 * a, 0.02); }
   else if (kind === "s") { noiseHit(bus, t, "bandpass", 1900, 1.2, 0.13 * a, 0.17); thump(bus, t, 230, 160, 0.06 * a, 0.1, "triangle"); }
   else if (kind === "h") noiseHit(bus, t, "highpass", 7000, 0.8, 0.025 * a, 0.045);
@@ -1917,7 +1982,8 @@ function drum(bus: AudioNode, kind: string, t: number, acc: boolean) {
   // REVISI v23 (ANTI "CEK-CEK" MENUSUK SPEAKER HP): tek & ka dulu berpusat 3,6–4,3 kHz + lapisan desis 7,5 kHz dengan
   //  serangan 3 ms → tepat di frekuensi paling nyaring speaker HP (terdengar tajam/pecah). Kini pusat 2,3–2,7 kHz,
   //  tanpa lapisan desis tinggi, volume diturunkan & dering kayu lebih rendah → tetap renyah tapi bulat.
-  else if (kind === "TK") { noiseHit(bus, t, "bandpass", 2700, 1.1, 0.11 * a, 0.06); thump(bus, t, 900, 780, 0.03 * a, 0.07, "triangle"); }
+  // REVISI v90: tek lebih "nyaring berdering" — dering kulit 1,05 kHz ditambah (tetap di bawah 3 kHz agar tidak menusuk)
+  else if (kind === "TK") { noiseHit(bus, t, "bandpass", 2700, 1.1, 0.11 * a, 0.06); thump(bus, t, 1050, 900, 0.045 * a, 0.09, "triangle"); thump(bus, t, 380, 300, 0.03 * a, 0.05, "triangle"); }
   else if (kind === "KA") { noiseHit(bus, t, "bandpass", 2300, 1.0, 0.065 * a, 0.05); thump(bus, t, 760, 680, 0.015 * a, 0.05, "triangle"); }
   else if (kind === "SL") { noiseHit(bus, t, "bandpass", 1500, 0.9, 0.13 * a, 0.09); thump(bus, t, 320, 220, 0.06 * a, 0.08, "triangle"); }
   // REVISI v21: darbuka & daf LEMBUT untuk lagu sufi — serangan lebih bulat, frekuensi tek diturunkan, volume kecil
@@ -2166,67 +2232,66 @@ const Lc = {
 // REVISI v5: akor tambahan untuk maqam hijaz pada G & nahawand pada D
 /** REVISI v22: 7 lagu lobby darbuka ceria. SEMUA berdurasi sama persis (LOBBY_TRACK_SECONDS = 3:00):
  *  jumlah birama tiap lagu disesuaikan dengan tempo-nya (tempo dibulatkan sedikit agar pas 180 dtk). */
-/** REVISI v82: SEMUA 7 LAGU LOBBY DIGANTI TOTAL — lagu lama dihapus (dirasa kurang enak). Tujuh lagu baru yang
- *  dipimpin DARBUKA BERGULUNG (rolling): doum tebal di ketukan, tek-ka rapat 1/16 + gulungan "r" (ka ganda 1/32) yang
- *  terus mengalir, riq bergemerincing, daf & bass yang mengunci groove. Melodi orisinal di maqam Timur Tengah.
+/** REVISI v90: 7 LAGU LOBBY DIROMBAK LAGI — melodi baru yang lebih ASYIK (hook pendek yang diulang, sahut-menyahut,
+ *  sinkop "-" di tengah birama, naik oktaf di bagian kedua) + DARBUKA JAUH LEBIH NYARING (lihat LOBBY_DRUM_BOOST).
  *  Lajur db: D doum · T tek · k ka · S slap · r gulungan (ka-ka cepat) · . diam. */
 const LOBBY_THEMES: Theme[] = [
-  // 0 · Rolling Caravan (D hijaz, maqsum bergulung 108 BPM): oud memimpin riff, qanun menyahut
-  { bpm: 108, chords: [Lc.D, Lc.D, Lc.Gm, Lc.D, Lc.Cm, Lc.Gm, Lc.Eb, Lc.D, Lc.D, Lc.Gm, Lc.Bb, Lc.Eb, Lc.Cm, Lc.Gm, Lc.Eb, Lc.D], bass: "0.00.0.1", bassType: "triangle", bassVol: 0.06,
-    melody: ["D5 Eb5 F#5 . G5 F#5 Eb5 D5", "F#5 . Eb5 . D5 . - .", "G5 A5 Bb5 . A5 G5 F#5 G5", "A5 . . . - . D5 .",
-             "C6 . Bb5 A5 G5 . A5 Bb5", "A5 G5 F#5 . G5 . - .", "Eb5 F#5 G5 A5 Bb5 A5 G5 F#5", "G5 . F#5 Eb5 D5 . - .",
-             "D6 . C6 Bb5 A5 . Bb5 .", "A5 . G5 F#5 G5 . - .", "F#5 G5 A5 Bb5 C6 . Bb5 A5", "G5 . F#5 . Eb5 . D5 .",
-             "G5 G5 A5 . G5 F#5 Eb5 .", "D5 Eb5 F#5 . G5 . A5 .", "Bb5 A5 G5 F#5 Eb5 . F#5 .", "D5 . . . - . . ."],
-    lead: "oud", leadVol: 0.062, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.02, pad: "strings", padVol: 0.011,
-    drums: { db: "D.rTk.TkD.kTrkTk", rq: "x.x.X.x.x.x.X.xx", k: "x...x.x.", df: "x...x..." }, fill: { db: "D.rTrTrTD.rTrTrT", rq: "xxxxXxxxXxXxXxXx" } },
-  // 1 · Uruk Night Groove (A nahawand, baladi bergulung 112 BPM): ney bernyanyi, santur berkilau
-  { bpm: 112, chords: [Lc.Am, Lc.Am, Lc.Dm, Lc.E, Lc.F, Lc.Dm, Lc.E, Lc.Am, Lc.Am, Lc.G, Lc.F, Lc.E, Lc.Dm, Lc.F, Lc.E, Lc.Am], bass: "0.0..00.", bassType: "triangle", bassVol: 0.062,
-    melody: ["E5 . A5 . G#5 A5 B5 .", "C6 B5 A5 . E5 . - .", "D5 F5 A5 . G#5 . F5 E5", "E5 . . . - . E5 .",
-             "F5 G5 A5 . C6 . A5 F5", "D5 . F5 . E5 . D5 .", "B4 C5 D5 E5 F5 E5 D5 C5", "A4 . . . - . E5 .",
-             "A5 . B5 C6 B5 A5 G5 .", "B5 . G5 . D5 . - .", "C6 . A5 . F5 . A5 C6", "B5 . G#5 . E5 . - .",
-             "D6 C6 B5 A5 F5 . A5 .", "C6 B5 A5 G5 F5 . E5 .", "G#5 A5 B5 . G#5 . E5 .", "A5 . . . - . . ."],
-    lead: "ney", leadVol: 0.056, arp: "01.21.2.", arpInst: "santur", arpVol: 0.02, pad: "strings", padVol: 0.012,
-    drums: { db: "D.D.rTk.D.rTkTkr", rq: "x...X.x.x...X.x.", k: "x..x..x.", df: "x.......x......." }, fill: { db: "D.D.rTrTD.rTrTTT", rq: "x.x.X.x.XxXxXxX." } },
-  // 2 · Saidi Sand Stomp (E kurd, saidi bergulung 120 BPM): oud menghentak, kaman menyahut panjang
-  { bpm: 120, chords: [Lc.Em, Lc.Em, Lc.F, Lc.Em, Lc.Am, Lc.G, Lc.F, Lc.Em, Lc.Em, Lc.Dm, Lc.F, Lc.G, Lc.Am, Lc.F, Lc.G, Lc.Em], bass: "0..00.1.", bassType: "triangle", bassVol: 0.062,
-    melody: ["E5 F5 G5 . E5 F5 G5 .", "A5 G5 F5 E5 F5 . - .", "E5 F5 G5 . A5 . C6 B5", "A5 G5 F5 . E5 . - .",
-             "C6 . B5 . A5 . G5 A5", "B5 . A5 G5 F5 . - .", "F5 G5 A5 G5 F5 E5 D5 F5", "E5 . . . - . E5 .",
-             "B5 . A5 B5 C6 . B5 A5", "G5 . F5 . D5 . - .", "A5 . C6 . B5 A5 G5 F5", "G5 . . . - . G5 .",
-             "A5 B5 C6 . D6 . C6 B5", "A5 . F5 . A5 . C6 .", "B5 A5 G5 F5 G5 . F5 .", "E5 . . . - . . ."],
-    lead: "oud", leadVol: 0.064, arp: "0.0.1.2.", arpInst: "kaman", arpVol: 0.014, pad: "strings", padVol: 0.01,
-    drums: { db: "D.T..DrTD.k.TkTr", rq: "x.x.X...x.x.X.x.", k: "x....x..", df: "x...x..." }, fill: { db: "D.T..DrTrTrTrTTT", rq: "x.x.X.x.XxXxXxX." } },
-  // 3 · Ishtar Festival Roll (C ajam, malfuf 3+3+2 bergulung 126 BPM): seruling riang, santur berlari
-  { bpm: 126, chords: [Lc.C, Lc.C, Lc.F, Lc.G, Lc.Am, Lc.F, Lc.G, Lc.C, Lc.C, Lc.F, Lc.Am, Lc.G, Lc.F, Lc.Am, Lc.G, Lc.C], bass: "0..1..0.", bassType: "triangle", bassVol: 0.056,
-    melody: ["G5 . C6 . E6 D6 C6 .", "D6 . B5 . G5 . - .", "A5 . C6 . F6 E6 D6 C6", "B5 . D6 . G5 . - .",
-             "E6 D6 C6 . A5 . C6 .", "F5 . A5 . C6 . A5 .", "G5 A5 B5 C6 D6 . B5 .", "C6 . . . - . G5 .",
-             "E5 G5 C6 . E5 G5 C6 .", "F5 A5 C6 . F5 A5 D6 .", "E6 . D6 . C6 . A5 .", "B5 . . . - . . .",
-             "A5 B5 C6 . F5 . A5 .", "C6 D6 E6 . A5 . C6 .", "D6 C6 B5 A5 G5 . B5 .", "C6 . . . - . . ."],
-    lead: "flute", leadVol: 0.054, arp: "02120212", arpInst: "santur", arpVol: 0.017, pad: "strings", padVol: 0.01,
-    drums: { db: "D.rT.rT.D.rT.rTk", rq: "x..x..x.X..x..x.", k: "x..x..x.", df: "x..x..x." }, fill: { db: "D.rT.rT.rTrTrTTT", rq: "x..x..x.XxXxXxXx" } },
-  // 4 · Palm Oasis Shuffle (F mayor, ayoub bergulung 100 BPM): santai tapi bergoyang — qanun & oud bersahutan
-  { bpm: 100, chords: [Lc.F, Lc.F, Lc.Bb, Lc.C, Lc.Dm, Lc.Bb, Lc.C, Lc.F, Lc.F, Lc.Dm, Lc.Gm, Lc.C, Lc.Bb, Lc.F, Lc.C, Lc.F], bass: "0..0.0..", bassType: "triangle", bassVol: 0.06,
-    melody: ["C5 . F5 . A5 . G5 F5", "G5 . E5 . C5 . - .", "D5 F5 Bb5 . A5 G5 F5 .", "E5 . G5 . C6 . - .",
-             "A5 . D6 . C6 A5 F5 .", "Bb5 . A5 G5 F5 . D5 .", "E5 F5 G5 A5 Bb5 . G5 .", "F5 . . . - . C5 .",
-             "F5 G5 A5 . C6 . A5 .", "D6 . C6 . A5 . F5 .", "G5 A5 Bb5 . D6 . Bb5 .", "C6 . . . - . . .",
-             "D6 C6 Bb5 A5 G5 . F5 .", "A5 G5 F5 . C5 . F5 .", "G5 . E5 . G5 . Bb5 .", "F5 . . . - . . ."],
-    lead: "qanun", leadVol: 0.058, arp: "0.1.0.2.", arpInst: "oud", arpVol: 0.024, pad: "strings", padVol: 0.012,
-    drums: { db: "D..rD.T.D..rD.Tk", rq: "x..xX.x.x..xX.x.", k: "x...x...", df: "x.......x......." }, fill: { db: "D..rD.T.rTrTrTTT", rq: "x..xX.x.XxXxXxX." } },
-  // 5 · Euphrates Drum Fever (D kurd, wahda kilat bergulung 134 BPM): darbuka paling panas, oud & seruling balapan
-  { bpm: 134, chords: [Lc.Dm, Lc.Dm, Lc.Eb, Lc.Dm, Lc.Gm, Lc.Cm, Lc.Eb, Lc.Dm, Lc.Dm, Lc.Bb, Lc.Gm, Lc.Eb, Lc.Cm, Lc.Gm, Lc.Eb, Lc.Dm], bass: "0.10.10.", bassType: "triangle", bassVol: 0.056,
-    melody: ["D5 Eb5 F5 . D5 Eb5 F5 G5", "A5 G5 F5 Eb5 D5 . - .", "G5 A5 Bb5 . G5 A5 Bb5 C6", "D6 C6 Bb5 A5 G5 . - .",
-             "Bb5 . A5 G5 A5 . G5 F5", "Eb5 . G5 . C6 . - .", "F5 G5 A5 Bb5 A5 G5 F5 Eb5", "D5 . . . - . A5 .",
-             "D6 . C6 . Bb5 . A5 .", "Bb5 . F5 . D5 . - .", "G5 . Bb5 . D6 . C6 Bb5", "A5 . G5 . Eb5 . - .",
-             "C6 D6 Eb6 . D6 C6 Bb5 .", "Bb5 C6 D6 . C6 Bb5 A5 .", "G5 F5 Eb5 D5 Eb5 . F5 .", "D5 . . . - . . ."],
-    lead: "flute", leadVol: 0.052, arp: "01210121", arpInst: "oud", arpVol: 0.02, pad: "strings", padVol: 0.009,
+  // 0 · Desert Rush (D hijaz, maqsum bergulung 128 BPM): hook oud yang menghentak, qanun menyahut
+  { bpm: 128, chords: [Lc.D, Lc.D, Lc.Gm, Lc.D, Lc.Cm, Lc.Gm, Lc.D, Lc.D, Lc.Gm, Lc.Cm, Lc.D, Lc.Gm, Lc.Eb, Lc.Cm, Lc.D, Lc.D], bass: "0.0.1.0.", bassType: "triangle", bassVol: 0.062,
+    melody: ["D5 D5 Eb5 F#5 - F#5 G5 .", "A5 G5 F#5 Eb5 D5 . - .", "G5 G5 A5 Bb5 - Bb5 A5 .", "G5 F#5 Eb5 F#5 D5 . - .",
+             "C6 . Bb5 A5 G5 . A5 Bb5", "A5 . G5 F#5 G5 . - .", "F#5 G5 A5 . Eb5 . D5 .", "D5 . - D5 Eb5 F#5 G5 A5",
+             "D6 D6 C6 Bb5 - Bb5 A5 .", "Bb5 A5 G5 F#5 G5 . - .", "A5 A5 Bb5 C6 - C6 Bb5 .", "A5 G5 F#5 G5 A5 . - .",
+             "Eb6 . D6 C6 Bb5 . C6 .", "Bb5 A5 G5 . F#5 G5 A5 .", "G5 F#5 Eb5 D5 Eb5 F#5 G5 F#5", "D5 . . . - . - ."],
+    lead: "oud", leadVol: 0.06, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.02, pad: "strings", padVol: 0.011,
+    drums: { db: "D.kTrTkTD.kTrTTk", rq: "x.x.X.x.x.x.X.xx", k: "x..xx.x.", df: "x...x..." }, fill: { db: "DrTrTrTrDrTrTTTT", rq: "xxxxXxxxXxXxXxXx" } },
+  // 1 · Babylon Bazaar (A nahawand, baladi 120 BPM): seruling riang di pasar, santur berkilau
+  { bpm: 120, chords: [Lc.Am, Lc.Am, Lc.Dm, Lc.E, Lc.F, Lc.G, Lc.E, Lc.Am, Lc.Am, Lc.Dm, Lc.G, Lc.C, Lc.F, Lc.Dm, Lc.E, Lc.Am], bass: "0.00.0.1", bassType: "triangle", bassVol: 0.062,
+    melody: ["A5 . C6 B5 A5 G#5 A5 .", "E5 . - E5 F5 G#5 A5 .", "D6 . C6 B5 A5 . F5 .", "G#5 A5 B5 . E5 . - .",
+             "F5 G5 A5 . C6 . A5 .", "B5 A5 G5 . D5 . G5 .", "G#5 . B5 . D6 C6 B5 G#5", "A5 . - . E5 A5 C6 E6",
+             "E6 . D6 C6 B5 C6 A5 .", "F5 A5 D6 . C6 B5 A5 .", "B5 . D6 . G5 . B5 .", "C6 B5 C6 D6 E6 . - .",
+             "F6 . E6 D6 C6 . A5 .", "D6 C6 B5 A5 F5 . A5 .", "G#5 A5 B5 C6 B5 . G#5 E5", "A5 . . . - . - ."],
+    lead: "flute", leadVol: 0.052, arp: "01.21.2.", arpInst: "santur", arpVol: 0.02, pad: "strings", padVol: 0.011,
+    drums: { db: "D.D.kTrTD.kTrTkT", rq: "x...X.x.x...X.x.", k: "x..x..x.", df: "x.......x......." }, fill: { db: "D.D.rTrTrTrTrTTT", rq: "x.x.X.x.XxXxXxX." } },
+  // 2 · Sandstorm Saidi (E kurd, saidi 116 BPM): oud menghentak berat, kaman menyahut panjang
+  { bpm: 116, chords: [Lc.Em, Lc.Em, Lc.F, Lc.Em, Lc.Am, Lc.G, Lc.F, Lc.Em, Lc.Em, Lc.Dm, Lc.F, Lc.G, Lc.Am, Lc.F, Lc.G, Lc.Em], bass: "0..00.1.", bassType: "triangle", bassVol: 0.062,
+    melody: ["E5 . F5 G5 - G5 F5 E5", "F5 . E5 D5 E5 . - .", "A5 . G5 F5 - F5 G5 A5", "G5 F5 E5 . E5 . - .",
+             "C6 . B5 A5 B5 . C6 .", "D6 . C6 B5 A5 . G5 .", "A5 G5 F5 . G5 F5 E5 D5", "E5 . - . B4 . E5 .",
+             "B5 . B5 C6 - C6 B5 A5", "A5 . G5 F5 D5 . - .", "F5 G5 A5 . C6 . A5 .", "B5 . A5 G5 D5 . - .",
+             "E6 . D6 C6 B5 . A5 .", "C6 . A5 . F5 . A5 .", "G5 . F5 . D5 . F5 G5", "E5 . . . - . - ."],
+    lead: "oud", leadVol: 0.064, arp: "0.0.1.2.", arpInst: "kaman", arpVol: 0.014, pad: "strings", padVol: 0.011,
+    drums: { db: "D.T..D.TD.D.TkTr", rq: "x.x.X...x.x.X.x.", k: "x....x..", df: "x...x..." }, fill: { db: "D.T..DrTrTrTTTTT", rq: "x.x.X.x.XxXxXxX." } },
+  // 3 · Ishtar Party Night (C ajam, malfuf 3+3+2 126 BPM): pesta festival, seruling & santur berlari
+  { bpm: 126, chords: [Lc.C, Lc.C, Lc.F, Lc.G, Lc.Am, Lc.F, Lc.G, Lc.C, Lc.C, Lc.Am, Lc.F, Lc.G, Lc.F, Lc.Am, Lc.G, Lc.C], bass: "0..1..0.", bassType: "triangle", bassVol: 0.056,
+    melody: ["C6 . G5 . E6 D6 C6 .", "D6 . E6 . G5 . - .", "F6 E6 D6 C6 A5 . C6 .", "B5 C6 D6 . G5 . - .",
+             "A5 . C6 . E6 . D6 C6", "A5 . F5 . A5 C6 D6 .", "B5 . D6 . G6 F6 E6 D6", "C6 . - . G5 A5 B5 .",
+             "C6 E6 G6 . E6 . C6 .", "A5 C6 E6 . C6 . A5 .", "F5 A5 C6 . F6 . E6 D6", "D6 . B5 . G5 . - .",
+             "A5 . C6 . F6 E6 D6 C6", "E6 . C6 . A5 . C6 .", "D6 E6 F6 . D6 . B5 .", "C6 . . . - . - ."],
+    lead: "flute", leadVol: 0.05, arp: "02120212", arpInst: "santur", arpVol: 0.017, pad: "strings", padVol: 0.011,
+    drums: { db: "DrkTrkT.DrkTrkTr", rq: "x..x..x.X..x..x.", k: "x..x..x.", df: "x..x..x." }, fill: { db: "DrkTrkT.rTrTrTTT", rq: "x..x..x.XxXxXxXx" } },
+  // 4 · Oasis Groove (F mayor, ayoub 108 BPM): santai tapi bergoyang — qanun & oud bersahutan
+  { bpm: 108, chords: [Lc.F, Lc.F, Lc.Bb, Lc.C, Lc.Dm, Lc.Bb, Lc.C, Lc.F, Lc.F, Lc.Dm, Lc.Gm, Lc.C, Lc.Bb, Lc.F, Lc.C, Lc.F], bass: "0..0.0.1", bassType: "triangle", bassVol: 0.062,
+    melody: ["F5 . A5 C6 - C6 A5 .", "G5 . A5 . F5 . - .", "Bb5 . D6 . C6 Bb5 A5 G5", "E5 . G5 . C6 . - .",
+             "D6 . C6 A5 - A5 F5 .", "D5 F5 Bb5 . A5 . G5 .", "E5 G5 C6 . Bb5 A5 G5 E5", "F5 . - . C5 F5 A5 .",
+             "C6 . F6 . E6 D6 C6 .", "A5 . D6 . C6 A5 F5 .", "Bb5 . D6 . G5 . Bb5 .", "C6 . E6 . G6 . - .",
+             "F6 . D6 Bb5 - Bb5 D6 .", "C6 A5 F5 . A5 . C6 .", "Bb5 A5 G5 E5 G5 . Bb5 .", "F5 . . . - . - ."],
+    lead: "qanun", leadVol: 0.056, arp: "0.1.0.2.", arpInst: "oud", arpVol: 0.024, pad: "strings", padVol: 0.012,
+    drums: { db: "D..kD.T.D..kD.Tr", rq: "x..xX.x.x..xX.x.", k: "x...x...", df: "x.......x......." }, fill: { db: "D..rD.T.rTrTrTTT", rq: "x..xX.x.XxXxXxX." } },
+  // 5 · Euphrates Fire (D kurd, wahda kilat 136 BPM): darbuka paling panas, seruling & oud balapan
+  { bpm: 136, chords: [Lc.Dm, Lc.Dm, Lc.Eb, Lc.Dm, Lc.Gm, Lc.Cm, Lc.Eb, Lc.Dm, Lc.Dm, Lc.Bb, Lc.Gm, Lc.Eb, Lc.Cm, Lc.Gm, Lc.Eb, Lc.Dm], bass: "0.10.10.", bassType: "triangle", bassVol: 0.056,
+    melody: ["D5 F5 A5 . D6 . A5 F5", "Eb5 . G5 . Bb5 A5 G5 .", "G5 . Bb5 . Eb6 D6 C6 Bb5", "A5 . F5 . D5 . - .",
+             "G5 Bb5 D6 . Bb5 . G5 .", "C6 . Eb6 . D6 C6 Bb5 .", "Bb5 C6 D6 Eb6 D6 C6 Bb5 G5", "A5 . - . D5 Eb5 F5 G5",
+             "A5 A5 D6 . C6 Bb5 A5 .", "Bb5 . F5 . D6 . Bb5 .", "G5 Bb5 D6 . C6 . Bb5 .", "Bb5 . G5 . Eb5 . - .",
+             "C6 Eb6 G6 . F6 Eb6 D6 .", "D6 C6 Bb5 . G5 . Bb5 .", "Bb5 A5 G5 F5 G5 . A5 .", "D5 . . . - . - ."],
+    lead: "flute", leadVol: 0.05, arp: "01210121", arpInst: "oud", arpVol: 0.02, pad: "strings", padVol: 0.009,
     drums: { db: "D.rkT.rkD.rkTkrk", rq: "x.x.X.x.x.x.X.xx", k: "x.x.x.x.", df: "x...x..." }, fill: { db: "DrTrTrTrDrTrTrTT", rq: "xxxxXxxxXxXxXxXx" } },
-  // 6 · Ziggurat Dabke (G hijaz, dabke bergulung 118 BPM): tepuk langkah tari, oud & ney bersahut-sahutan
-  { bpm: 118, chords: [Lc.Gh, Lc.Gh, Lc.Cm, Lc.Gh, Lc.Fm, Lc.Cm, Lc.Ab, Lc.Gh, Lc.Gh, Lc.Cm, Lc.Eb, Lc.Fm, Lc.Ab, Lc.Cm, Lc.Fm, Lc.Gh], bass: "0.0.0..1", bassType: "triangle", bassVol: 0.06,
-    melody: ["G5 Ab5 B5 . C6 . B5 Ab5", "G5 . D5 . G5 . - .", "C6 . D6 Eb6 D6 C6 B5 .", "Ab5 . B5 . G5 . - .",
-             "F5 G5 Ab5 . C6 . Ab5 F5", "Eb5 . G5 . C6 . - .", "Ab5 B5 C6 D6 C6 B5 Ab5 G5", "G5 . . . - . D5 .",
-             "D6 . C6 B5 C6 . Ab5 .", "Eb6 . D6 C6 D6 . B5 .", "C6 . Eb6 . D6 C6 B5 Ab5", "F5 . . . - . . .",
-             "Ab5 . C6 . Eb6 . D6 C6", "G5 . C6 . Eb5 . G5 .", "F5 G5 Ab5 B5 Ab5 . F5 .", "G5 . . . - . . ."],
+  // 6 · Ziggurat Celebration (G hijaz, dabke 118 BPM): tepuk langkah tari, oud & ney bersahut-sahutan
+  { bpm: 118, chords: [Lc.Gh, Lc.Gh, Lc.Cm, Lc.Gh, Lc.Fm, Lc.Cm, Lc.Ab, Lc.Gh, Lc.Gh, Lc.Cm, Lc.Eb, Lc.Fm, Lc.Ab, Lc.Cm, Lc.Fm, Lc.Gh], bass: "0.0.0..1", bassType: "triangle", bassVol: 0.062,
+    melody: ["G5 . B5 . C6 B5 Ab5 G5", "Ab5 . B5 . G5 . - .", "C6 C6 D6 Eb6 - Eb6 D6 C6", "B5 . Ab5 . G5 . - .",
+             "F5 . Ab5 . C6 . Ab5 F5", "G5 . Eb5 . C5 . - .", "Eb5 F5 G5 Ab5 C6 . Ab5 .", "G5 . - . D5 G5 B5 .",
+             "D6 . D6 Eb6 - D6 C6 B5", "C6 . G5 . Eb5 . G5 .", "G5 . Bb5 . Eb6 D6 C6 .", "Ab5 . C6 . F5 . - .",
+             "C6 . Eb6 . Ab5 . C6 .", "Eb6 D6 C6 . G5 . C6 .", "F5 G5 Ab5 B5 C6 . Ab5 .", "G5 . . . - . - ."],
     lead: "oud", leadVol: 0.062, arp: "0.1.2.1.", arpInst: "ney", arpVol: 0.016, pad: "strings", padVol: 0.011,
-    drums: { db: "D.Tk.kTkD.rTk.Tk", rq: "x.x.X.x.x.x.X.x.", k: "x.x...x.", df: "x...x..." }, fill: { db: "D.TkrTrTD.rTrTTT", rq: "x.x.X.x.XxXxXxX." } },
+    drums: { db: "D.TkD.TkD.rTk.TT", rq: "x.x.X.x.x.x.X.x.", k: "x.x...x.", df: "x...x..." }, fill: { db: "D.TkrTrTD.rTrTTT", rq: "x.x.X.x.XxXxXxX." } },
 ];
 // ================================================================ REVISI v20: PEMUTAR LOBBY "STREAMING" (ganti lagu INSTAN)
 // Dulu satu lagu (2–3 menit) di-render UTUH dulu sebelum mulai berbunyi → di HP butuh beberapa detik tiap pindah lagu.
@@ -2254,7 +2319,8 @@ function renderLobbyChunk(i: number, b0: number, b1: number): Promise<AudioBuffe
   try { off = new Off(1, Math.ceil(len * LOBBY_SR), LOBBY_SR); } catch { try { off = new Off(1, Math.ceil(len * ctx.sampleRate), ctx.sampleRate); } catch { return Promise.resolve(null); } }
   const prevCtx = ctx, prevCache = melodyCache;
   try {
-    ctx = off as unknown as AudioContext; introMuteSteps = 32;   // 4 birama intro tanpa perkusi
+    // REVISI v90: intro tanpa perkusi hanya 1 birama (dulu 4) → darbuka langsung masuk
+    ctx = off as unknown as AudioContext; introMuteSteps = 8; drumBoost = LOBBY_DRUM_BOOST;
     const bus = off.createGain();
     // GEMA RUANG: dua delay berumpan-balik + lowpass → kesan aula/lembah yang luas tanpa convolver (ringan)
     const dry = off.createGain(); dry.gain.value = 0.86; bus.connect(dry).connect(off.destination);
@@ -2284,7 +2350,7 @@ function renderLobbyChunk(i: number, b0: number, b1: number): Promise<AudioBuffe
       }
     }
   } catch { return Promise.resolve(null); }
-  finally { ctx = prevCtx; melodyCache = prevCache; introMuteSteps = 0; }
+  finally { ctx = prevCtx; melodyCache = prevCache; introMuteSteps = 0; drumBoost = 1; }
   return off.startRendering().catch(() => null);
 }
 function getFirstChunk(i: number): Promise<AudioBuffer | null> {
