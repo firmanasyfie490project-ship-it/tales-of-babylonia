@@ -1505,7 +1505,7 @@ export function Hud() {
     </div>
   );
 }
-/** REVISI v84: 10 tombol kecil formasi Gate of Babylon (pasif Perisai Babylon dihapus).
+/** REVISI v84: 10 tombol kecil formasi Gate of Babylon (pasif Perisai Babylon dihapus). REVISI v86: tombol berwarna EMAS.
  *  Posisi dari ARS_PAD (diuji tidak bertabrakan dengan E/Q/R/T/F/Dash/Serang). Tombol ULTIMATE Legiun sedikit lebih besar. */
 function GilArsPad({ cds, onCast }: { cds: number[]; onCast: (i: number) => void }) {
   return (
@@ -1529,7 +1529,7 @@ function GilArsPad({ cds, onCast }: { cds: number[]; onCast: (i: number) => void
             }}
             onContextMenu={(e) => e.preventDefault()}
             style={{ right: `${r.right}rem`, bottom: `${r.bottom}rem`, width: `${r.size}rem`, height: `${r.size}rem` }}
-            className={`pointer-events-auto absolute flex touch-none flex-col items-center justify-center overflow-hidden rounded-full border-2 bg-ink/55 text-[#ffe9a8] shadow-lg backdrop-blur-sm transition-transform active:scale-90 ${ult ? "border-[#ffe08a] shadow-[0_0_10px_rgba(255,214,102,0.7)]" : "border-[#f4c95d]/85"}`}
+            className={`pointer-events-auto absolute flex touch-none flex-col items-center justify-center overflow-hidden rounded-full border-2 border-[#fff1b8] bg-[radial-gradient(circle_at_35%_28%,#fff6c9_0%,#ffd86b_32%,#e0a526_68%,#8a5a0c_100%)] text-[#3a2200] shadow-[0_0_9px_rgba(255,200,70,0.75),inset_0_-2px_4px_rgba(90,50,0,0.45)] transition-transform active:scale-90 ${ult ? "shadow-[0_0_14px_rgba(255,214,102,0.95),inset_0_-2px_4px_rgba(90,50,0,0.45)]" : ""}`}
           >
             <span className="text-[13px] leading-none font-black">{def.key}</span>
             <span className="mt-0.5 text-[6.5px] leading-none font-bold tracking-tight">{def.short}</span>
