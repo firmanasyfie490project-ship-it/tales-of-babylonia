@@ -1847,7 +1847,7 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
   if (c.mode === "sit" && c.dine) return c.punish || c.trans ? [] : dineOptions(c.dine, c.gold);
   const o = civicOptionsBase(c, x, z);
   if (c.mode === "walk" && !c.home && !c.punish && !c.work && !c.trans && !c.wanted && dineSeatNear(x, z) >= 0)
-    o.unshift({ id: "dine:sit", label: "DUDUK DI MEJA KEDAI" });
+    o.unshift({ id: "dine:sit", label: dineSeats()[dineSeatNear(x, z)]?.vip ? "DUDUK DI KURSI KEHORMATAN FIRMAN" : "DUDUK DI MEJA KEDAI" });
   return o;
 }
 function civicOptionsBase(c: CivicState, x: number, z: number): CivicOption[] {
@@ -2323,7 +2323,7 @@ function dineAct(c: CivicState, id: string, x: number, z: number): string | null
     c.tpFrom = null;
     c.tp = { x: S.x, z: S.z, y: DINE.seatY, yaw: S.yaw };
     c.dine = { seat: i, phase: "call", t: 0, dish: 0 };
-    return "FIRMAN DUDUK DI KEDAI — PELAYAN SEGERA DATANG";
+    return S.vip ? "KURSI KEHORMATAN FIRMAN — HIDANGAN PEMBUKA SUDAH TERSAJI, PELAYAN SEGERA DATANG" : "FIRMAN DUDUK DI KEDAI — PELAYAN SEGERA DATANG";
   }
   const d = c.dine;
   if (!d) return null;
