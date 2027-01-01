@@ -28,6 +28,28 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
 const ease = (k: number) => 1 - (1 - k) * (1 - k);
+// REVISI v91: rantai Enkidu MULUS — basis tegak lurus garis rantai + titik bergelombang (gelombang berjalan yang meredam
+//  di kedua ujung) dan titik Catmull-Rom untuk jejak Taring Enkidu. Semua vektor dipakai ulang (tanpa alokasi per frame).
+const _wA = new THREE.Vector3(), _wB = new THREE.Vector3(), _cr = new THREE.Vector3();
+const _bs = { sx: 1, sy: 0, sz: 0, ux: 0, uy: 1, uz: 0 };
+function chainBasis(dx: number, dy: number, dz: number) {
+  const l = Math.hypot(dx, dy, dz) || 1, h = Math.hypot(dx, dz);
+  let sx = 1, sz = 0;
+  if (h > 1e-4) { sx = -dz / h; sz = dx / h; }
+  _bs.sx = sx; _bs.sy = 0; _bs.sz = sz;
+  // up = side × dir (ternormalisasi)
+  const ux = (0 * dz - sz * dy) / l, uy = (sz * dx - sx * dz) / l, uz = (sx * dy - 0 * dx) / l, ul = Math.hypot(ux, uy, uz) || 1;
+  _bs.ux = ux / ul; _bs.uy = uy / ul; _bs.uz = uz / ul;
+}
+function wavyAt(out: THREE.Vector3, ax: number, ay: number, az: number, dx: number, dy: number, dz: number, u: number, amp: number, ph: number, sag = 0) {
+  const e = Math.sin(Math.min(1, u) * PI), w1 = Math.sin(u * 7.5 - ph) * amp * e, w2 = Math.cos(u * 5.2 - ph * 0.8) * amp * e * 0.6;
+  out.set(ax + dx * u + _bs.sx * w1 + _bs.ux * w2, ay + dy * u + _bs.uy * w2 - sag * e, az + dz * u + _bs.sz * w1 + _bs.uz * w2);
+}
+function catmull(out: THREE.Vector3, p0x: number, p0y: number, p0z: number, p1x: number, p1y: number, p1z: number, p2x: number, p2y: number, p2z: number, p3x: number, p3y: number, p3z: number, u: number) {
+  const u2 = u * u, u3 = u2 * u;
+  const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (3 * b - a - 3 * c + d) * u3);
+  out.set(f(p0x, p1x, p2x, p3x), f(p0y, p1y, p2y, p3y), f(p0z, p1z, p2z, p3z));
+}
 const fxMat = (color: number, opacity = 1, add = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
 
 // particles (1 draw call)
@@ -2619,10 +2641,19 @@ export function createEntities() {
         const len = Math.hypot(dx, dy, dz) + 0.001;
         const N = Math.min(60, Math.max(1, Math.floor(len / GIL_F.linkGap)));
         direction.set(c.px + dx * 2, c.py + dy * 2, c.pz + dz * 2);
+        // REVISI v91: rantai MENCAMBUK saat melesat & saat ditarik (gelombang berjalan yang meredam), lurus tegang saat menjerat
+        const wk = c.k ?? 0, wl = Math.min(1, len / 6);
+        const amp = c.ph === 0 ? 0.62 * Math.pow(1 - wk, 1.4) * wl : c.ph === 2 ? 0.38 * (1 - wk) * wl : 0;
+        const wph = t * 16 + c.px * 1.7 + c.pz * 0.9;
+        if (amp > 0.002) chainBasis(dx, dy, dz);
         for (let i = 0; i < N && nal < ARS_LINK_MAX; i++) {
           const u = (i + 0.5) / N;
-          o.position.set(c.px + dx * u, c.py + dy * u, c.pz + dz * u);
-          o.lookAt(direction); o.rotateY(PI / 2); o.rotateX(i % 2 ? PI / 2 : 0); o.scale.setScalar(1); o.updateMatrix();
+          if (amp > 0.002) {
+            wavyAt(_wA, c.px, c.py, c.pz, dx, dy, dz, u, amp, wph);
+            wavyAt(_wB, c.px, c.py, c.pz, dx, dy, dz, u + 0.5 / N, amp, wph);
+            o.position.copy(_wA); o.lookAt(_wB);
+          } else { o.position.set(c.px + dx * u, c.py + dy * u, c.pz + dz * u); o.lookAt(direction); }
+          o.rotateY(PI / 2); o.rotateX(i % 2 ? PI / 2 : 0); o.scale.setScalar(1); o.updateMatrix();
           arsLinks.setMatrixAt(nal, o.matrix); o.scale.setScalar(1.45); o.updateMatrix(); arsLinkAura.setMatrixAt(nal++, o.matrix);
         }
         // kepala tombak rantai: disembunyikan begitu masuk portal ujung
@@ -2686,8 +2717,12 @@ export function createEntities() {
         if(chainVis<=0.01||el<an.d)continue;
         const dx=an.hx-an.x,dy=an.hy-an.y,dz=an.hz-an.z,len=Math.hypot(dx,dy,dz)||1;
         const spacing=GIL_F.linkGap,N=Math.min(GIL_F.links,Math.floor(len/spacing)+1),slack=chn.caught?0.06:an.miss?0.5:0.3;
-        for(let i=0;i<N&&nl<GIL_R.chains*GIL_F.links;i++){const u=Math.min(1,i*spacing/len),sag=Math.sin(u*PI)*slack;
-          o.position.set(an.x+dx*u,an.y+dy*u-sag,an.z+dz*u);direction.set(an.hx,an.hy,an.hz);o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.45);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
+        // REVISI v91: saat mengejar rantai MELIUK seperti cambuk (gelombang berjalan), tegang lurus begitu menjerat
+        const wAmp=chn.caught?0:(an.miss?0.14:0.42)*Math.min(1,len/5),wPh=t*15+an.a*3;
+        chainBasis(dx,dy,dz);
+        for(let i=0;i<N&&nl<GIL_R.chains*GIL_F.links;i++){const u=Math.min(1,i*spacing/len);
+          wavyAt(_wA,an.x,an.y,an.z,dx,dy,dz,u,wAmp,wPh,slack);wavyAt(_wB,an.x,an.y,an.z,dx,dy,dz,Math.min(1.02,u+spacing/len),wAmp,wPh,slack);
+          o.position.copy(_wA);if(wAmp>0.002)o.lookAt(_wB);else{direction.set(an.hx,an.hy,an.hz);o.lookAt(direction);}o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.45);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
         }
         if(nsp<GIL_R.chains){o.position.set(an.hx,an.hy,an.hz);direction.set(an.hx+dx/len,an.hy+dy/len,an.hz+dz/len);o.lookAt(direction);o.scale.setScalar(1.2);o.updateMatrix();spears.setMatrixAt(nsp++,o.matrix);}
       }
@@ -2780,8 +2815,16 @@ export function createEntities() {
           }
           carry=l-(d-GIL_F.linkGap);
         };
-        for(let i=1;i<n;i++)seg(T[i*3-3]!,T[i*3-2]!,T[i*3-1]!,T[i*3]!,T[i*3+1]!,T[i*3+2]!);
-        seg(T[n*3-3]!,T[n*3-2]!,T[n*3-1]!,f.hx,f.hy,f.hz);
+        // REVISI v91: jejak dihaluskan kurva Catmull-Rom (3 sub-titik per ruas) → rantai meliuk mulus, tidak patah-patah
+        const P=(k:number,c:0|1|2)=>k>=n?(c===0?f.hx:c===1?f.hy:f.hz):T[Math.max(0,k)*3+c]!;
+        let qx=P(0,0),qy=P(0,1),qz=P(0,2);
+        for(let k=0;k<n;k++){
+          const a=k-1,b=k,c2=k+1,d=Math.min(n,k+2);
+          for(let j=1;j<=3;j++){
+            catmull(_cr,P(a,0),P(a,1),P(a,2),P(b,0),P(b,1),P(b,2),P(c2,0),P(c2,1),P(c2,2),P(d,0),P(d,1),P(d,2),j/3);
+            seg(qx,qy,qz,_cr.x,_cr.y,_cr.z);qx=_cr.x;qy=_cr.y;qz=_cr.z;
+          }
+        }
         // tombak kepala menghadap arah gerak (jejak terakhir → kepala)
         if(nas<ARS_CH_MAX){
           const lx=T[n*3-3]!,ly=T[n*3-2]!,lz=T[n*3-1]!;
