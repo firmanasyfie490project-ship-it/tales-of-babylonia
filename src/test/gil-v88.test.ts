@@ -65,8 +65,8 @@ describe("REVISI v88 Gilgamesh", () => {
     expect(far).toBeGreaterThan(26);
     expect(e.hp).toBeLessThan(hp0);
   });
-  it("Taring Enkidu: 4 portal, rantai mengejar musuh di ujung arena, menusuk & menjerat, jejaknya meliuk", () => {
-    expect(fangPortals(0, 0, 0, 0).length).toBe(4);
+  it("Taring Enkidu: 8 portal, rantai mengejar musuh di ujung arena, menusuk & menjerat, jejaknya meliuk", () => {
+    expect(fangPortals(0, 0, 0, 0).length).toBe(8);
     const { g, input, e } = arena();
     e.z = g.p.z + 30;
     const hp0 = e.hp;
@@ -131,6 +131,50 @@ describe("REVISI v88 Gilgamesh", () => {
       expect(en).toContain(`"${n}"`);
     }
     expect(a).toContain("function hall(");
-    expect(a).toContain("function choir(");
+    // REVISI v89: suara Ea = petir, dentuman beruntun & angin topan
+    for (const f of ["function thunderStrike(", "function blast(", "function blasts(", "function gale("]) expect(a).toContain(f);
+  });
+});
+describe("REVISI v89 Gilgamesh", () => {
+  it("Busur Punggung: portal renggang (tidak berdempetan)", () => {
+    const gates = arsGates(arsPlan("halo", ctx()).shots);
+    let dmin = Infinity;
+    for (let i = 0; i < gates.length; i++)
+      for (let j = i + 1; j < gates.length; j++) {
+        const a = gates[i]!, b = gates[j]!;
+        dmin = Math.min(dmin, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+      }
+    // diameter portal = 2 × 1,1 × skala → harus ada celah di antara portal
+    expect(dmin).toBeGreaterThan(2 * 1.1 * GIL_ARS.halo.gs + 0.3);
+  });
+  it("Taring Enkidu: 8 portal simetris & berjarak, portal diam (arah hadap tetap)", () => {
+    const P = fangPortals(0, 0, 0, 0);
+    let dmin = Infinity;
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) dmin = Math.min(dmin, Math.hypot(P[i]!.x - P[j]!.x, P[i]!.y - P[j]!.y, P[i]!.z - P[j]!.z));
+    expect(dmin).toBeGreaterThan(2.1);
+    const { g, input } = arena();
+    input.gob = idx("orbit");
+    step(g, input, 1 / 60);
+    input.gob = -1;
+    run(g, input, 0.6);
+    const a = (g.gilArsPortals ?? []).map((q) => [q.x, q.y, q.z, q.tx, q.ty, q.tz].join());
+    run(g, input, 1.5);
+    const b = (g.gilArsPortals ?? []).map((q) => [q.x, q.y, q.z, q.tx, q.ty, q.tz].join());
+    expect(a.length).toBe(8);
+    expect(b).toEqual(a);
+  });
+  it("Gerbang Pemburu: kubah portal penuh di sekeliling musuh & tombak memusat", () => {
+    const { g, input, e } = arena();
+    input.gob = idx("wings");
+    step(g, input, 1 / 60);
+    input.gob = -1;
+    run(g, input, 1.4);
+    const gates = g.gilArs?.gates ?? [];
+    expect(gates.length).toBe(GIL_ARS.wings.n);
+    const q4 = new Set(gates.map((q) => `${q.x > e.x ? 1 : 0}${q.z > e.z ? 1 : 0}`));
+    expect(q4.size).toBe(4);
+    const hp0 = e.hp;
+    run(g, input, 2);
+    expect(e.hp).toBeLessThan(hp0);
   });
 });
