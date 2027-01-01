@@ -121,9 +121,9 @@ export const GIL_ARS = {
     boomDmg: 36000,
   },
   /** Lorong Langit: portal di langit berjejer mengejar musuh, menghujam ke bawah */
-  /** REVISI v87: tiap portal 2 senjata (hujaman kedua menyusul `dbl` dtk), portal bertahan `hold`, portal terakhir
-   *  menjatuhkan PEDANG RAKSASA (`bigS`) yang meledak `bigR` */
-  corridor: { n: 14, h: 8.5, iv: 0.15, sp: 15, op: 0.3, dmg: 2400, hr: 2.4, speed: 66, s: 1.6, dbl: 0.14, hold: 0.45, bigS: 3.2, bigR: 5.5, bigDmg: 16000 },
+  /** REVISI v90: tiap portal hanya SATU senjata (tanpa hujaman kedua & tanpa pedang raksasa yang meledak di akhir).
+   *  Portal dinaikkan (h 8,5 → 13 m) & senjatanya lebih panjang (s 1,6 → 2,1) sehingga lintasan jatuhnya lebih jauh. */
+  corridor: { n: 14, h: 13, iv: 0.15, sp: 15, op: 0.3, dmg: 3400, hr: 2.5, speed: 62, s: 2.1, hold: 0.45 },
   /** Gatling Belati: 6 portal kecil pada laras berputar di depan dada */
   aegis: {
     n: 6,
@@ -144,13 +144,13 @@ export const GIL_ARS = {
   /** REVISI v88: TARING ENKIDU — 4 portal di punggung; tiap portal melepas rantai Enkidu bertombak yang MENGEJAR musuh
    *  sangat jauh (`range`) sambil meliuk (kecepatan sp0 → sp1, belok `turn`), MENUSUK (`dmg`) & melilit sasaran `hold` dtk,
    *  ditarik kembali (`back` m/dtk) lalu berburu lagi (`rounds` kali per portal). `fly` = batas lama mengejar. */
-  orbit: { n: 8, rounds: 2, dur: 11, open: 0.45, sp0: 26, sp1: 66, acc: 55, turn: 6.5, wig: 0.9, range: 90, fly: 3.4, hold: 1.35, back: 90, dmg: 3600, hitR: 0.9, gap: 0.12, ps: 0.8 },
+  orbit: { n: 8, rounds: 2, dur: 11, open: 0.45, sp0: 26, sp1: 66, acc: 55, turn: 6.5, wig: 0.9, range: 90, fly: 3.4, hold: 1.35, back: 90, dmg: 3600, hitR: 0.9, gap: 0.12, ps: 1.05 },
   /** Semburan Tanah: portal tanah berjejer mengejar musuh, tombak melesat ke atas lalu hilang */
   /** REVISI v87: tombak melesat TINGGI ke langit (`top` m) lalu lenyap; damage + knock-up terjadi saat tombak keluar dari tanah */
   /** REVISI v88: portal tanah berjejer MENGEJAR; tiap portal menyemburkan KIPAS 3 tombak (tengah tegak + 2 miring `fan` rad).
    *  Begitu mencapai musuh (`reach` m, minimal `minN` portal) muncul LINGKAR `ring` portal di kaki musuh yang menembakkan
    *  tombak MENYILANG menembus badannya, lalu TOMBAK RAKSASA dari portal besar di bawahnya melambungkan & MELEDAK. */
-  erupt: { n: 12, iv: 0.07, sp: 30, op: 0.16, top: 30, dmg: 2600, hr: 2.1, spd: 58, s: 1.9, kup: 4.5, kupT: 1.0, stuck: 0.05, fan: 0.38, sideS: 1.35, reach: 1.6, minN: 4, ring: 8, ringR: 3.3, ringAt: 0.3, ringIv: 0.035, ringDmg: 1800, ringS: 1.6, ringSp: 46, bigAt: 0.78, bigS: 3.6, bigDmg: 20000, bigR: 6, bigKup: 7, bigTop: 26, bigSp: 44 },
+  erupt: { n: 12, iv: 0.07, sp: 30, op: 0.16, top: 30, dmg: 3000, hr: 2.1, spd: 58, s: 1.9, kup: 4.5, kupT: 1.0, stuck: 0.05, fan: 0.38, sideS: 1.35, reach: 1.6, minN: 4, ring: 8, ringR: 3.3, ringAt: 0.3, ringIv: 0.035, ringDmg: 1800, ringS: 1.6, ringSp: 46, bigAt: 0.78, bigS: 3.6, bigDmg: 20000, bigR: 6, bigKup: 7, bigTop: 26, bigSp: 44 },
   /** Fokus Bintang: portal tinggi, tombak besar keluar bersamaan */
   focus: { n: 10, r: 3.4, ahead: 1.2, y: 8.6, t0: 0.5, unfold: 0.06, fire: 1.35, flight: 0.5, s: 1.9, dmg: 2600, hr: 2, boomR: 9, boomDmg: 34000, vanish: 0.16 },
   /** Rantai Enkidu: seperti rantai Firman — musuh dapat rantai, boss 5 rantai, sisanya menancap di tanah */
@@ -160,7 +160,8 @@ export const GIL_ARS = {
    *  punya sasaran (mengurung area musuh). */
   legion: { chains: 20, range: 30, pose: 3.6, r0: 4.5, r1: 7.5, h0: 5.5, h1: 8.5, upY: 7.5, miss0: 4.5, miss1: 10, stag: 0.03, hold: 2.6, holdMiss: 1.2, dmg: 1200, boss: 4 },
   /** rantai Enkidu dari portal acak (atas/bawah berselang-seling) */
-  chain: { fly: 0.5, hold: 1.15, back: 0.32, dmg: 650, far: 8.5, hi0: 5.0, hi1: 7.4, lo0: 0.9, lo1: 1.6, gap: 0.08 },
+  /** REVISI v90: `ps` = skala portal rantai Enkidu (dulu 0,72 — diperbesar agar serasi dengan tebal rantai) */
+  chain: { ps: 0.98, fly: 0.5, hold: 1.15, back: 0.32, dmg: 650, far: 8.5, hi0: 5.0, hi1: 7.4, lo0: 0.9, lo1: 1.6, gap: 0.08 },
 };
 
 export interface ArsShot {
@@ -212,6 +213,8 @@ export interface ArsShot {
   lz?: number;
   /** REVISI v89: skala PORTAL (bawaan = s) — portal boleh lebih kecil dari senjatanya agar tidak berdempetan */
   gs?: number;
+  /** REVISI v90: nyala API menyembur dari ujung tombak (Semburan Tanah) */
+  fire?: boolean;
   fired?: boolean;
 }
 /** Satu portal formasi (gabungan semua tembakan dari posisi yang sama). Waktu dalam dtk sejak jurus. */
@@ -790,6 +793,8 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
       stuck: E.stuck,
       // REVISI v87: tombak melesat TINGGI ke langit; damage + knock-up terjadi saat tombak keluar dari tanah
       launch: true,
+      // REVISI v90: satu tombak per portal, ujungnya menyemburkan nyala api
+      fire: true,
     };
   }
   const C = GIL_ARS.corridor;
@@ -813,6 +818,7 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
     s: C.s,
     sp: C.speed,
     hold: C.hold,
+    slam: true,
   };
 }
 
@@ -869,25 +875,6 @@ export function fangPortals(x: number, y0: number, z: number, yaw: number) {
     tz: z + fz * 20 + rz * u! * 1.4,
   }));
 }
-/** REVISI v88: 2 tombak samping KIPAS Semburan Tanah dari portal yang sama (hanya visual) — miring ke kiri & kanan jalur */
-export function eruptFan(q: ArsShot, yaw: number): ArsShot[] {
-  const E = GIL_ARS.erupt,
-    px = Math.cos(yaw),
-    pz = -Math.sin(yaw),
-    off = Math.tan(E.fan) * E.top * 0.85;
-  const { kup: _kup, ...base } = q;
-  void _kup;
-  return [-1, 1].map((sd) => ({
-    ...base,
-    tx: q.px + px * off * sd,
-    ty: q.py + E.top * 0.85,
-    tz: q.pz + pz * off * sd,
-    s: E.sideS,
-    v: 7,
-    vis: true,
-    d: 0,
-  }));
-}
 /** REVISI v88: PUNCAK Semburan Tanah di kaki musuh (x,z): lingkar portal tanah menembakkan tombak MENYILANG menembus
  *  badan musuh (tinggi `ty`), lalu TOMBAK RAKSASA dari portal besar tepat di bawahnya melambungkan & meledak. `t0` = waktu mulai. */
 export function eruptFinale(x: number, y0: number, z: number, ty: number, t0: number, rnd: () => number): ArsShot[] {
@@ -920,6 +907,7 @@ export function eruptFinale(x: number, y0: number, z: number, ty: number, t0: nu
       stuck: E.stuck,
       hold: 0.25,
       launch: true,
+      fire: true,
       lx: x,
       lz: z,
     });
@@ -947,6 +935,7 @@ export function eruptFinale(x: number, y0: number, z: number, ty: number, t0: nu
     kup: E.bigKup,
     boom: { r: E.bigR, d: E.bigDmg },
     launch: true,
+    fire: true,
   });
   return out;
 }
