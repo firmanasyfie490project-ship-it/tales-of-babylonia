@@ -173,7 +173,8 @@ export function createEaSkillFx() {
           // titik hantaman: gelombang kejut tanah beruntun + kilatan + debu
           if (grow > 0.95) {
             const gx = ex, gz = ez;
-            imps.forEach((m, i) => {
+            // REVISI v83: gelombang cincin merah di tanah ("donat") DIHAPUS atas permintaan — tinggal kilatan & debu
+            if (IMP < 0) imps.forEach((m, i) => {
               const f = (k0 * 2.2 + i / IMP) % 1;
               m.visible = true; m.position.set(gx, 0.12 + i * 0.01, gz); m.scale.setScalar(W * (0.6 + f * 3.2)); impM[i]!.opacity = (1 - f) * (1 - f) * 0.8 * fade;
             });
@@ -210,7 +211,8 @@ export function createEaSkillFx() {
           const R = pt.big ? K.bigR : K.r, t0 = pt.at - K.fall, w = warns[i]!;
           // lingkar peringatan merah sebelum pilar jatuh
           const wk = s.t < pt.at ? sm((s.t - (pt.at - K.fall - 0.45)) / 0.45) : 0;
-          if (wk > 0) { w.visible = true; w.position.set(pt.x, 0.1, pt.z); w.scale.setScalar(R * (0.4 + wk * 0.6)); warnMat[i]!.opacity = 0.75 * wk * (0.75 + Math.sin(t * 20) * 0.25); }
+          // REVISI v83: lingkar peringatan merah ("donat") DIHAPUS — awan petir di atas sudah jadi tanda
+          if (wk > 0 && PIL < 0) { w.visible = true; w.position.set(pt.x, 0.1, pt.z); w.scale.setScalar(R * (0.4 + wk * 0.6)); warnMat[i]!.opacity = 0.75 * wk * (0.75 + Math.sin(t * 20) * 0.25); }
           // awan petir puncak: menggumpal SEBELUM pilar jatuh, mengikuti target, memudar perlahan setelah pilar selesai
           const top = pt.big ? 42 : 36, age0 = s.t - pt.at, life0 = pt.big ? 1.2 : 0.7;
           const capK = sm((s.t - (t0 - 0.7)) / 0.55) * (age0 > 0 ? Math.max(0, 1 - age0 / (life0 + 0.6)) : 1);
@@ -231,8 +233,8 @@ export function createEaSkillFx() {
           if (age >= 0) {
             P.flash.position.set(pt.x, 2, pt.z); P.flash.material.opacity = Math.max(0, 1 - age * 2.5) * (pt.big ? 1 : 0.7); P.flash.scale.setScalar(R * (pt.big ? 5 : 3.5));
             const cr = craters[i]!, ck = Math.max(0, 1 - age / (pt.big ? 2.6 : 1.6));
-            if (ck > 0) { cr.visible = true; cr.position.set(pt.x, 0.09, pt.z); cr.scale.setScalar(R * (pt.big ? 1.3 : 1.05)); craterMat[i]!.opacity = 0.55 * ck * (0.8 + Math.sin(t * 14 + i) * 0.2); }
-            const rk = Math.min(1, age / (pt.big ? 0.7 : 0.45)); P.ring.visible = rk < 1; P.ring.position.set(pt.x, 0.14, pt.z); P.ring.scale.setScalar(R * (0.6 + rk * (pt.big ? 3 : 2))); P.ringM.opacity = (1 - rk) * 0.8;
+            if (ck > 0 && PIL < 0) { cr.visible = true; cr.position.set(pt.x, 0.09, pt.z); cr.scale.setScalar(R * (pt.big ? 1.3 : 1.05)); craterMat[i]!.opacity = 0.55 * ck * (0.8 + Math.sin(t * 14 + i) * 0.2); }
+            const rk = Math.min(1, age / (pt.big ? 0.7 : 0.45)); P.ring.visible = false; P.ring.position.set(pt.x, 0.14, pt.z); P.ring.scale.setScalar(R * (0.6 + rk * (pt.big ? 3 : 2))); P.ringM.opacity = (1 - rk) * 0.8;
             if (age < 0.05 + dt) {
               for (let b = 0; b < (pt.big ? 8 : 3); b++) { const a = Math.random() * TAU, r1 = R * (1.2 + Math.random() * 1.6); (b % 2 ? black : red).strike(pt.x, 0.4, pt.z, pt.x + Math.cos(a) * r1, 0.15, pt.z + Math.sin(a) * r1, pt.big ? 0.8 : 0.45, 0.3, 2, 0.14); }
               red.strike(pt.x + (Math.random() - 0.5) * 3, top, pt.z + (Math.random() - 0.5) * 3, pt.x, 0, pt.z, pt.big ? 1.4 : 0.8, 0.3, 3, 0.12);
