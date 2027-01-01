@@ -281,6 +281,11 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
   ];
   const duel = p.mode === "duel";
   const enk = p.foe === ENKIDU_BOSS;
+  // REVISI v92: MODE AI untuk SEMUA hero — pilih hero yang bertarung otomatis melawan Enkidu
+  const locked = useHud((st) => st.locked);
+  const aiHero = p.autoHero ?? 4;
+  const aiName = HEROES[aiHero]?.name ?? "Gilgamesh";
+  const aiShort = aiHero === 4 ? "GIL" : aiName.split(" ").pop()!.toUpperCase().slice(0, 8);
   const sec = "mb-1 text-[9px] font-bold tracking-wider text-primary-foreground/60 uppercase";
   return (
     <div className="boss-panel pointer-events-auto absolute z-40 flex flex-col items-end gap-1">
@@ -293,7 +298,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
             className={`flex h-7 items-center gap-1 rounded-lg border px-2 font-display text-[9px] font-black tracking-wider shadow-md active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/60 to-[#ffd257]/40 text-white" : "border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-600/30 text-[#ffe9a8]"}`}
           >
             <Swords className="size-3" />
-            {L(p.auto ? "STOP AI" : "AI GIL vs ENKIDU")}
+            {p.auto ? L("STOP AI") : `AI ${aiShort} vs ENKIDU`}
           </button>
         )}
         <button
@@ -336,11 +341,27 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
                 onClick={() => practiceAuto(!p.auto)}
                 className={`rounded-md border py-1.5 font-display text-[10px] font-black tracking-wider active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/40 to-[#ffd257]/30 text-white" : "border-[#ffd257]/60 bg-linear-to-r from-[#ffd257]/15 to-emerald-500/15 text-[#ffe9a8]"}`}
               >
-                {L(p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU")}
+                {p.auto ? `■ ${L("HENTIKAN AI")} ${aiName.toUpperCase()} vs ENKIDU` : `▶ AI ${aiName.toUpperCase()} vs ENKIDU`}
               </button>
-              {!p.gil && !p.auto && (
+              <p className={sec}>{L("HERO AI")}</p>
+              <div className="grid grid-cols-3 gap-1">
+                {HEROES.map((hd, i) =>
+                  locked[i] ? null : (
+                    <button
+                      key={hd.name}
+                      type="button"
+                      aria-pressed={aiHero === i}
+                      onClick={() => practiceAuto(!!p.auto, i)}
+                      className={`truncate rounded-md border px-1 py-1 text-[9px] font-bold active:scale-95 ${aiHero === i ? "border-[#ffd257] bg-[#ffd257]/25 text-[#ffe9a8]" : "border-primary-foreground/20 bg-primary-foreground/5 text-primary-foreground/80"}`}
+                    >
+                      {hd.name}
+                    </button>
+                  ),
+                )}
+              </div>
+              {!p.auto && (
                 <p className="text-center text-[8px] leading-tight text-primary-foreground/60">
-                  {L("Gilgamesh otomatis masuk party saat mode AI dinyalakan.")}
+                  {L("Hero pilihan otomatis masuk party saat mode AI dinyalakan.")}
                 </p>
               )}
               {p.gil && p.canClash && !p.auto && (
