@@ -197,6 +197,28 @@ function beastRoar(dur: number, vol: number, f0: number, f1: number, delay = 0) 
   nz({ dur: dur * 1.05, vol: vol * 0.55, type: "bandpass", f: 950, f2: 480, q: 1.2, delay, att: 0.05, rel: dur * 0.6, trem: 33, depth: 0.45 });
   tone(42, dur, "sine", vol * 1.4, 30, delay);
 }
+
+// REVISI v82: SFX GILGAMESH DIPERBAGUS — lapisan "logam kerajaan" (parsial inharmonik seperti bilah emas/perunggu
+//  yang berdering), desir senjata lebih tebal, dentum bass bersih & kilau portal emas. Semua tetap sintesis WebAudio.
+/** dering logam emas: parsial inharmonik (rasio bilah logam) yang meluruh beda-beda */
+function metalRing(f0: number, vol: number, dur: number, delay = 0) {
+  [1, 2.76, 5.4, 8.93].forEach((r, i) => tone(f0 * r, dur * (1 - i * 0.18), "sine", vol / (1 + i * 0.9), f0 * r * 0.996, delay + i * 0.004));
+}
+/** kilau portal Gate of Babylon: arpeggio emas pentatonik naik + desis cahaya */
+function goldShimmer(vol: number, delay = 0, n = 5) {
+  const sc = [1046.5, 1174.7, 1568, 1760, 2093, 2349, 3136];
+  for (let i = 0; i < n; i++) tone(sc[i % sc.length]!, 0.42, "sine", vol, sc[i % sc.length]! * 1.003, delay + i * 0.028);
+  nz({ dur: 0.4, vol: vol * 1.8, type: "highpass", f: 5200, f2: 9000, q: 0.7, att: 0.04, rel: 0.3, delay });
+}
+/** desir senjata membelah udara */
+function swish(vol: number, f: number, f2: number, dur: number, delay = 0) {
+  nz({ dur, vol, type: "bandpass", f, f2, q: 1.6, att: dur * 0.35, rel: dur * 0.55, delay });
+  nz({ dur: dur * 0.8, vol: vol * 0.4, type: "highpass", f: f2 * 0.6, f2: f2, q: 0.7, att: dur * 0.3, delay });
+}
+/** dentum bass bersih (tanpa klik) */
+function gThump(f: number, vol: number, dur: number, delay = 0) {
+  voice({ f, f2: f * 0.45, dur, type: "sine", vol, ff: 320, att: 0.004, rel: dur * 0.8, delay });
+}
 const SOUNDS: Record<string, () => void> = {
   // ===== REVISI AUDIO: suara khas skill & ultimate hero =====
   // Anastasya — es kristal: denting kristal tinggi + retakan es + desir dingin
@@ -212,24 +234,24 @@ const SOUNDS: Record<string, () => void> = {
   pierro_e: () => { noise(0.08, 0.35, "highpass", 2500, 6000, 1); noise(0.9, 0.3, "lowpass", 1400, 120, 1, 0.04); tone(80, 0.8, "sine", 0.35, 35, 0.03); },
   pierro_q: () => { noise(0.1, 0.4, "highpass", 2000, 7000, 1); noise(0.1, 0.35, "highpass", 2500, 6000, 1, 0.35); noise(2.2, 0.4, "lowpass", 1200, 50, 1, 0.08); tone(60, 2.0, "sine", 0.5, 24, 0.08); tone(1200, 0.3, "sawtooth", 0.04, 200, 0.05); },
   // Gilgamesh — percikan senjata Gate of Babylon: denting logam beruntun + desing portal
-  gil_e: () => { [523, 784, 1175, 1568].forEach((f, i) => tone(f, 0.6, "sine", 0.05, f * 1.5, i * 0.03)); nz({ dur: 0.8, vol: 0.12, type: "bandpass", f: 900, f2: 6000, q: 1.6, att: 0.15 }); voice({ f: 98, f2: 196, dur: 0.7, type: "triangle", vol: 0.16, ff: 1400, att: 0.05 }); },
-  gil_q: () => { voice({ f: 65, f2: 49, dur: 2.0, type: "sine", vol: 0.38, ff: 600, att: 0.01, rel: 1.6 }); [262, 392, 523, 784, 1047, 1568].forEach((f, i) => voice({ f, dur: 1.9 - i * 0.12, type: "sine", vol: 0.05, ff: 5000, att: 0.01, delay: i * 0.05, trem: 5.5, depth: 0.25 })); nz({ dur: 1.6, vol: 0.1, type: "bandpass", f: 3000, f2: 9000, q: 2, att: 0.3 }); zap(10, 1.2, 0.12, 0.1); },
+  gil_e: () => { /* REVISI v82: Gate of Babylon terbuka — dengung kerajaan + kilau emas berlapis */ goldShimmer(0.03, 0, 7); voice({ f: 98, f2: 196, dur: 0.85, type: "triangle", vol: 0.14, ff: 1400, att: 0.06 }); voice({ f: 49, f2: 65, dur: 0.85, type: "sine", vol: 0.24, ff: 240, att: 0.05 }); [392, 587, 784].forEach((f, i) => voice({ f, dur: 0.8, type: "sine", vol: 0.035, ff: 5000, delay: 0.05 + i * 0.04, trem: 6, depth: 0.2 })); nz({ dur: 0.8, vol: 0.1, type: "bandpass", f: 900, f2: 6000, q: 1.6, att: 0.15 }); },
+  gil_q: () => { /* REVISI v82: paduan suara emas megah + gemuruh dunia */ voice({ f: 65, f2: 49, dur: 2.1, type: "sine", vol: 0.4, ff: 600, att: 0.01, rel: 1.6 }); voice({ f: 32.7, dur: 2.1, type: "sine", vol: 0.3, ff: 160, att: 0.1, rel: 1.5 }); [262, 330, 392, 523, 659, 784, 1047, 1568].forEach((f, i) => voice({ f, dur: 2.0 - i * 0.1, type: i % 2 ? "triangle" : "sine", vol: 0.042, ff: 5000, att: 0.05, delay: i * 0.05, trem: 5.5, depth: 0.25, det: i % 2 ? 6 : -6 })); goldShimmer(0.025, 0.3, 7); nz({ dur: 1.7, vol: 0.12, type: "bandpass", f: 3000, f2: 9000, q: 2, att: 0.3 }); thunderRoll(0.18, 1.8, 0.2); zap(10, 1.2, 0.12, 0.1); },
   // Ghost — rintihan hantu (diulang sepanjang ulti)
   ghost_haunt: () => { tone(420, 1.2, "sine", 0.07, 300); tone(436, 1.2, "sine", 0.05, 290, 0.05); tone(630, 1.0, "triangle", 0.025, 420, 0.15); noise(1.2, 0.06, "bandpass", 900, 500, 6); },
   impact: () => { tone(62,.18,"sine",.3,26);noise(.08,.14,"lowpass",1200,160); },
   break: () => { noise(.45,.24,"bandpass",1800,280,2);tone(90,.5,"triangle",.2,32); },
   reaction: () => { tone(1047,.18,"triangle",.1,523);noise(.16,.09,"highpass",2800,800); },
-  gil_shot: () => { nz({ dur: 0.26, vol: 0.18, type: "bandpass", f: 1400, f2: 6500, q: 1.4, att: 0.015, rel: 0.2 }); tone(2400, 0.14, "triangle", 0.04, 1200, 0.02); tone(110, 0.12, "sine", 0.12, 60); },
-  gil_hit: () => { tone(95, 0.28, "sine", 0.34, 38); noise(0.09, 0.2, "lowpass", 3200, 380, 1); [1870, 2950, 4130].forEach((f, i) => tone(f, 0.4 - i * 0.08, "sine", 0.028, f * 0.985, 0.005)); },
+  gil_shot: () => { /* REVISI v82: senjata melesat dari portal — desir tajam + denting emas + dentum kecil */ swish(0.2, 1200, 7000, 0.26); metalRing(1568, 0.03, 0.3, 0.01); tone(2400, 0.12, "triangle", 0.03, 1400, 0.02); gThump(120, 0.14, 0.14); },
+  gil_hit: () => { /* REVISI v82: senjata menghunjam — dentum berat + retak tanah + dering bilah */ gThump(95, 0.38, 0.32); noise(0.1, 0.22, "lowpass", 3400, 360, 1); nz({ dur: 0.35, vol: 0.12, type: "bandpass", f: 700, f2: 180, q: 1, delay: 0.02 }); metalRing(1250, 0.035, 0.45, 0.006); },
   // REVISI v19 Gilgamesh: suara tiap senjata combo Raja Pahlawan + genggam Ea + kunci Enuma Elish terbuka
-  gil_sword: () => { nz({ dur: 0.3, vol: 0.24, type: "bandpass", f: 900, f2: 6200, q: 1.8, att: 0.03, rel: 0.2 }); [1568, 2349].forEach((f, i) => tone(f, 0.32, "sine", 0.04, f * 0.98, 0.05 + i * 0.02)); tone(130, 0.18, "sine", 0.18, 70, 0.05); },
-  gil_spear: () => { nz({ dur: 0.28, vol: 0.26, type: "bandpass", f: 600, f2: 4800, q: 1.2, att: 0.02, rel: 0.16 }); voice({ f: 220, f2: 880, dur: 0.22, type: "sawtooth", vol: 0.05, ff: 3000 }); tone(1318, 0.35, "sine", 0.045, 1318, 0.08); tone(100, 0.2, "sine", 0.22, 50, 0.06); },
-  gil_axe: () => { nz({ dur: 0.35, vol: 0.2, type: "bandpass", f: 400, f2: 1800, q: 1, att: 0.15, rel: 0.1 }); voice({ f: 70, f2: 30, dur: 0.7, type: "sine", vol: 0.5, ff: 500, delay: 0.3, att: 0.005, rel: 0.55 }); noise(0.4, 0.34, "lowpass", 2200, 140, 1, 0.3); noise(0.15, 0.16, "bandpass", 3400, 900, 1.4, 0.3); [659, 988].forEach((f) => tone(f, 0.5, "sine", 0.035, f * 0.98, 0.32)); },
-  gil_keris: () => { nz({ dur: 0.24, vol: 0.2, type: "bandpass", f: 2400, f2: 8000, q: 2.2, att: 0.02, rel: 0.15 }); tone(1175, 0.25, "triangle", 0.045, 2349); tone(3136, 0.2, "sine", 0.02, 3136, 0.06); },
-  gil_bow: () => { voice({ f: 180, f2: 120, dur: 0.25, type: "triangle", vol: 0.16, ff: 1600, att: 0.004 }); nz({ dur: 0.45, vol: 0.18, type: "highpass", f: 2500, f2: 9000, q: 0.8, att: 0.02, delay: 0.04 }); voice({ f: 1760, f2: 880, dur: 0.5, type: "sine", vol: 0.06, ff: 6000, delay: 0.04 }); tone(90, 0.35, "sine", 0.28, 45, 0.05); [1568, 2093, 2637].forEach((f, i) => tone(f, 0.5, "sine", 0.022, f, 0.1 + i * 0.03)); },
+  gil_sword: () => { /* REVISI v82: tebasan pedang emas — desir lebar + dering bilah panjang */ swish(0.26, 800, 6400, 0.3); metalRing(1318, 0.04, 0.42, 0.06); gThump(130, 0.18, 0.2, 0.06); },
+  gil_spear: () => { /* REVISI v82: tusukan tombak — desing naik + dentum tusuk + dering */ swish(0.26, 500, 5200, 0.26); voice({ f: 220, f2: 880, dur: 0.2, type: "triangle", vol: 0.05, ff: 3200 }); metalRing(988, 0.04, 0.4, 0.08); gThump(100, 0.24, 0.22, 0.07); },
+  gil_axe: () => { /* REVISI v82: kapak lompat menghujam — ayunan berat lalu DENTUM tanah + serpihan */ swish(0.2, 350, 1800, 0.35); gThump(70, 0.55, 0.75, 0.3); voice({ f: 40, f2: 28, dur: 0.6, type: "sine", vol: 0.3, ff: 200, att: 0.004, delay: 0.3 }); noise(0.42, 0.34, "lowpass", 2200, 140, 1, 0.3); noise(0.16, 0.16, "bandpass", 3400, 900, 1.4, 0.3); metalRing(659, 0.04, 0.5, 0.32); },
+  gil_keris: () => { /* REVISI v82: tebasan keris naik — desis tipis cepat + denting tinggi bening */ swish(0.2, 2200, 8500, 0.22); tone(1175, 0.24, "triangle", 0.04, 2349); metalRing(2093, 0.028, 0.35, 0.05); },
+  gil_bow: () => { /* REVISI v82: busur emas — tali bergetar, laser emas mendesing, kilau */ voice({ f: 180, f2: 120, dur: 0.25, type: "triangle", vol: 0.16, ff: 1600, att: 0.004 }); nz({ dur: 0.45, vol: 0.18, type: "highpass", f: 2500, f2: 9000, q: 0.8, att: 0.02, delay: 0.04 }); voice({ f: 1760, f2: 880, dur: 0.5, type: "sine", vol: 0.055, ff: 6000, delay: 0.04 }); gThump(90, 0.28, 0.35, 0.05); goldShimmer(0.02, 0.1, 4); },
   gil_grab: () => { voice({ f: 82, f2: 55, dur: 1.0, type: "sawtooth", vol: 0.16, ff: 500, ff2: 220, drive: 2, att: 0.02, rel: 0.7 }); voice({ f: 41, dur: 0.9, type: "sine", vol: 0.36, ff: 300, att: 0.01 }); nz({ dur: 0.7, vol: 0.18, type: "lowpass", f: 1400, f2: 120, att: 0.01 }); [392, 523, 659].forEach((f, i) => tone(f, 0.8, "sine", 0.035, f, i * 0.05)); },
   gil_unlock: () => { noise(0.1, 0.28, "bandpass", 3400, 900, 2); voice({ f: 98, f2: 65, dur: 1.4, type: "sine", vol: 0.42, ff: 500, att: 0.005, rel: 1.1 }); [523, 784, 1046, 1568, 2093].forEach((f, i) => voice({ f, dur: 1.2, type: "sine", vol: 0.045, ff: 6000, delay: 0.05 + i * 0.06, trem: 6, depth: 0.3 })); zap(8, 0.6, 0.1, 0.05); },
-  gil_gate: () => { [784, 1175, 1568].forEach((f, i) => tone(f, 0.45, "sine", 0.045, f * 1.4, i * 0.025)); nz({ dur: 0.45, vol: 0.09, type: "bandpass", f: 1600, f2: 7000, q: 2, att: 0.06, rel: 0.3 }); tone(196, 0.35, "triangle", 0.07, 392); },
+  gil_gate: () => { /* REVISI v82: portal emas kecil terbuka — "whum" lembut + kilau */ voice({ f: 196, f2: 392, dur: 0.4, type: "triangle", vol: 0.07, ff: 2200, att: 0.03 }); voice({ f: 65, f2: 98, dur: 0.45, type: "sine", vol: 0.12, ff: 240, att: 0.04 }); goldShimmer(0.028, 0.02, 4); },
   chain: () => { for (let i = 0; i < 12; i++) { const f = 1600 + Math.random() * 2200, d = i * 0.035 + Math.random() * 0.015; noise(0.03, 0.12, "bandpass", f, f * 0.8, 6, d); tone(f * 0.9, 0.07, "triangle", 0.022, f * 0.7, d); } nz({ dur: 0.6, vol: 0.14, type: "bandpass", f: 700, f2: 2600, q: 1.5, att: 0.03 }); voice({ f: 110, f2: 70, dur: 0.5, type: "sawtooth", vol: 0.08, ff: 700, drive: 2 }); },
   ea_spin: () => { voice({ f: 70, f2: 140, dur: 0.85, type: "sawtooth", vol: 0.14, ff: 900, ff2: 2400, drive: 2.5, trem: 24, depth: 0.6, att: 0.03 }); nz({ dur: 0.85, vol: 0.16, type: "bandpass", f: 500, f2: 2600, q: 1.5, trem: 18, trem2: 30, depth: 0.6, att: 0.05 }); voice({ f: 500, f2: 1600, dur: 0.6, type: "sine", vol: 0.03, ff: 4000 }); zap(5, 0.6, 0.08); },
   // Secret Final Boss Gilgamesh
@@ -262,7 +284,7 @@ const SOUNDS: Record<string, () => void> = {
   /** Retakan petir merah pendek (pengganti bunyi "thunder" yang diulang). */
   ea_crack: () => { zap(9, 0.25, 0.14); nz({ dur: 0.6, vol: 0.14, type: "lowpass", f: 900, f2: 120, q: 0.7, delay: 0.03 }); },
   /** Merodach: cabut & terjang — desing suci + hantaman berat. */
-  gil_mero: () => { nz({ dur: 0.5, vol: 0.26, type: "bandpass", f: 700, f2: 5200, q: 1.3, att: 0.02, rel: 0.35 }); [1046, 1568, 2093].forEach((f, i) => voice({ f, dur: 0.7, type: "sine", vol: 0.04, ff: 6000, delay: 0.02 + i * 0.03, trem: 8, depth: 0.3 })); voice({ f: 70, f2: 35, dur: 0.6, type: "sine", vol: 0.34, ff: 300, att: 0.005 }); },
+  gil_mero: () => { /* REVISI v82: Merodach menerjang — raungan bilah + dentum tusuk kritikal */ swish(0.3, 600, 5600, 0.5); [1046, 1568, 2093].forEach((f, i) => voice({ f, dur: 0.7, type: "sine", vol: 0.04, ff: 6000, delay: 0.02 + i * 0.03, trem: 8, depth: 0.3 })); gThump(70, 0.38, 0.6); metalRing(880, 0.04, 0.6, 0.05); },
   // Cryo: high crystal chimes and crisp ice bursts
   ice_shot: () => {
     tone(1900, 0.12, "sine", 0.18, 2600);
@@ -1414,6 +1436,7 @@ function scheduleStep(th: Theme, bus: GainNode, t: number, step: number) {
       const tt = t + h * sd * 0.5;
       if (ln === "rq") drum(bus, "RQ", tt, c === "X");
       else if (th.soft) drum(bus, c === "D" ? "dm" : c === "T" ? "tk" : "ka", tt, false);
+      else if (c === "r") { drum(bus, "KA", tt, false); drum(bus, "KA", tt + sd * 0.25, true); } // REVISI v82: gulungan ka-ka
       else drum(bus, c === "D" ? "DM" : c === "T" ? "TK" : c === "S" ? "SL" : "KA", tt, false);
     }
   }
@@ -1506,68 +1529,67 @@ const Lc = {
 // REVISI v5: akor tambahan untuk maqam hijaz pada G & nahawand pada D
 /** REVISI v22: 7 lagu lobby darbuka ceria. SEMUA berdurasi sama persis (LOBBY_TRACK_SECONDS = 3:00):
  *  jumlah birama tiap lagu disesuaikan dengan tempo-nya (tempo dibulatkan sedikit agar pas 180 dtk). */
+/** REVISI v82: SEMUA 7 LAGU LOBBY DIGANTI TOTAL — lagu lama dihapus (dirasa kurang enak). Tujuh lagu baru yang
+ *  dipimpin DARBUKA BERGULUNG (rolling): doum tebal di ketukan, tek-ka rapat 1/16 + gulungan "r" (ka ganda 1/32) yang
+ *  terus mengalir, riq bergemerincing, daf & bass yang mengunci groove. Melodi orisinal di maqam Timur Tengah.
+ *  Lajur db: D doum · T tek · k ka · S slap · r gulungan (ka-ka cepat) · . diam. */
 const LOBBY_THEMES: Theme[] = [
-  // 0 · DESERT · DARBUKA (request) — Caravan of the Darbuka (D hijaz, irama maqsum): darbuka & riq berderap,
-  //     ostinato oud, qanun & ney bersahutan melintasi bukit pasir di bawah bintang
-  { bpm: 104, chords: [Lc.D, Lc.D, Lc.Eb, Lc.D, Lc.Gm, Lc.Cm, Lc.D, Lc.D, Lc.Bb, Lc.Eb, Lc.D, Lc.Gm, Lc.Cm, Lc.Eb, Lc.D, Lc.D], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
-    melody: ["D5 . Eb5 F#5 G5 . F#5 Eb5", "D5 . . . A4 . D5 .", "Eb5 . F#5 . G5 . A5 Bb5", "A5 . G5 F#5 Eb5 . D5 .",
-             "G5 . A5 Bb5 C6 . Bb5 A5", "G5 . Eb5 . C5 . Eb5 .", "F#5 . G5 A5 G5 F#5 Eb5 .", "D5 . . . - . . .",
-             "Bb5 . A5 . Bb5 C6 D6 .", "C6 . Bb5 . G5 . Eb5 .", "F#5 G5 A5 . D6 . A5 .", "Bb5 . A5 G5 . . D5 .",
-             "C6 . Bb5 A5 G5 . Eb5 .", "G5 . Bb5 . Eb6 . D6 C6", "Bb5 A5 G5 F#5 Eb5 . F#5 .", "D5 . . . - . D5 ."],
-    lead: "qanun", leadVol: 0.058, arp: "0.10.12.", arpInst: "oud", arpVol: 0.026, pad: "strings", padVol: 0.012,
-    drums: { db: "D.T.k.T.D.k.T.k.", rq: "x.x.X.x.x.x.X.x.", k: "x...x..." }, fill: { db: "D.TkTkTkD.TkTkTT", rq: "x.x.X.x.XxXxX.X." } },
-  // 1 · DESERT · DARBUKA — Bazaar of Uruk (A hijaz kar, irama maqsum cepat): oud & qanun berlari, riq bergemerincing,
-  //     darbuka berderap seperti keramaian pasar — REVISI: tidak lagi pelan ala Sufi
-  { bpm: 112, chords: [Lc.A, Lc.A, Lc.Dm, Lc.A, Lc.Gm, Lc.Dm, Lc.A, Lc.A, Lc.F, Lc.Gm, Lc.A, Lc.Dm, Lc.Gm, Lc.Bb, Lc.A, Lc.A], bass: "0.00.0.0", bassType: "triangle", bassVol: 0.055,
-    melody: ["A4 Bb4 C#5 . D5 . C#5 Bb4", "A4 . . E5 . . A4 .", "D5 E5 F5 . A5 . F5 E5", "E5 F5 E5 D5 C#5 . A4 .",
-             "Bb4 . D5 . G5 F5 E5 D5", "F5 . E5 D5 . . A4 .", "C#5 D5 E5 F5 E5 D5 C#5 .", "A4 . . . - . E5 .",
-             "F5 . A5 . C6 . A5 F5", "G5 . Bb5 . D6 . Bb5 G5", "A5 Bb5 A5 G5 F5 E5 C#5 .", "D5 . F5 . A5 . . .",
-             "G5 F5 E5 . D5 . Bb4 .", "D5 . F5 . Bb5 . A5 G5", "F5 E5 D5 C#5 Bb4 . C#5 .", "A4 . . . - . A4 ."],
-    lead: "oud", leadVol: 0.06, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.02, pad: "strings", padVol: 0.01,
-    drums: { db: "D.T.k.T.D.kkT.k.", rq: "x.x.X.x.x.x.X.xx", k: "x...x..." }, fill: { db: "D.TkTkTkD.TkTkTT", rq: "x.x.X.x.XxXxX.X." } },
-  // REVISI v23: lagu 2–6 DITULIS ULANG TOTAL — dulu kelimanya memakai kontur melodi, irama maqsum & susunan yang sama
-  //  dengan Caravan/Bazaar (hanya digeser nada dasarnya) sehingga terdengar "mirip-mirip". Kini tiap lagu punya tangga
-  //  nada, irama darbuka, tempo, instrumen pemimpin & motif melodi sendiri. Semua komposisi orisinal.
-  // 2 · Lantern Souk Shuffle (D miksolidia, irama SAIDI 116 BPM): seruling memantul dengan nada berulang, santur menyahut
-  { bpm: 116, chords: [Lc.D, Lc.D, Lc.C, Lc.D, Lc.G, Lc.C, Lc.D, Lc.D, Lc.D, Lc.G, Lc.C, Lc.D, Lc.C, Lc.G, Lc.C, Lc.D], bass: "0..00.1.", bassType: "triangle", bassVol: 0.055,
-    melody: ["D5 D5 F#5 . A5 . G5 F#5", "E5 . C5 . D5 . - .", "A5 A5 B5 . C6 . B5 A5", "G5 . E5 . F#5 . - .",
-             "D6 . C6 B5 A5 . B5 C6", "B5 A5 G5 . A5 . - .", "F#5 G5 A5 F#5 E5 . C5 .", "D5 . . . - . A4 .",
-             "D5 E5 F#5 . D5 E5 F#5 .", "G5 A5 B5 . G5 A5 B5 .", "C6 . A5 . B5 . G5 .", "A5 . . F#5 . . D5 .",
-             "C6 C6 B5 A5 B5 B5 A5 G5", "A5 A5 G5 F#5 G5 . E5 .", "F#5 . E5 . C5 . E5 .", "D5 . . . - . . ."],
-    lead: "flute", leadVol: 0.055, arp: "01.21.3.", arpInst: "santur", arpVol: 0.02, pad: "strings", padVol: 0.011,
-    drums: { db: "D.T..DD.T.k.T.k.", rq: "x...X...x...X.x." }, fill: { db: "D.T..DD.TkTkTkTk", rq: "x.x.X.x.XxXxX.X." } },
-  // 3 · Euphrates Boat Ride (F mayor, irama MALFUF 3+3+2, 122 BPM): santur mengalir seperti riak, qanun berkilau
-  { bpm: 122, chords: [Lc.F, Lc.F, Lc.Bb, Lc.F, Lc.Dm, Lc.Bb, Lc.C, Lc.F, Lc.Dm, Lc.Bb, Lc.F, Lc.C, Lc.Dm, Lc.Gm, Lc.C, Lc.F], bass: "0..1..0.", bassType: "triangle", bassVol: 0.05,
-    melody: ["C5 F5 A5 . G5 F5 E5 F5", "G5 . C5 . . . - .", "Bb4 D5 F5 . E5 D5 C5 D5", "C5 . A4 . . . - .",
-             "A5 . C6 . Bb5 A5 G5 A5", "F5 . D5 . G5 . - .", "E5 F5 G5 A5 Bb5 . G5 .", "F5 . . . - . C5 .",
-             "D6 . C6 . A5 . F5 .", "Bb5 . A5 . G5 . E5 .", "F5 G5 A5 . C6 . A5 .", "G5 . . . - . . .",
-             "A5 Bb5 C6 . A5 F5 D5 F5", "G5 A5 Bb5 . G5 E5 C5 E5", "F5 . A5 . G5 . E5 .", "F5 . . . - . . ."],
-    lead: "santur", leadVol: 0.06, arp: "0-2-1-2-", arpInst: "qanun", arpVol: 0.018, pad: "strings", padVol: 0.012,
-    drums: { db: "D..T..T.D..T..T.", rq: "x..x..x.X..x..x." }, fill: { db: "D..T..T.DkTkTkTT", rq: "x..x..x.XxXxX.X." } },
-  // 4 · Camel Race Gallop (E kurd, irama AYOUB 128 BPM): oud berderap seperti unta berlomba, nada kembar memacu
-  { bpm: 128, chords: [Lc.Em, Lc.Em, Lc.F, Lc.Em, Lc.Am, Lc.Dm, Lc.F, Lc.Em, Lc.G, Lc.F, Lc.Dm, Lc.Em, Lc.Am, Lc.G, Lc.F, Lc.Em], bass: "0.0.0.1.", bassType: "triangle", bassVol: 0.055,
-    melody: ["E5 E5 F5 E5 G5 . F5 E5", "D5 . E5 . - . B4 .", "E5 E5 F5 E5 A5 . G5 F5", "E5 . . . - . . .",
-             "C6 . B5 A5 B5 . A5 G5", "A5 . G5 F5 G5 . F5 E5", "F5 G5 A5 G5 F5 E5 D5 F5", "E5 . . . - . E5 .",
-             "B5 B5 C6 B5 A5 . G5 .", "A5 A5 B5 A5 G5 . F5 .", "G5 . F5 . E5 . D5 .", "E5 . - . E5 F5 G5 .",
-             "A5 . E5 . A5 . C6 .", "B5 . G5 . B5 . D6 .", "C6 B5 A5 G5 F5 E5 F5 G5", "E5 . . . - . . ."],
-    lead: "oud", leadVol: 0.062, arp: "0.0.1.0.", arpInst: "qanun", arpVol: 0.016, pad: "strings", padVol: 0.009,
-    drums: { db: "D..TD.T.D..TD.T.", rq: "x..xX.x.x..xX.x.", k: "x...x..." }, fill: { db: "D..TD.T.TkTkTkTT", rq: "x..xX.x.XxXxXxX." } },
-  // 5 · Ziggurat Moon Dance (B minor, irama BALADI 98 BPM): biola kaman bernyanyi panjang, oud menari di bawahnya
-  { bpm: 98, chords: [Lc.Bm, Lc.Bm, Lc.D, Lc.A, Lc.G, Lc.Em, Lc.A, Lc.Bm, Lc.Bm, Lc.Em, Lc.D, Lc.A, Lc.G, Lc.D, Lc.A, Lc.Bm], bass: "0.0..1..", bassType: "triangle", bassVol: 0.06,
-    melody: ["F#5 . . E5 F#5 . D5 .", "B4 . . . C#5 D5 E5 .", "F#5 . A5 . G5 F#5 E5 D5", "E5 . . . - . . .",
-             "D5 . . C#5 D5 . B4 .", "G4 . . . A4 B4 C#5 .", "D5 . F#5 . E5 D5 C#5 A4", "B4 . . . - . . .",
-             "B5 . A5 . F#5 . D5 .", "G5 . F#5 . E5 . C#5 .", "D5 E5 F#5 G5 A5 . F#5 .", "E5 . . . - . . .",
-             "B5 A5 G5 F#5 G5 . E5 .", "A5 G5 F#5 E5 F#5 . D5 .", "C#5 D5 E5 . C#5 . A4 .", "B4 . . . - . . ."],
-    lead: "kaman", leadVol: 0.05, arp: "0.1.0.2.", arpInst: "oud", arpVol: 0.024, pad: "strings", padVol: 0.012,
-    drums: { db: "D.D...T.D...T.k.", rq: "x...X.x.x...X.x." }, fill: { db: "D.D...T.DkTkTkTk", rq: "x...X.x.XxXxX.X." } },
-  // 6 · Ishtar Gate Carnival (G miksolidia, irama WAHDA cepat 132 BPM): seruling & santur bersahutan, lompatan nada riang
-  { bpm: 132, chords: [Lc.G, Lc.G, Lc.C, Lc.G, Lc.F, Lc.G, Lc.F, Lc.G, Lc.G, Lc.C, Lc.G, Lc.F, Lc.C, Lc.F, Lc.Dsus, Lc.G], bass: "0.10.10.", bassType: "triangle", bassVol: 0.05,
-    melody: ["G5 . D5 . G5 A5 B5 .", "A5 G5 F5 . D5 . - .", "C6 . G5 . C6 D6 E6 .", "D6 C6 B5 . G5 . - .",
-             "F5 . A5 . C6 . A5 F5", "G5 . B5 . D6 . B5 G5", "A5 B5 C6 B5 A5 G5 F5 A5", "G5 . . . - . D5 .",
-             "B5 B5 . A5 G5 . A5 .", "C6 C6 . B5 A5 . B5 .", "D6 . C6 . B5 . A5 .", "G5 . F5 . D5 . . .",
-             "E5 F5 G5 . C6 . G5 .", "F5 G5 A5 . D6 . A5 .", "B5 A5 G5 F5 E5 . F5 .", "G5 . . . - . . ."],
-    lead: "flute", leadVol: 0.055, arp: "02120212", arpInst: "santur", arpVol: 0.017, pad: "strings", padVol: 0.01,
-    drums: { db: "D.TkT.k.D.TkT.k.", rq: "x.x.X.x.x.x.X.xx", k: "x.......x......." }, fill: { db: "D.TkTkTkD.TkTkTT", rq: "x.x.X.x.XxXxX.X." } },
+  // 0 · Rolling Caravan (D hijaz, maqsum bergulung 108 BPM): oud memimpin riff, qanun menyahut
+  { bpm: 108, chords: [Lc.D, Lc.D, Lc.Gm, Lc.D, Lc.Cm, Lc.Gm, Lc.Eb, Lc.D, Lc.D, Lc.Gm, Lc.Bb, Lc.Eb, Lc.Cm, Lc.Gm, Lc.Eb, Lc.D], bass: "0.00.0.1", bassType: "triangle", bassVol: 0.06,
+    melody: ["D5 Eb5 F#5 . G5 F#5 Eb5 D5", "F#5 . Eb5 . D5 . - .", "G5 A5 Bb5 . A5 G5 F#5 G5", "A5 . . . - . D5 .",
+             "C6 . Bb5 A5 G5 . A5 Bb5", "A5 G5 F#5 . G5 . - .", "Eb5 F#5 G5 A5 Bb5 A5 G5 F#5", "G5 . F#5 Eb5 D5 . - .",
+             "D6 . C6 Bb5 A5 . Bb5 .", "A5 . G5 F#5 G5 . - .", "F#5 G5 A5 Bb5 C6 . Bb5 A5", "G5 . F#5 . Eb5 . D5 .",
+             "G5 G5 A5 . G5 F#5 Eb5 .", "D5 Eb5 F#5 . G5 . A5 .", "Bb5 A5 G5 F#5 Eb5 . F#5 .", "D5 . . . - . . ."],
+    lead: "oud", leadVol: 0.062, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.02, pad: "strings", padVol: 0.011,
+    drums: { db: "D.rTk.TkD.kTrkTk", rq: "x.x.X.x.x.x.X.xx", k: "x...x.x.", df: "x...x..." }, fill: { db: "D.rTrTrTD.rTrTrT", rq: "xxxxXxxxXxXxXxXx" } },
+  // 1 · Uruk Night Groove (A nahawand, baladi bergulung 112 BPM): ney bernyanyi, santur berkilau
+  { bpm: 112, chords: [Lc.Am, Lc.Am, Lc.Dm, Lc.E, Lc.F, Lc.Dm, Lc.E, Lc.Am, Lc.Am, Lc.G, Lc.F, Lc.E, Lc.Dm, Lc.F, Lc.E, Lc.Am], bass: "0.0..00.", bassType: "triangle", bassVol: 0.062,
+    melody: ["E5 . A5 . G#5 A5 B5 .", "C6 B5 A5 . E5 . - .", "D5 F5 A5 . G#5 . F5 E5", "E5 . . . - . E5 .",
+             "F5 G5 A5 . C6 . A5 F5", "D5 . F5 . E5 . D5 .", "B4 C5 D5 E5 F5 E5 D5 C5", "A4 . . . - . E5 .",
+             "A5 . B5 C6 B5 A5 G5 .", "B5 . G5 . D5 . - .", "C6 . A5 . F5 . A5 C6", "B5 . G#5 . E5 . - .",
+             "D6 C6 B5 A5 F5 . A5 .", "C6 B5 A5 G5 F5 . E5 .", "G#5 A5 B5 . G#5 . E5 .", "A5 . . . - . . ."],
+    lead: "ney", leadVol: 0.056, arp: "01.21.2.", arpInst: "santur", arpVol: 0.02, pad: "strings", padVol: 0.012,
+    drums: { db: "D.D.rTk.D.rTkTkr", rq: "x...X.x.x...X.x.", k: "x..x..x.", df: "x.......x......." }, fill: { db: "D.D.rTrTD.rTrTTT", rq: "x.x.X.x.XxXxXxX." } },
+  // 2 · Saidi Sand Stomp (E kurd, saidi bergulung 120 BPM): oud menghentak, kaman menyahut panjang
+  { bpm: 120, chords: [Lc.Em, Lc.Em, Lc.F, Lc.Em, Lc.Am, Lc.G, Lc.F, Lc.Em, Lc.Em, Lc.Dm, Lc.F, Lc.G, Lc.Am, Lc.F, Lc.G, Lc.Em], bass: "0..00.1.", bassType: "triangle", bassVol: 0.062,
+    melody: ["E5 F5 G5 . E5 F5 G5 .", "A5 G5 F5 E5 F5 . - .", "E5 F5 G5 . A5 . C6 B5", "A5 G5 F5 . E5 . - .",
+             "C6 . B5 . A5 . G5 A5", "B5 . A5 G5 F5 . - .", "F5 G5 A5 G5 F5 E5 D5 F5", "E5 . . . - . E5 .",
+             "B5 . A5 B5 C6 . B5 A5", "G5 . F5 . D5 . - .", "A5 . C6 . B5 A5 G5 F5", "G5 . . . - . G5 .",
+             "A5 B5 C6 . D6 . C6 B5", "A5 . F5 . A5 . C6 .", "B5 A5 G5 F5 G5 . F5 .", "E5 . . . - . . ."],
+    lead: "oud", leadVol: 0.064, arp: "0.0.1.2.", arpInst: "kaman", arpVol: 0.014, pad: "strings", padVol: 0.01,
+    drums: { db: "D.T..DrTD.k.TkTr", rq: "x.x.X...x.x.X.x.", k: "x....x..", df: "x...x..." }, fill: { db: "D.T..DrTrTrTrTTT", rq: "x.x.X.x.XxXxXxX." } },
+  // 3 · Ishtar Festival Roll (C ajam, malfuf 3+3+2 bergulung 126 BPM): seruling riang, santur berlari
+  { bpm: 126, chords: [Lc.C, Lc.C, Lc.F, Lc.G, Lc.Am, Lc.F, Lc.G, Lc.C, Lc.C, Lc.F, Lc.Am, Lc.G, Lc.F, Lc.Am, Lc.G, Lc.C], bass: "0..1..0.", bassType: "triangle", bassVol: 0.056,
+    melody: ["G5 . C6 . E6 D6 C6 .", "D6 . B5 . G5 . - .", "A5 . C6 . F6 E6 D6 C6", "B5 . D6 . G5 . - .",
+             "E6 D6 C6 . A5 . C6 .", "F5 . A5 . C6 . A5 .", "G5 A5 B5 C6 D6 . B5 .", "C6 . . . - . G5 .",
+             "E5 G5 C6 . E5 G5 C6 .", "F5 A5 C6 . F5 A5 D6 .", "E6 . D6 . C6 . A5 .", "B5 . . . - . . .",
+             "A5 B5 C6 . F5 . A5 .", "C6 D6 E6 . A5 . C6 .", "D6 C6 B5 A5 G5 . B5 .", "C6 . . . - . . ."],
+    lead: "flute", leadVol: 0.054, arp: "02120212", arpInst: "santur", arpVol: 0.017, pad: "strings", padVol: 0.01,
+    drums: { db: "D.rT.rT.D.rT.rTk", rq: "x..x..x.X..x..x.", k: "x..x..x.", df: "x..x..x." }, fill: { db: "D.rT.rT.rTrTrTTT", rq: "x..x..x.XxXxXxXx" } },
+  // 4 · Palm Oasis Shuffle (F mayor, ayoub bergulung 100 BPM): santai tapi bergoyang — qanun & oud bersahutan
+  { bpm: 100, chords: [Lc.F, Lc.F, Lc.Bb, Lc.C, Lc.Dm, Lc.Bb, Lc.C, Lc.F, Lc.F, Lc.Dm, Lc.Gm, Lc.C, Lc.Bb, Lc.F, Lc.C, Lc.F], bass: "0..0.0..", bassType: "triangle", bassVol: 0.06,
+    melody: ["C5 . F5 . A5 . G5 F5", "G5 . E5 . C5 . - .", "D5 F5 Bb5 . A5 G5 F5 .", "E5 . G5 . C6 . - .",
+             "A5 . D6 . C6 A5 F5 .", "Bb5 . A5 G5 F5 . D5 .", "E5 F5 G5 A5 Bb5 . G5 .", "F5 . . . - . C5 .",
+             "F5 G5 A5 . C6 . A5 .", "D6 . C6 . A5 . F5 .", "G5 A5 Bb5 . D6 . Bb5 .", "C6 . . . - . . .",
+             "D6 C6 Bb5 A5 G5 . F5 .", "A5 G5 F5 . C5 . F5 .", "G5 . E5 . G5 . Bb5 .", "F5 . . . - . . ."],
+    lead: "qanun", leadVol: 0.058, arp: "0.1.0.2.", arpInst: "oud", arpVol: 0.024, pad: "strings", padVol: 0.012,
+    drums: { db: "D..rD.T.D..rD.Tk", rq: "x..xX.x.x..xX.x.", k: "x...x...", df: "x.......x......." }, fill: { db: "D..rD.T.rTrTrTTT", rq: "x..xX.x.XxXxXxX." } },
+  // 5 · Euphrates Drum Fever (D kurd, wahda kilat bergulung 134 BPM): darbuka paling panas, oud & seruling balapan
+  { bpm: 134, chords: [Lc.Dm, Lc.Dm, Lc.Eb, Lc.Dm, Lc.Gm, Lc.Cm, Lc.Eb, Lc.Dm, Lc.Dm, Lc.Bb, Lc.Gm, Lc.Eb, Lc.Cm, Lc.Gm, Lc.Eb, Lc.Dm], bass: "0.10.10.", bassType: "triangle", bassVol: 0.056,
+    melody: ["D5 Eb5 F5 . D5 Eb5 F5 G5", "A5 G5 F5 Eb5 D5 . - .", "G5 A5 Bb5 . G5 A5 Bb5 C6", "D6 C6 Bb5 A5 G5 . - .",
+             "Bb5 . A5 G5 A5 . G5 F5", "Eb5 . G5 . C6 . - .", "F5 G5 A5 Bb5 A5 G5 F5 Eb5", "D5 . . . - . A5 .",
+             "D6 . C6 . Bb5 . A5 .", "Bb5 . F5 . D5 . - .", "G5 . Bb5 . D6 . C6 Bb5", "A5 . G5 . Eb5 . - .",
+             "C6 D6 Eb6 . D6 C6 Bb5 .", "Bb5 C6 D6 . C6 Bb5 A5 .", "G5 F5 Eb5 D5 Eb5 . F5 .", "D5 . . . - . . ."],
+    lead: "flute", leadVol: 0.052, arp: "01210121", arpInst: "oud", arpVol: 0.02, pad: "strings", padVol: 0.009,
+    drums: { db: "D.rkT.rkD.rkTkrk", rq: "x.x.X.x.x.x.X.xx", k: "x.x.x.x.", df: "x...x..." }, fill: { db: "DrTrTrTrDrTrTrTT", rq: "xxxxXxxxXxXxXxXx" } },
+  // 6 · Ziggurat Dabke (G hijaz, dabke bergulung 118 BPM): tepuk langkah tari, oud & ney bersahut-sahutan
+  { bpm: 118, chords: [Lc.Gh, Lc.Gh, Lc.Cm, Lc.Gh, Lc.Fm, Lc.Cm, Lc.Ab, Lc.Gh, Lc.Gh, Lc.Cm, Lc.Eb, Lc.Fm, Lc.Ab, Lc.Cm, Lc.Fm, Lc.Gh], bass: "0.0.0..1", bassType: "triangle", bassVol: 0.06,
+    melody: ["G5 Ab5 B5 . C6 . B5 Ab5", "G5 . D5 . G5 . - .", "C6 . D6 Eb6 D6 C6 B5 .", "Ab5 . B5 . G5 . - .",
+             "F5 G5 Ab5 . C6 . Ab5 F5", "Eb5 . G5 . C6 . - .", "Ab5 B5 C6 D6 C6 B5 Ab5 G5", "G5 . . . - . D5 .",
+             "D6 . C6 B5 C6 . Ab5 .", "Eb6 . D6 C6 D6 . B5 .", "C6 . Eb6 . D6 C6 B5 Ab5", "F5 . . . - . . .",
+             "Ab5 . C6 . Eb6 . D6 C6", "G5 . C6 . Eb5 . G5 .", "F5 G5 Ab5 B5 Ab5 . F5 .", "G5 . . . - . . ."],
+    lead: "oud", leadVol: 0.062, arp: "0.1.2.1.", arpInst: "ney", arpVol: 0.016, pad: "strings", padVol: 0.011,
+    drums: { db: "D.Tk.kTkD.rTk.Tk", rq: "x.x.X.x.x.x.X.x.", k: "x.x...x.", df: "x...x..." }, fill: { db: "D.TkrTrTD.rTrTTT", rq: "x.x.X.x.XxXxXxX." } },
 ];
 // ================================================================ REVISI v20: PEMUTAR LOBBY "STREAMING" (ganti lagu INSTAN)
 // Dulu satu lagu (2–3 menit) di-render UTUH dulu sebelum mulai berbunyi → di HP butuh beberapa detik tiap pindah lagu.
