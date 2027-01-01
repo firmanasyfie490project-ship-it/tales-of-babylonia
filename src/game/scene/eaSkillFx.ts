@@ -51,6 +51,17 @@ export function createEaSkillFx() {
   const muzzle = glowSprite(0xff3018, 6, 0), muzzleCore = glowSprite(0xfff0e0, 2.4, 0), endGlow = glowSprite(0xff2a10, 8, 0);
   root.add(muzzle, muzzleCore, endGlow);
   const shockMat = add(0xffb08a), shock = new THREE.Mesh(new THREE.TorusGeometry(1, 0.04, 6, 96), shockMat); root.add(shock);
+  // REVISI v82 (E LEBIH MEGAH): titik hantaman di ujung laser — 3 gelombang kejut tanah yang berdenyut beruntun,
+  //  kilatan inti putih-merah & debu pasir bergulung; cincin tekanan di sepanjang berkas lebih banyak & lebih jelas.
+  const IMP = 3,
+    impM = Array.from({ length: IMP }, () => add(0xff4a28)),
+    imps = impM.map((m) => { const me = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 72).rotateX(-PI / 2), m); me.visible = false; me.renderOrder = 4; root.add(me); return me; });
+  const impFlash = glowSprite(0xfff0e0, 5, 0); root.add(impFlash);
+  const dustMat = new THREE.SpriteMaterial({ map: glowSprite(0xffffff, 1).material.map, color: 0x5a3a2a, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const DU = 8, dusts = Array.from({ length: DU }, (_, i) => { const sp = new THREE.Sprite(dustMat); sp.visible = false; root.add(sp); return { sp, a: (i / DU) * TAU, ph: i / DU }; });
+  // REVISI v82 (F LEBIH MEGAH): tiap pilar juga meninggalkan kawah retak merah menyala yang memudar + debu bergulung
+  const craterMat = Array.from({ length: 10 }, () => add(0xff2a10)),
+    craters = craterMat.map((m) => { const me = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), m); me.visible = false; me.renderOrder = 2; root.add(me); return me; });
   // ===== F: langit terbelah + pilar
   const glowSrc = glowSprite(0xffffff, 1), glowMap = glowSrc.material.map; glowSrc.material.dispose();
   const cloudMat = new THREE.SpriteMaterial({ map: glowMap, color: 0x10020a, transparent: true, opacity: 0, depthWrite: false, fog: false });
@@ -91,6 +102,8 @@ export function createEaSkillFx() {
     warns.forEach((w) => { w.visible = false; }); pillars.forEach((p) => { p.g.visible = false; hide(p.ls); p.flash.material.opacity = 0; p.ring.visible = false; p.cap.forEach((c) => { c.visible = false; }); });
     hide(sheath); goldRings.count = 0; crownRings.forEach((m) => { m.visible = false; }); goldHalo.material.opacity = 0;
     auraW.material.opacity = auraW2.material.opacity = 0; (auraD.material as THREE.MeshBasicMaterial).opacity = 0; auraRing.visible = false;
+    imps.forEach((m) => { m.visible = false; }); impFlash.material.opacity = 0; dusts.forEach((d) => { d.sp.visible = false; }); dustMat.opacity = 0;
+    craters.forEach((m) => { m.visible = false; });
   };
   return {
     root,
@@ -141,12 +154,12 @@ export function createEaSkillFx() {
             goldRings.count = gn; goldRings.instanceMatrix.needsUpdate = true; (goldRings.material as THREE.MeshBasicMaterial).opacity = 0.5 * fade * (0.8 + Math.sin(t * 15) * 0.2);
           }
           let n = 0;
-          for (let r = 0; r < 4; r++) { // REVISI v20: cincin merah dikurangi (12 → 4) & dibuat samar
-            const f = ((t * 1.8 + r / 4) % 1) * grow;
+          for (let r = 0; r < 7; r++) { // REVISI v82: 7 cincin tekanan mengalir di sepanjang berkas
+            const f = ((t * 1.8 + r / 7) % 1) * grow;
             o.position.set(ox + ax * L3 * f, oy + ay * L3 * f, oz + az * L3 * f); o.lookAt(o.position.x + ax, o.position.y + ay, o.position.z + az); o.rotateZ(t * 9 + r);
             const rr = W * (0.12 + 0.88 * Math.pow(f, 0.55)) * 0.95; o.scale.set(rr, rr, rr); o.updateMatrix(); rings.setMatrixAt(n++, o.matrix);
           }
-          rings.count = n; rings.instanceMatrix.needsUpdate = true; (rings.material as THREE.MeshBasicMaterial).opacity = 0.16 * fade;
+          rings.count = n; rings.instanceMatrix.needsUpdate = true; (rings.material as THREE.MeshBasicMaterial).opacity = 0.3 * fade;
           // REVISI v21: parit merah KOTAK di lantai DIHAPUS — diganti bekas sambaran petir di tanah yang muncul sekilas
           scarMat.opacity = 0;
           groundT -= dt;
@@ -157,6 +170,20 @@ export function createEaSkillFx() {
             (Math.random() < 0.55 ? red : black).strike(gx0, 0.12, gz0, gx0 + Math.sin(ga) * gl, 0.12, gz0 + Math.cos(ga) * gl, 0.28, 0.16, 2, 0.35);
           }
           endGlow.position.set(ex, ey, ez); endGlow.material.opacity = 0.6 * fade * grow; endGlow.scale.setScalar(W * 3);
+          // titik hantaman: gelombang kejut tanah beruntun + kilatan + debu
+          if (grow > 0.95) {
+            const gx = ex, gz = ez;
+            imps.forEach((m, i) => {
+              const f = (k0 * 2.2 + i / IMP) % 1;
+              m.visible = true; m.position.set(gx, 0.12 + i * 0.01, gz); m.scale.setScalar(W * (0.6 + f * 3.2)); impM[i]!.opacity = (1 - f) * (1 - f) * 0.8 * fade;
+            });
+            impFlash.position.set(gx, 1.2, gz); impFlash.material.opacity = (0.55 + Math.sin(t * 40) * 0.2) * fade; impFlash.scale.setScalar(W * 2.2 + Math.sin(t * 25) * 0.6);
+            dustMat.opacity = 0.42 * fade;
+            dusts.forEach((d) => {
+              const f = (k0 * 0.9 + d.ph) % 1, a = d.a + t * 0.8, rr = W * (0.8 + f * 2.4);
+              d.sp.visible = true; d.sp.position.set(gx + Math.cos(a) * rr, 0.6 + f * 3.2, gz + Math.sin(a) * rr); d.sp.scale.setScalar(2.2 + f * 4.5);
+            });
+          }
           const sk = Math.min(1, k0 / 0.45); shock.visible = sk < 1; shock.position.set(ox, oy, oz); shock.lookAt(ox + ax, oy + ay, oz + az); shock.scale.setScalar(0.5 + sk * 12); shockMat.opacity = (1 - sk) * (1 - sk) * 0.85;
           // petir merah & hitam merayap di permukaan berkas
           const sx = -az, sz = ax;
@@ -203,6 +230,8 @@ export function createEaSkillFx() {
           P.ls.forEach((l, j) => { l.me.scale.set(W * l.w, W * l.w, L); show(l, t, l.op * k * (j === 1 ? 0.85 + Math.sin(t * 28) * 0.15 : 1), Math.max(0.02, fall)); });
           if (age >= 0) {
             P.flash.position.set(pt.x, 2, pt.z); P.flash.material.opacity = Math.max(0, 1 - age * 2.5) * (pt.big ? 1 : 0.7); P.flash.scale.setScalar(R * (pt.big ? 5 : 3.5));
+            const cr = craters[i]!, ck = Math.max(0, 1 - age / (pt.big ? 2.6 : 1.6));
+            if (ck > 0) { cr.visible = true; cr.position.set(pt.x, 0.09, pt.z); cr.scale.setScalar(R * (pt.big ? 1.3 : 1.05)); craterMat[i]!.opacity = 0.55 * ck * (0.8 + Math.sin(t * 14 + i) * 0.2); }
             const rk = Math.min(1, age / (pt.big ? 0.7 : 0.45)); P.ring.visible = rk < 1; P.ring.position.set(pt.x, 0.14, pt.z); P.ring.scale.setScalar(R * (0.6 + rk * (pt.big ? 3 : 2))); P.ringM.opacity = (1 - rk) * 0.8;
             if (age < 0.05 + dt) {
               for (let b = 0; b < (pt.big ? 8 : 3); b++) { const a = Math.random() * TAU, r1 = R * (1.2 + Math.random() * 1.6); (b % 2 ? black : red).strike(pt.x, 0.4, pt.z, pt.x + Math.cos(a) * r1, 0.15, pt.z + Math.sin(a) * r1, pt.big ? 0.8 : 0.45, 0.3, 2, 0.14); }
