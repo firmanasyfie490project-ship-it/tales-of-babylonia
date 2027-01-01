@@ -109,6 +109,9 @@ import { createGobStormFx } from "./scene/gobStormFx";
 import { createClashFx } from "./scene/clashFx";
 import { createGilMeroFx } from "./scene/gilMeroFx";
 import { kingAnchor } from "./scene/worldBosses";
+import { GIL_ARS } from "./gilArsenal";
+/** REVISI v84: tombol keyboard 10 formasi Gate of Babylon (urutan GIL_ARS.list) */
+const GOB_KEYS = new Map(GIL_ARS.list.map((d, i) => [d.code, i] as const));
 
 /** REVISI v32 (SKILL FIRMAN TAK MUNCUL DI JELAJAH): dulu FX jurus hero hanya dinyalakan bila input skill terbaca di frame
  *  render — padahal engine sudah menghapus input di step yang sama, sehingga E (Rantai Abyss) & R (Grimoire) Firman yang
@@ -554,9 +557,7 @@ function syncHud() {
     // REVISI: sisa mode Pedang Hitam Firman (tombol skill terkunci rantai) & Aura Api Xbalaque
     firmanSword: g.firman.swordT,
     gilEaKey: !!g.gilEaKey,
-    gilArsCd: g.gilArsCd ? g.gilArsCd.map((c) => Math.round(c * 10) / 10) : [0, 0, 0, 0, 0, 0],
-    gilShield: g.gilShield?.layers ?? 0,
-    gilShieldCd: Math.round((g.gilShieldCd ?? 0) * 10) / 10,
+    gilArsCd: g.gilArsCd ? g.gilArsCd.map((c) => Math.round(c * 10) / 10) : GIL_ARS.list.map(() => 0),
     gilEaEnergy: g.gilEaEnergy ?? 0,
     practice: practiceStats(g),
     xbalAura: g.xbal.auraT,
@@ -1585,8 +1586,8 @@ export default function GameScreen() {
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
-      else if (c >= "Digit4" && c <= "Digit9")
-        input.gob = Number(c.slice(5)) - 4; // REVISI v83: jurus Gudang Harta Gate of Babylon (Gilgamesh)
+      else if (GOB_KEYS.has(c))
+        input.gob = GOB_KEYS.get(c)!; // REVISI v84: 10 formasi Gate of Babylon (Gilgamesh) — 4–9, 0, B, N, M
       else if (c >= "Digit1" && c <= "Digit3") {
         // tombol 1–3 = slot party 1–3
         const slot = Number(c.slice(5)) - 1,
