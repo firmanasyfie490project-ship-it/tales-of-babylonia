@@ -63,7 +63,8 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     expect(new Set(GIL_ARS.list.map((d) => d.code)).size).toBe(10);
     for (const d of GIL_ARS.list) {
       const { shots } = arsPlan(d.id, ctx());
-      if (d.id === "aegis" || d.id === "orbit") {
+      // REVISI v86: Gatling, Orbit, Lorong Langit & Semburan Tanah dijalankan mesin tiap frame; Rantai Enkidu hanya rantai
+      if (d.id === "aegis" || d.id === "orbit" || d.id === "corridor" || d.id === "erupt" || d.id === "legion") {
         expect(shots.length).toBe(0);
         continue;
       }
@@ -71,7 +72,7 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
       for (const s of shots) {
         for (const v of [s.px, s.py, s.pz, s.tx, s.ty, s.tz, s.at])
           expect(Number.isFinite(v)).toBe(true);
-        expect(s.py, d.id).toBeGreaterThanOrEqual(d.id === "erupt" ? 0 : 0.8);
+        expect(s.py, d.id).toBeGreaterThanOrEqual(0.8);
         expect(s.at).toBeGreaterThanOrEqual(GIL_ARS.open - 0.1);
       }
     }
@@ -83,15 +84,14 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
           (s) => `${s.px.toFixed(2)},${s.py.toFixed(2)},${s.pz.toFixed(2)}`,
         ),
       ).size;
-    const halo = uniq("halo");
-    expect(halo).toBeGreaterThanOrEqual(5);
-    expect(halo).toBeLessThanOrEqual(12);
+    // REVISI v86: Busur lebih banyak dari sebelumnya (dulu 11), Sayap beberapa portal, Fokus 10 portal tinggi
+    expect(uniq("halo")).toBe(GIL_ARS.halo.n);
+    expect(GIL_ARS.halo.n).toBeGreaterThan(11);
+    expect(uniq("wings")).toBe(GIL_ARS.wings.n);
     expect(uniq("canopy")).toBeGreaterThanOrEqual(30);
     expect(uniq("sphere")).toBeGreaterThanOrEqual(60);
-    expect(uniq("erupt")).toBe(8);
-    expect(uniq("focus")).toBe(12);
-    expect(uniq("legion")).toBeGreaterThanOrEqual(60);
-    expect(arsPlan("legion", ctx()).shots.length).toBeGreaterThanOrEqual(300); // ratusan senjata
+    expect(uniq("focus")).toBe(GIL_ARS.focus.n);
+    expect(arsPlan("legion", ctx()).chains.length).toBe(GIL_ARS.legion.chains);
   });
   it("Bola 360°: portal mengepung dari SEGALA arah tanpa celah (REVISI v85: menembak bergiliran + ledakan)", () => {
     const { shots } = arsPlan("sphere", ctx());
@@ -165,19 +165,22 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     expect(g.hp).toBeLessThan(hp0);
     expect("shield" in GIL_ARS).toBe(false);
   });
-  it("Kubah Pertahanan Depan memblokir serangan & membalas dengan senjata", () => {
+  it("REVISI v86 Gatling Belati: laras portal kecil berputar, memberondong belati cepat selama 10 dtk", () => {
     const { g, input } = arena();
     input.gob = GIL_ARS.list.findIndex((d) => d.id === "aegis");
-    run(g, input, 0.5);
+    run(g, input, 1);
     expect(g.gilAegis).toBeTruthy();
-    const hp0 = g.hp,
-      b0 = g.blades.length;
-    g.p.iframe = 0;
-    hurt(g, 500, false);
-    expect(g.hp).toBe(hp0);
-    expect(g.gilAegis!.blocks).toBe(1);
-    expect(g.blades.length).toBeGreaterThanOrEqual(b0 + GIL_ARS.aegis.n);
     expect(g.gilArsPortals!.length).toBe(GIL_ARS.aegis.n);
+    const a0 = g.gilArsPortals!.map((q) => q.y);
+    run(g, input, 0.1);
+    // laras berputar → posisi portal berubah
+    expect(g.gilArsPortals!.some((q, i) => Math.abs(q.y - a0[i]!) > 0.01)).toBe(true);
+    const b0 = g.blades.filter((b) => (b.s ?? 1) < 0.6).length;
+    expect(b0).toBeGreaterThan(5);
+    run(g, input, 8);
+    expect(g.gilAegis).toBeTruthy();
+    run(g, input, 1.5);
+    expect(g.gilAegis ?? null).toBeNull();
   });
   it("Cincin Mengorbit: 6 portal mengikuti tubuh & menembak otomatis selama 6 dtk", () => {
     const { g, input } = arena();
