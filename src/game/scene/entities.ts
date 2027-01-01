@@ -2587,8 +2587,9 @@ export function createEntities() {
     const achn = g.gilArsChains;
     let nal = 0, nas = 0;
     if (achn) {
-      const CH = GIL_ARS.chain, endT = CH.fly + CH.hold + CH.back;
+      const CH = GIL_ARS.chain;
       for (const c of achn) {
+        const endT = CH.fly + (c.hold ?? CH.hold) + CH.back;
         const open = Math.min(1, Math.max(0, (c.t + 0.35) / 0.35)),
           close = c.t > endT ? Math.max(0, 1 - (c.t - endT) / GIL_ARS.close) : 1,
           ps = 0.7 * open * close;
@@ -2639,7 +2640,7 @@ export function createEntities() {
       direction.set(o.position.x + b.vx, o.position.y + b.vy, o.position.z + b.vz);
       o.lookAt(direction);
       o.scale.setScalar(
-        (b.t <= 0 ? Math.max(0.01, 1 + b.t / GIL_E.stuck) : 1) *
+        (b.t <= 0 ? Math.max(0.01, 1 + b.t / (b.stuck ?? GIL_E.stuck)) : 1) *
           (bladeScale[b.v] ?? 1) *
           (b.s ?? 1),
       );
