@@ -456,9 +456,9 @@ export function practiceClashButton() {
   practiceClashPress(game);
   syncHud();
 }
-/** REVISI MODE AI: Gilgamesh (AI) vs Enkidu (AI) */
-export function practiceAuto(on: boolean) {
-  setPracticeAuto(game, on);
+/** REVISI MODE AI: hero pilihan (AI) vs Enkidu (AI) — REVISI v92: semua hero, bukan cuma Gilgamesh */
+export function practiceAuto(on: boolean, hero?: number) {
+  setPracticeAuto(game, on, hero);
   syncHud();
 }
 /** REVISI JELAJAH URUK: jalan-jalan bebas dari arena oasis ke Kerajaan Uruk (tanpa pertarungan). */
