@@ -3,7 +3,15 @@
 //  membawa tagihan → bayar dengan shekel → berdiri atau pesan lagi. SIMULASI MURNI (tanpa three.js) → bisa diuji.
 //  Anti-bug: bangku yang sudah diduduki warga tidak bisa dipakai, berdiri hanya setelah lunas (atau sebelum memesan),
 //  titik berdiri selalu DI LUAR kotak tabrakan meja, pelayan berjalan di lorong kosong antar-kolom meja.
-import { CY, TAVERN_TABLES, exploreRideY, facilities, facPoint, toWorld } from "./urukWorld";
+import {
+  CY,
+  TAVERN_TABLES,
+  TAVERN_VIP,
+  exploreRideY,
+  facilities,
+  facPoint,
+  toWorld,
+} from "./urukWorld";
 
 const PI = Math.PI;
 export interface DineDish {
@@ -12,13 +20,61 @@ export interface DineDish {
   price: number;
   /** lama makan (detik) */
   dur: number;
-  food: "bread" | "fish" | "stew" | "beer";
+  food: "bread" | "fish" | "stew" | "lamb" | "fruit" | "beer";
+  /** keterangan singkat (ditampilkan di tombol menu) */
+  desc: string;
 }
+/** REVISI v84: menu kedai dirapikan — hidangan khas Mesopotamia yang jelas & menggugah selera, tiap hidangan punya
+ *  model 3D sendiri dan cara makan sendiri (roti disobek, ikan & sate dipegang, sup disendok, bir diminum dari cawan). */
 export const DINE_MENU: readonly DineDish[] = [
-  { id: "bread", label: "ROTI JELAI & KURMA", price: 6, dur: 9, food: "bread" },
-  { id: "fish", label: "IKAN BAKAR EUFRAT", price: 14, dur: 11, food: "fish" },
-  { id: "stew", label: "SUP LENTIL & DOMBA", price: 18, dur: 11, food: "stew" },
-  { id: "beer", label: "BIR NINKASI", price: 8, dur: 8, food: "beer" },
+  {
+    id: "bread",
+    label: "ROTI TANNUR & SIRUP KURMA",
+    desc: "roti pipih hangat dicocol sirup kurma",
+    price: 6,
+    dur: 9,
+    food: "bread",
+  },
+  {
+    id: "fish",
+    label: "IKAN EUFRAT PANGGANG",
+    desc: "ikan bakar bumbu ketumbar & bawang",
+    price: 14,
+    dur: 11,
+    food: "fish",
+  },
+  {
+    id: "stew",
+    label: "SUP LENTIL & DAGING DOMBA",
+    desc: "semangkuk hangat + roti",
+    price: 16,
+    dur: 11,
+    food: "stew",
+  },
+  {
+    id: "lamb",
+    label: "SATE DOMBA BAKAR",
+    desc: "2 tusuk daging domba & bawang",
+    price: 18,
+    dur: 10,
+    food: "lamb",
+  },
+  {
+    id: "fruit",
+    label: "PIRING BUAH KURMA, ANGGUR & DELIMA",
+    desc: "buah segar kebun Uruk",
+    price: 9,
+    dur: 8,
+    food: "fruit",
+  },
+  {
+    id: "beer",
+    label: "BIR JELAI NINKASI",
+    desc: "secawan bir dingin",
+    price: 8,
+    dur: 8,
+    food: "beer",
+  },
 ];
 export const DINE = {
   /** kecepatan jalan pelayan (m/dtk) */
@@ -56,6 +112,8 @@ export interface DineSeat {
   /** lintasan pelayan (dunia) dari meja bar ke titik layan */
   path: [number, number][];
   len: number;
+  /** REVISI v84: kursi kehormatan khusus Firman */
+  vip?: boolean;
 }
 /** lorong pelayan di antara kolom meja (u −11 & −4.5, kotak meja ±1.45) dan titik start di depan meja bar */
 const LANE_U = -7.75;
@@ -63,6 +121,8 @@ const BAR: [number, number] = [-7.75, 22.2];
 const DETOUR_U = -4.8;
 /** bangku yang sudah diduduki warga (sama persis dengan tavernStaff) */
 function occupied(i: number) {
+  // REVISI v84: meja kehormatan hanya punya SATU kursi (singgasana Firman) — bangku lain tidak ada
+  if (i === TAVERN_VIP.table) return new Set([0, 1, 2, 3].filter((j) => j !== TAVERN_VIP.seat));
   const n = i % 3 === 0 ? 3 : 2,
     o = new Set<number>();
   for (let k = 0; k < n; k++) o.add((k + i) % 4);
@@ -136,17 +196,23 @@ export function dineSeats(): DineSeat[] {
         pz,
         path: pl,
         len,
+        ...(i === TAVERN_VIP.table ? { vip: true } : {}),
       });
     }
   });
+  // kursi kehormatan selalu indeks 0 (paling mudah ditemukan & diuji)
+  out.sort((a, b) => Number(!!b.vip) - Number(!!a.vip));
   return (_seats = out);
 }
+/** REVISI v84: indeks kursi kehormatan Firman (−1 bila tidak ada) */
+export const dineVipSeat = () => dineSeats().findIndex((s) => s.vip);
 /** bangku kosong terdekat dalam jangkauan (−1 = tidak ada) */
 export function dineSeatNear(x: number, z: number): number {
   let best = -1,
     bd = DINE.reach * DINE.reach;
   dineSeats().forEach((s, i) => {
-    const d = (s.x - x) ** 2 + (s.z - z) ** 2;
+    // kursi kehormatan sedikit diutamakan (jangkauan lebih lebar)
+    const d = ((s.x - x) ** 2 + (s.z - z) ** 2) * (s.vip ? 0.6 : 1);
     if (d < bd) {
       bd = d;
       best = i;
@@ -192,7 +258,7 @@ export function dineOptions(d: DineState, gold: number): { id: string; label: st
     return [
       ...DINE_MENU.map((m, i) => ({
         id: `dine:order:${i}`,
-        label: `${m.label} · ${m.price} SHEKEL${gold < m.price ? " (KURANG)" : ""}`,
+        label: `${m.label} — ${m.desc} · ${m.price} SHEKEL${gold < m.price ? " (KURANG)" : ""}`,
       })),
       { id: "dine:stand", label: "TIDAK JADI · BERDIRI" },
     ];
@@ -244,6 +310,10 @@ export interface DineView {
   eating: boolean;
   /** hidangan yang sedang diantar di nampan */
   order: DineDish["food"] | null;
+  /** REVISI v84: Firman duduk di kursi kehormatan */
+  vip: boolean;
+  /** REVISI v84: pelayan sedang menaruh piring / menerima bayaran (0..1, −1 = tidak) — lengan bergerak */
+  serveK: number;
 }
 function along(s: DineSeat, d: number, o: DineView) {
   const P = s.path;
@@ -275,6 +345,8 @@ export function dineView(d: DineState, o: DineView): DineView {
   o.eating = false;
   o.eat = 0;
   o.order = d.phase === "serve" ? DINE_MENU[d.dish]!.food : null;
+  o.vip = !!s.vip;
+  o.serveK = -1;
   const atTable = () => {
     o.x = s.wx;
     o.z = s.wz;
@@ -310,13 +382,22 @@ export function dineView(d: DineState, o: DineView): DineView {
       break;
     case "eat": {
       const m = DINE_MENU[d.dish]!;
+      // detik pertama: pelayan masih di meja, menurunkan piring dari nampan (tidak langsung berbalik)
+      if (d.t < 0.9) {
+        atTable();
+        o.serveK = d.t / 0.9;
+        o.food = m.food;
+        o.left = 1;
+        break;
+      }
       o.food = m.food;
       o.left = Math.max(0.15, 1 - d.t / m.dur);
       o.eating = true;
       o.eat = (d.t / 2.2) % 1;
       // pelayan kembali ke bar selama Firman makan
-      if (d.t < L) {
-        along(s, s.len - d.t * v, o);
+      const tb = d.t - 0.9;
+      if (tb < L) {
+        along(s, s.len - tb * v, o);
         o.yaw += PI;
         o.moving = true;
       } else atBar();
