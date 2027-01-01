@@ -14,7 +14,7 @@ describe("REVISI v82", () => {
     expect(GIL_M.dmg).toBeGreaterThanOrEqual(3800);
   });
   it("7 lagu lobby darbuka bergulung yang baru", () => {
-    expect(LOBBY_TRACK_INFO.map((t) => t.name)).toContain("Rolling Caravan");
+    expect(LOBBY_TRACK_INFO.map((t) => t.name)).toContain("Desert Rush");
     expect(LOBBY_TRACK_INFO.map((t) => t.name)).not.toContain("Caravan of the Darbuka");
     expect(LOBBY_TRACK_INFO.length).toBe(7);
   });
