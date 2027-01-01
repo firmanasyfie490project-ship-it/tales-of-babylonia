@@ -183,10 +183,12 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     run(g, input, 1.5);
     expect(g.gilAegis ?? null).toBeNull();
   });
-  it("REVISI v88 Taring Enkidu: 4 portal di punggung, rantai mengejar lalu selesai", () => {
+  it("REVISI v89 Taring Enkidu: 8 portal di punggung, rantai mengejar lalu selesai", () => {
     const { g, input } = arena();
     input.gob = GIL_ARS.list.findIndex((d) => d.id === "orbit");
-    run(g, input, 1.2, () => (input.gob = -1));
+    step(g, input, 1 / 60);
+    input.gob = -1;
+    run(g, input, 1.2);
     expect(g.gilArsPortals!.length).toBe(GIL_ARS.orbit.n);
     run(g, input, GIL_ARS.orbit.dur + 3);
     expect(g.gilFang ?? null).toBeNull();
