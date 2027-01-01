@@ -291,9 +291,15 @@ describe("REVISI v78 — lumbung, kedai bir & bengkel kerajinan", () => {
       civicView.hour = -1;
       // kelancaran: draw call fasilitas tetap sedikit (statis digabung)
       let meshes = 0;
-      g.traverse(
-        (o) => (o as THREE.Mesh).isMesh && !o.name.startsWith("uruk-fac-sign-") && meshes++,
-      );
+      // REVISI v83: pelayan & hidangan kedai (uruk-tavern-dine) tersembunyi total kecuali saat Firman makan → tidak dihitung
+      const dine = g.getObjectByName("uruk-tavern-dine");
+      if (dine) expect(dine.visible).toBe(false);
+      g.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh || o.name.startsWith("uruk-fac-sign-")) return;
+        let q: THREE.Object3D | null = o;
+        while (q && q !== dine) q = q.parent;
+        if (!q) meshes++;
+      });
       // REVISI v81: + pejalan kaki di kedai/lumbung/bengkel/rumah sakit (disembunyikan bila jauh → tak membebani)
       expect(meshes).toBeLessThan(300);
     },
