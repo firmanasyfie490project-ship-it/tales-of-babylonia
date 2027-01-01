@@ -16,13 +16,13 @@ export const CULTURE_LABEL: Record<Culture, string> = {
  *  Urutan HARUS sama dengan LOBBY_THEMES di audio.ts. */
 export const LOBBY_TRACK_SECONDS = 180;
 export const LOBBY_TRACK_INFO: { name: string; culture: Culture }[] = [
-  { name: "Caravan of the Darbuka", culture: "desert" },
-  { name: "Bazaar of Uruk", culture: "desert" },
-  { name: "Lantern Souk Shuffle", culture: "desert" },
-  { name: "Euphrates Boat Ride", culture: "desert" },
-  { name: "Camel Race Gallop", culture: "desert" },
-  { name: "Ziggurat Moon Dance", culture: "desert" },
-  { name: "Ishtar Gate Carnival", culture: "desert" },
+  { name: "Rolling Caravan", culture: "desert" },
+  { name: "Uruk Night Groove", culture: "desert" },
+  { name: "Saidi Sand Stomp", culture: "desert" },
+  { name: "Ishtar Festival Roll", culture: "desert" },
+  { name: "Palm Oasis Shuffle", culture: "desert" },
+  { name: "Euphrates Drum Fever", culture: "desert" },
+  { name: "Ziggurat Dabke", culture: "desert" },
 ];
 export const LOBBY_TRACK_COUNT = LOBBY_TRACK_INFO.length;
 
