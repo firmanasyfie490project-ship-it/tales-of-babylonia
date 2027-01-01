@@ -46,13 +46,13 @@ const SOUND_LEN: Record<string, number> = {
   ea_drill: 1.0,
   ea_crack: 0.7,
   gil_mero: 0.9,
-  gil_hit: 0.55,
-  gil_shot: 0.4,
+  gil_hit: 0.5,
+  gil_shot: 0.45,
   gob_volley: 0.65,
   gob_tele: 1.0,
   gob_block: 0.6,
   gob_erupt: 0.9,
-  gob_burst: 2.2,
+  gob_burst: 2.4,
   gob_legion: 2.5,
   gil_sword: 0.45,
   gil_spear: 0.45,
@@ -390,6 +390,31 @@ function sst(dur: number, vol: number, delay = 0) {
   nz({ dur, vol, type: "highpass", f: 4800, f2: 7600, q: 0.6, att: dur * 0.35, rel: dur * 0.55, delay });
   nz({ dur: dur * 0.9, vol: vol * 0.45, type: "bandpass", f: 3200, f2: 4200, q: 0.8, att: dur * 0.3, rel: dur * 0.5, delay });
 }
+/** REVISI v87: DENTING LOGAM kaya — bilah emas beradu: transien "tek" tajam + parsial inharmonik (rasio bilah logam
+ *  1 · 2,76 · 5,40 · 8,93) dengan sedikit detune agar berkilau (beating) + dengung bilah singkat. Lebih bening dari ting(). */
+function clang(f: number, vol: number, delay = 0, len = 0.5) {
+  noise(0.008, vol * 2.4, "highpass", 7000, 9000, 0.7, delay);
+  noise(0.02, vol * 1.5, "bandpass", f * 3.1, f * 2.9, 9, delay);
+  tone(f, len, "sine", vol, f * 0.997, delay);
+  tone(f * 1.004, len * 0.9, "sine", vol * 0.55, f * 1.001, delay);
+  tone(f * 2.76, len * 0.55, "sine", vol * 0.5, f * 2.75, delay);
+  tone(f * 5.4, len * 0.3, "sine", vol * 0.3, f * 5.38, delay);
+  tone(f * 8.93, len * 0.16, "sine", vol * 0.16, f * 8.9, delay);
+}
+/** REVISI v87: hantaman senjata yang MEMUASKAN — "DUG" badan rendah + remuk/serpihan tanah + tusukan logam + gema pendek */
+function impactHit(vol: number, delay = 0) {
+  voice({ f: 120, f2: 38, dur: 0.32, type: "sine", vol: vol * 1.1, ff: 420, att: 0.002, rel: 0.26, delay });
+  voice({ f: 240, f2: 90, dur: 0.12, type: "triangle", vol: vol * 0.35, ff: 1400, ff2: 300, att: 0.002, rel: 0.09, delay });
+  noise(0.05, vol * 0.9, "bandpass", 2600, 900, 1.1, delay);
+  nz({ dur: 0.3, vol: vol * 0.45, type: "lowpass", f: 1800, f2: 160, q: 0.8, att: 0.004, rel: 0.24, delay: delay + 0.005 });
+  for (let i = 0; i < 4; i++) noise(0.018, vol * (0.25 + Math.random() * 0.2), "bandpass", 1800 + Math.random() * 2600, 1400, 3, delay + 0.03 + Math.random() * 0.12);
+}
+/** REVISI v87: kobaran api — gemeretak bara + deru api rendah bergulung */
+function fireRoar(vol: number, dur: number, delay = 0) {
+  nz({ dur, vol, type: "lowpass", f: 900, f2: 240, q: 0.7, att: 0.05, rel: dur * 0.7, trem: 7, trem2: 3, depth: 0.35, delay });
+  nz({ dur: dur * 0.8, vol: vol * 0.5, type: "bandpass", f: 1800, f2: 700, q: 0.9, att: 0.08, rel: dur * 0.6, trem: 13, depth: 0.5, delay: delay + 0.05 });
+  for (let i = 0; i < 18; i++) noise(0.012 + Math.random() * 0.02, vol * (0.3 + Math.random() * 0.5), "highpass", 2500 + Math.random() * 3500, 5000, 0.8, delay + 0.08 + Math.random() * dur * 0.8);
+}
 /** REVISI v85: "DOOMMM" — dentuman dalam & bulat tanpa distorsi (sub sinus + badan rendah + udara terdorong) */
 function doom(vol: number, delay = 0, len = 2.2) {
   voice({ f: 60, f2: 26, dur: len, type: "sine", vol, att: 0.006, rel: len * 0.9, delay });
@@ -425,7 +450,7 @@ const SOUNDS: Record<string, () => void> = {
   pierro_e: () => { noise(0.08, 0.35, "highpass", 2500, 6000, 1); noise(0.9, 0.3, "lowpass", 1400, 120, 1, 0.04); tone(80, 0.8, "sine", 0.35, 35, 0.03); },
   pierro_q: () => { noise(0.1, 0.4, "highpass", 2000, 7000, 1); noise(0.1, 0.35, "highpass", 2500, 6000, 1, 0.35); noise(2.2, 0.4, "lowpass", 1200, 50, 1, 0.08); tone(60, 2.0, "sine", 0.5, 24, 0.08); tone(1200, 0.3, "sawtooth", 0.04, 200, 0.05); },
   // Gilgamesh — percikan senjata Gate of Babylon: denting logam beruntun + desing portal
-  gil_e: () => { /* REVISI v85: Gate of Babylon terbuka — "sstt" halus lalu denting logam kecil beruntun (ratusan gerbang) + dengung emas hangat */ sst(0.34, 0.1); [2637, 3136, 2349, 3520, 2794].forEach((f, i) => ting(f, 0.034 - i * 0.003, 0.12 + i * 0.07)); voice({ f: 98, f2: 131, dur: 0.8, type: "sine", vol: 0.1, ff: 600, att: 0.12, rel: 0.5 }); goldShimmer(0.02, 0.1, 5); },
+  gil_e: () => { /* REVISI v85: Gate of Babylon terbuka — "sstt" halus lalu denting logam kecil beruntun (ratusan gerbang) + dengung emas hangat */ sst(0.24, 0.04); [2349, 2794, 2093, 3136, 2637].forEach((f, i) => clang(f, 0.034 - i * 0.003, 0.08 + i * 0.07, 0.45)); voice({ f: 98, f2: 131, dur: 0.8, type: "sine", vol: 0.1, ff: 600, att: 0.12, rel: 0.5 }); goldShimmer(0.02, 0.1, 5); },
   gil_q: () => { /* REVISI v85: Enuma Elish dimulai — DOOM kerajaan + dengung akor emas rendah + angin badai menebal */ doom(0.45, 0, 2.2); for (const f of [65, 98, 131, 196]) voice({ f, f2: f * 0.99, dur: 2.1, type: "sine", vol: 0.07, ff: 700, att: 0.25, rel: 1.2 }); eaWind(2.0, 0.12, 220, 600, 0.2, 0.8); thunderFar(0.18, 0.6); },
   // Ghost — rintihan hantu (diulang sepanjang ulti)
   ghost_haunt: () => {
@@ -447,19 +472,17 @@ const SOUNDS: Record<string, () => void> = {
     noise(0.16, 0.09, "highpass", 2800, 800);
   },
   gil_shot: () => {
-    /* REVISI v85: senjata keluar dari portal — "sst" kecil + denting + desir pendek */
-    const f = 2500 + Math.random() * 900;
-    sst(0.13, 0.075);
-    ting(f, 0.03, 0.05);
-    swish(0.12, 900, 5200, 0.2, 0.05);
-    gThump(140, 0.06, 0.1, 0.05);
+    /* REVISI v87: senjata keluar dari portal — desis "ssst" DIKECILKAN, diganti DENTING logam bening + desir tipis */
+    const f = 1900 + Math.random() * 900;
+    sst(0.07, 0.026);
+    clang(f, 0.034, 0.02, 0.42);
+    swish(0.06, 1200, 4800, 0.12, 0.04);
   },
   gil_hit: () => {
-    /* REVISI v85: senjata menancap — dentum bersih + remuk tanah + denting bilah yang tertancap */
-    gThump(92, 0.3, 0.36);
-    noise(0.1, 0.2, "lowpass", 2400, 300, 1);
-    nz({ dur: 0.28, vol: 0.1, type: "bandpass", f: 600, f2: 170, q: 0.9, delay: 0.02 });
-    ting(1760 + Math.random() * 500, 0.022, 0.02);
+    /* REVISI v87: senjata MENGHANTAM musuh — "DUG" berat + remuk + tusukan logam bergema (lebih memuaskan) */
+    impactHit(0.34);
+    clang(1250 + Math.random() * 450, 0.03, 0.012, 0.32);
+    gThump(64, 0.22, 0.34, 0.01);
   },
   // REVISI v19 Gilgamesh: suara tiap senjata combo Raja Pahlawan + genggam Ea + kunci Enuma Elish terbuka
   gil_sword: () => {
@@ -554,9 +577,10 @@ const SOUNDS: Record<string, () => void> = {
     zapE(6, 0.6, 0.07, 0.05);
   },
   gil_gate: () => {
-    /* REVISI v85: portal emas terbuka — "sstt" kecil lalu SATU denting logam jernih (tanpa dentum keras) */
-    sst(0.22, 0.09);
-    ting(2794, 0.045, 0.11);
+    /* REVISI v87: portal emas terbuka — desis sangat tipis lalu DENTING logam bening berlapis */
+    sst(0.16, 0.035);
+    clang(2349, 0.045, 0.06, 0.6);
+    clang(3136, 0.024, 0.14, 0.4);
     voice({ f: 110, f2: 147, dur: 0.38, type: "sine", vol: 0.07, ff: 500, att: 0.06, rel: 0.25 });
   },
   chain: () => {
@@ -581,29 +605,30 @@ const SOUNDS: Record<string, () => void> = {
   /** Desingan portal senjata GOB: dengung emas naik + desis udara */
   king_portal: () => {
     /* REVISI v85: gerbang besar membuka — desis "sssttt" lebar + dua denting logam + dengung dalam */
-    sst(0.42, 0.12);
+    sst(0.3, 0.045);
     nz({ dur: 0.9, vol: 0.08, type: "bandpass", f: 400, f2: 1600, q: 0.9, att: 0.25, rel: 0.5 });
-    ting(2093, 0.045, 0.16);
-    ting(3136, 0.03, 0.24);
+    clang(2093, 0.045, 0.14, 0.6);
+    clang(2794, 0.03, 0.24, 0.45);
     eaRumble(0.9, 0.18, 55, 46, 0, 0.12);
   },
   // REVISI v84: suara 10 formasi Gate of Babylon
   gob_volley: () => {
     /* REVISI v85: badai senjata — beberapa "sst" kecil bertumpuk + denting acak + desir udara (menggantikan puluhan gil_shot) */
+    /* REVISI v87: desis dikecilkan — denting logam bening beruntun yang jadi ciri utama */
     for (let i = 0; i < 4; i++) {
       const d = i * 0.045 + Math.random() * 0.02;
-      sst(0.11, 0.06, d);
-      ting(2300 + Math.random() * 1400, 0.022, d + 0.04);
+      sst(0.07, 0.02, d);
+      clang(1900 + Math.random() * 1300, 0.024, d + 0.02, 0.36);
     }
-    swish(0.2, 800, 5600, 0.3, 0.04);
+    swish(0.1, 900, 5000, 0.24, 0.04);
     nz({ dur: 0.45, vol: 0.1, type: "lowpass", f: 1400, f2: 400, q: 0.7, att: 0.04 });
     gThump(100, 0.14, 0.18, 0.05);
   },
   gob_tele: () => {
     /* REVISI v85: telegraf — desis ruang naik pelan + denting yang makin rapat menjelang tembakan */
-    nz({ dur: 0.9, vol: 0.1, type: "highpass", f: 2600, f2: 6200, q: 0.7, att: 0.6, rel: 0.2 });
+    nz({ dur: 0.9, vol: 0.04, type: "highpass", f: 2600, f2: 6200, q: 0.7, att: 0.6, rel: 0.2 });
     voice({ f: 98, f2: 147, dur: 0.9, type: "sine", vol: 0.08, ff: 500, att: 0.5, rel: 0.3 });
-    [0, 0.26, 0.46, 0.6, 0.7, 0.77].forEach((d, i) => ting(2349 + i * 180, 0.018 + i * 0.003, d));
+    [0, 0.26, 0.46, 0.6, 0.7, 0.77].forEach((d, i) => clang(2093 + i * 160, 0.016 + i * 0.003, d, 0.35));
   },
   gob_block: () => {
     /* REVISI v85: Kubah Pertahanan menahan serangan — dentang perisai logam jernih + dentum lembut */
@@ -616,16 +641,18 @@ const SOUNDS: Record<string, () => void> = {
     /* REVISI v85: Semburan Tanah — tanah retak + tombak melesat ke atas + denting */
     noise(0.28, 0.24, "lowpass", 900, 120, 1);
     gThump(58, 0.42, 0.5);
-    sst(0.3, 0.08, 0.03);
-    swish(0.26, 300, 4200, 0.35, 0.05);
-    ting(1975, 0.03, 0.08);
+    sst(0.2, 0.03, 0.03);
+    swish(0.2, 400, 3800, 0.5, 0.05);
+    clang(1760, 0.03, 0.05, 0.45);
   },
   gob_burst: () => {
     /* REVISI v85: ledakan emas (Fokus Bintang / Bola 360° / Legiun) — DOOM dalam + kilau denting + gemuruh */
-    doom(0.5, 0, 2.0);
-    [2637, 3136, 3951, 2349].forEach((f, i) => ting(f, 0.03, 0.03 + i * 0.05));
-    nz({ dur: 1.4, vol: 0.2, type: "lowpass", f: 1600, f2: 80, q: 0.7, att: 0.02, rel: 1.1 });
-    goldShimmer(0.025, 0.1, 6);
+    /* REVISI v87: LEDAKAN API BESAR — DOOM + retakan udara + kobaran api bergemeretak + denting senjata berhamburan */
+    doom(0.55, 0, 2.3);
+    noise(0.06, 0.32, "highpass", 1800, 5200, 0.8);
+    nz({ dur: 1.6, vol: 0.24, type: "lowpass", f: 1600, f2: 80, q: 0.7, att: 0.02, rel: 1.3 });
+    fireRoar(0.16, 2.0, 0.08);
+    [2349, 2794, 3136].forEach((f, i) => clang(f, 0.022, 0.06 + i * 0.07, 0.5));
   },
   gob_legion: () => {
     /* REVISI v85: Legiun Raja Babylon — dengung kerajaan dalam + puluhan gerbang terbuka ("sst" + denting beruntun) */
@@ -634,8 +661,8 @@ const SOUNDS: Record<string, () => void> = {
     eaRumble(2.3, 0.24, 41, 33, 0, 0.5);
     for (let i = 0; i < 12; i++) {
       const d = 0.15 + i * 0.14 + Math.random() * 0.05;
-      sst(0.16, 0.05, d);
-      ting(2200 + Math.random() * 1600, 0.022, d + 0.05);
+      sst(0.1, 0.018, d);
+      clang(1900 + Math.random() * 1400, 0.022, d + 0.03, 0.38);
     }
     goldShimmer(0.03, 0.5, 8);
   },
