@@ -84,16 +84,19 @@ describe("REVISI v85 Gilgamesh — Gate of Babylon dirombak", () => {
     expect(Math.max(...arrive) - Math.min(...arrive)).toBeLessThan(0.02);
     expect(f.filter((s) => s.boom).length).toBe(1);
   });
-  it("REVISI v86: Bola 360° bergiliran → serentak → ledakan, portal bertahan lalu menutup pelan", () => {
+  it("REVISI v87: Bola 360° bergiliran (jeda pendek) → serentak → ledakan, portal lenyap saat meledak", () => {
     const { shots } = arsPlan("sphere", ctx());
     const gates = arsGates(shots);
     const allAt = Math.max(...shots.map((s) => s.at));
     const together = shots.filter((s) => Math.abs(s.at - allAt) < 1e-6);
     expect(together.length).toBe(gates.length);
-    expect(shots.filter((s) => s.at < allAt - 0.3).length).toBe(gates.length);
+    expect(shots.filter((s) => s.at < allAt - 0.05).length).toBe(gates.length);
     expect(together.filter((s) => s.boom).length).toBe(1);
     expect(shots.some((s) => s.s > 1.5)).toBe(false);
-    for (const q of gates) expect(q.hold).toBeGreaterThanOrEqual(1);
+    for (const q of gates) {
+      expect(q.hold).toBeGreaterThan(0);
+      expect(q.cl).toBe(GIL_ARS.sphere.vanish);
+    }
   });
   it("REVISI v86 Rantai Enkidu: rantai acak seperti Firman, langsung mengikat musuh yang terkena lalu hilang", () => {
     const { g, input, e } = arena();
