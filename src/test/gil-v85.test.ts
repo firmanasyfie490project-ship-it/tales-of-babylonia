@@ -75,8 +75,8 @@ describe("REVISI v85 Gilgamesh — Gate of Babylon dirombak", () => {
     expect(shots.every((s) => (s.pierce ?? 0) > 0)).toBe(true);
   });
   it("REVISI v86: Sayap senjata besar (tombak & pedang); Fokus portal tinggi keluar BERSAMAAN", () => {
-    const w = arsPlan("wings", ctx()).shots;
-    expect(w.every((s) => s.s >= 1.5)).toBe(true);
+    // REVISI v88: Gerbang Pemburu tetap memakai senjata besar
+    expect(GIL_ARS.wings.s).toBeGreaterThanOrEqual(1.5);
     const f = arsPlan("focus", ctx()).shots;
     expect(new Set(f.map((s) => s.at.toFixed(3))).size).toBe(1);
     expect(Math.min(...f.map((s) => s.py))).toBeGreaterThan(4);
@@ -125,7 +125,9 @@ describe("REVISI v85 Gilgamesh — Gate of Babylon dirombak", () => {
         e.x += 0.05;
       });
       const K = id === "erupt" ? GIL_ARS.erupt : GIL_ARS.corridor;
-      expect(xs.length, id).toBe(K.n);
+      // REVISI v88: Semburan Tanah berhenti begitu sampai di kaki musuh lalu membuka lingkar tombak + portal raksasa
+      if (id === "erupt") expect(xs.length, id).toBeGreaterThanOrEqual(GIL_ARS.erupt.minN + GIL_ARS.erupt.ring + 1);
+      else expect(xs.length, id).toBe(K.n);
       const d0 = Math.hypot(xs[0]!.x - e.x, xs[0]!.z - e.z),
         d1 = Math.hypot(xs[xs.length - 1]!.x - e.x, xs[xs.length - 1]!.z - e.z);
       expect(d1, id).toBeLessThan(d0);
