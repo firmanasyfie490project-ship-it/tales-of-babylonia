@@ -484,6 +484,34 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
       shin(1, 1.0 * d);
       break;
     }
+    case "dine": {
+      // REVISI v83: duduk di bangku kedai menghadap meja bundar — paha datar, betis turun, lengan bertumpu di meja.
+      //  Saat makan (k 0..1 per suapan): tangan kanan mengambil dari piring → naik ke mulut → kunyah (kepala
+      //  mengangguk kecil) → turun lagi; tangan kiri menahan piring/gelas. k < 0 = menunggu (tangan di meja).
+      lower(0.74);
+      rot(r.legL, -1.5, 0, 0.1, w);
+      rot(r.legR, -1.5, 0, -0.1, w);
+      shin(0, 1.45);
+      shin(1, 1.4);
+      rot(r.armL, -0.95, 0, 0.16, w);
+      fore(0, -0.75);
+      if (k >= 0) {
+        // 0–0.2 ambil, 0.2–0.45 angkat, 0.45–0.7 di mulut, 0.7–1 turun
+        const up = k < 0.2 ? 0 : k < 0.45 ? (k - 0.2) / 0.25 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        const e = up * up * (3 - 2 * up);
+        rot(r.armR, lerp(-0.95, -1.25, e), 0, lerp(-0.14, 0.32, e), w);
+        fore(1, lerp(-0.7, -2.25, e));
+        const chew = k >= 0.45 && k < 0.85 ? Math.sin((k - 0.45) * 40) * 0.04 : 0;
+        rot(r.torso, 0.1 + e * 0.06, 0, 0, w);
+        rot(r.head, -0.08 * e + chew + 0.12 * (1 - e), 0, 0, w);
+      } else {
+        rot(r.armR, -0.95, 0, -0.16, w);
+        fore(1, -0.72 + Math.sin(t * 0.8) * 0.05);
+        rot(r.torso, 0.06 + Math.sin(t * 1.3) * 0.012, 0, 0, w);
+        rot(r.head, 0.02, Math.sin(t * 0.35) * 0.35, 0, w);
+      }
+      break;
+    }
     case "sit": {
       if (civicView.home) {
         // REVISI v28: duduk santai di KURSI dalam rumah — paha datar, betis menjuntai, tangan di pangkuan/meja
