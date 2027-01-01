@@ -197,7 +197,7 @@
 .combat-top { top: max(.5rem, env(safe-area-inset-top)); left: max(.5rem, env(safe-area-inset-left)); }
 .combat-party { top: max(.5rem, env(safe-area-inset-top)); right: calc(max(.5rem, env(safe-area-inset-right)) + 2.75rem); }
 .combat-boss { top: 3.4rem; width: min(92vw, 420px); }
-.combat-hp { bottom: 12.5rem; width: min(72vw, 320px); max-width: calc(100vw - 1.5rem); box-sizing: border-box; padding: .3rem .5rem .35rem; border-radius: .75rem; background: linear-gradient(180deg, rgba(10,12,24,.55), rgba(10,12,24,.35)); border: 1px solid rgba(255,216,102,.18); backdrop-filter: blur(4px); overflow: visible; }
+.combat-hp { bottom: 12.5rem; width: min(72vw, 320px); max-width: calc(100vw - 1.5rem); box-sizing: border-box; padding: .3rem .5rem .35rem; border-radius: .75rem; background: linear-gradient(180deg, rgba(10,12,24,.66), rgba(10,12,24,.46)); border: 1px solid rgba(255,216,102,.18); overflow: visible; }
 .combat-practice { top: 3rem; left: max(.5rem, env(safe-area-inset-left)); }
 /* Papan damage latihan: kecil & menempel di kiri atas supaya tidak menutupi joystick maupun tombol jurus */
 .practice-meter { top: calc(max(.5rem, env(safe-area-inset-top)) + 2.6rem); left: max(.5rem, env(safe-area-inset-left)); }
@@ -271,7 +271,7 @@
   .lobby-panel, [dir="rtl"] .lobby-panel { left: .75rem; right: .75rem; top: max(.75rem, env(safe-area-inset-top)); bottom: max(.75rem, env(safe-area-inset-bottom)); max-height: none; max-width: none; z-index: 5; }
 }
 /* kaca gelap berbingkai emas tipis */
-.tob-glass { background: linear-gradient(180deg, rgba(14,16,34,.82), rgba(8,10,22,.9)); border: 1px solid rgba(255,214,120,.22); box-shadow: 0 10px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(10px); }
+.tob-glass { background: linear-gradient(180deg, rgba(14,16,34,.9), rgba(8,10,22,.95)); border: 1px solid rgba(255,214,120,.22); box-shadow: 0 10px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); }
 .tob-tile { background: linear-gradient(90deg, rgba(14,16,34,.78), rgba(14,16,34,.45)); border: 1px solid rgba(255,255,255,.09); transition: border-color .2s, background .2s, transform .12s; }
 .tob-tile:hover, .tob-tile[data-on="true"] { border-color: rgba(255,214,120,.65); background: linear-gradient(90deg, rgba(120,86,20,.45), rgba(14,16,34,.55)); }
 .tob-tile[data-on="true"] { box-shadow: inset 3px 0 0 #f5c542; }
@@ -337,6 +337,43 @@
   background-size: 360px 260px; animation: tob-sand 14s linear infinite; opacity: .8; }
 @keyframes tob-sand { from { background-position: 0 0; } to { background-position: 360px -260px; } }
 .tob-river { animation: tob-twinkle 2.4s ease-in-out infinite alternate; }
-.tob-boot-title { font-size: clamp(1.8rem, min(9vh, 4.2vw), 3.4rem); line-height: .98; white-space: nowrap; }
-.tob-load-title { font-size: clamp(1.3rem, min(6vh, 3vw), 2.2rem); line-height: .98; white-space: nowrap; }
+/* REVISI v91: ukuran wordmark HD (SVG) — lebar saja, tinggi ikut rasio */
+.tob-boot-title { width: min(520px, 80vw, 82vh); }
+.tob-load-title { width: min(400px, 70vw, 60vh); }
+.lobby-mark { width: min(300px, calc(40vw - 2.2rem)); }
+@media (orientation: portrait) { .lobby-mark { width: min(330px, 78vw); } }
 @media (prefers-reduced-motion: reduce) { .tob-sand, .tob-gate-glow, .tob-river { animation: none; } }
+/* ================= REVISI v91: LOBBY & LOADING HD =================
+   Semua animasi hanya transform/opacity (dikerjakan GPU), tanpa blur latar (blur di atas kanvas 3D sangat berat di HP). */
+.tob-mark-sweep { animation: tob-sweep 6.5s cubic-bezier(.45,0,.2,1) infinite; will-change: transform; }
+@keyframes tob-sweep { 0%, 55% { transform: translateX(0); } 100% { transform: translateX(1060px); } }
+.tob-mark > svg:first-child { filter: drop-shadow(0 3px 0 rgba(20,8,0,.85)) drop-shadow(0 8px 18px rgba(0,0,0,.55)); }
+.tob-emblem-glow { position: relative; display: inline-flex; }
+.tob-emblem-glow::before { content: ""; position: absolute; inset: -22%; border-radius: 9999px; background: radial-gradient(circle, rgba(255,205,110,.42), rgba(255,160,60,.12) 45%, transparent 70%); animation: tob-breathe 3.4s ease-in-out infinite; z-index: -1; }
+@keyframes tob-breathe { 0%, 100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
+.tob-tagline { color: #ffe3a0; text-shadow: 0 1px 0 rgba(0,0,0,.9), 0 0 10px rgba(255,190,80,.35); }
+.tob-dot { width: 5px; height: 5px; transform: rotate(45deg); background: #ffd56b; box-shadow: 0 0 6px rgba(255,200,90,.8); display: inline-block; }
+.tob-rise { animation: tob-rise .7s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes tob-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.tob-load-name { background: linear-gradient(180deg, #fffbe8, #ffd56b 60%, #d8922c); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 rgba(0,0,0,.85)); }
+/* bara emas melayang */
+.tob-embers > i { position: absolute; bottom: -12px; width: 4px; height: 4px; border-radius: 9999px; background: radial-gradient(circle, #fff2c4, #ffb347 55%, transparent 70%); box-shadow: 0 0 8px rgba(255,180,70,.9); opacity: 0; animation: tob-ember 8s linear infinite; transform: scale(var(--s, 1)); will-change: transform, opacity; }
+@keyframes tob-ember { 0% { opacity: 0; transform: translate3d(0, 0, 0) scale(var(--s, 1)); } 12% { opacity: .9; } 70% { opacity: .6; } 100% { opacity: 0; transform: translate3d(34px, -92vh, 0) scale(calc(var(--s, 1) * .4)); } }
+/* tombol MAIN: kilau menyapu + bola ikon */
+.tob-play-sheen { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.7) 48%, transparent 62%); transform: translateX(-120%); animation: tob-play-sheen 3.6s ease-in-out infinite; }
+@keyframes tob-play-sheen { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.tob-play-orb { background: radial-gradient(circle at 35% 30%, #6a3a0c, #2a1204 75%); border: 1.5px solid #fff2c4; box-shadow: 0 0 0 3px rgba(90,50,0,.35), 0 0 14px rgba(255,220,140,.6); }
+.tob-play-orb::after { content: ""; position: absolute; inset: -6px; border-radius: 9999px; border: 1px solid rgba(255,242,196,.7); animation: tob-ping 2.2s ease-out infinite; }
+@keyframes tob-ping { from { opacity: .9; transform: scale(.85); } to { opacity: 0; transform: scale(1.35); } }
+/* ubin menu: kilau tipis saat disentuh/diarahkan */
+.tob-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,230,160,.16) 50%, transparent 65%); transform: translateX(-110%); transition: transform .6s ease; pointer-events: none; }
+.tob-tile:hover::after, .tob-tile[data-on="true"]::after { transform: translateX(110%); }
+/* bilah progres berhias */
+.tob-cap { width: 9px; height: 9px; flex: none; transform: rotate(45deg); background: linear-gradient(135deg, #fff4cc, #c88a2c); border: 1px solid #3a2208; box-shadow: 0 0 8px rgba(255,200,90,.6); }
+.tob-bar-head { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 9999px; background: radial-gradient(circle, #fff, #ffe08a 40%, rgba(255,180,70,0) 72%); box-shadow: 0 0 14px 4px rgba(255,200,90,.65); }
+@media (orientation: landscape) and (max-height: 430px) {
+  .lobby-mark { width: min(230px, calc(40vw - 2rem)); }
+  .tob-emblem-glow svg { width: 44px; height: 44px; }
+  .tob-boot-title { width: min(420px, 70vw, 80vh); }
+}
+@media (prefers-reduced-motion: reduce) { .tob-mark-sweep, .tob-embers > i, .tob-play-sheen, .tob-play-orb::after, .tob-emblem-glow::before, .tob-rise { animation: none; } }
