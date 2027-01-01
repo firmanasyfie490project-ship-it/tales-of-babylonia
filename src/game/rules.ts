@@ -808,6 +808,8 @@ const GIL_E_CD = GIL_E.dur + GIL_E.cd;
  *  → semua menyusut jadi BOLA EMAS terang (fall) → bola berubah jadi PORTAL (form) → Ea keluar dari portal emas (gate) → raungan. */
 export const GIL_T = {
   cd: 10,
+  /** REVISI v92: cooldown Raungan Ea (T) setelah Ultimate Ea (Enuma Elish) selesai — jauh lebih lama dari CD biasa */
+  afterQ: 35,
   portal: 0.45,
   key: 0.6,
   lift: 0.6,
