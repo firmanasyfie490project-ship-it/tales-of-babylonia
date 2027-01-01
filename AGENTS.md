@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Game architecture
+- The game is built on three.js with the `3d-game` skill. Before any change to the game, its rendering or its performance, small fixes included, read that skill when it is in your skill list. Why: flicker, freezes and lag in a three.js scene have causes that the obvious fix misses.
 - Simulation and rules live in `src/game/engine.ts` and `src/game/rules.ts` with no React or three.js imports, so they stay unit-testable (`src/test/rules.test.ts`).
 - `src/game/Game.tsx` owns the only `useFrame`: input, step, audio, camera, scene, HUD sync in that order; per-frame state stays in plain objects, zustand (`store.ts`) only feeds the HUD at 10 Hz.
 - Hero and enemy models are procedural (`src/game/scene/`), merged per material via `PB` in `builders.ts`, to keep draw calls low.

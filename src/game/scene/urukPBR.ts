@@ -1001,30 +1001,26 @@ function projUV(pos: THREE.BufferAttribute, tile: number) {
     FZ = W.FZ,
     SX = W.SX,
     SZ = W.SZ;
-  const lf = (i: number) => pos.getX(i) * FX + pos.getZ(i) * FZ,
-    ls = (i: number) => pos.getX(i) * SX + pos.getZ(i) * SZ;
+  // Scalar projection avoids six temporary arrays per triangle while preserving the same UVs.
   for (let t = 0; t + 2 < n; t += 3) {
-    const a = [lf(t), pos.getY(t), ls(t)],
-      b = [lf(t + 1), pos.getY(t + 1), ls(t + 1)],
-      c = [lf(t + 2), pos.getY(t + 2), ls(t + 2)];
-    const e1 = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!],
-      e2 = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
-    const nf = Math.abs(e1[1]! * e2[2]! - e1[2]! * e2[1]!),
-      ny = Math.abs(e1[2]! * e2[0]! - e1[0]! * e2[2]!),
-      ns = Math.abs(e1[0]! * e2[1]! - e1[1]! * e2[0]!);
+    const af = pos.getX(t) * FX + pos.getZ(t) * FZ,
+      ay = pos.getY(t), as = pos.getX(t) * SX + pos.getZ(t) * SZ,
+      bf = pos.getX(t + 1) * FX + pos.getZ(t + 1) * FZ,
+      by = pos.getY(t + 1), bs = pos.getX(t + 1) * SX + pos.getZ(t + 1) * SZ,
+      cf = pos.getX(t + 2) * FX + pos.getZ(t + 2) * FZ,
+      cy = pos.getY(t + 2), cs = pos.getX(t + 2) * SX + pos.getZ(t + 2) * SZ;
+    const e1f = bf - af, e1y = by - ay, e1s = bs - as,
+      e2f = cf - af, e2y = cy - ay, e2s = cs - as;
+    const nf = Math.abs(e1y * e2s - e1s * e2y),
+      ny = Math.abs(e1s * e2f - e1f * e2s),
+      ns = Math.abs(e1f * e2y - e1y * e2f);
     for (let k = 0; k < 3; k++) {
-      const q = k === 0 ? a : k === 1 ? b : c,
+      const f = k === 0 ? af : k === 1 ? bf : cf,
+        y = k === 0 ? ay : k === 1 ? by : cy,
+        s = k === 0 ? as : k === 1 ? bs : cs,
         i = t + k;
-      if (ny >= nf && ny >= ns) {
-        uv[i * 2] = q[2]! / tile;
-        uv[i * 2 + 1] = q[0]! / tile;
-      } else if (nf >= ns) {
-        uv[i * 2] = q[2]! / tile;
-        uv[i * 2 + 1] = q[1]! / tile;
-      } else {
-        uv[i * 2] = q[0]! / tile;
-        uv[i * 2 + 1] = q[1]! / tile;
-      }
+      uv[i * 2] = (ny >= nf && ny >= ns || nf >= ns ? s : f) / tile;
+      uv[i * 2 + 1] = (ny >= nf && ny >= ns ? f : y) / tile;
     }
   }
   return uv;

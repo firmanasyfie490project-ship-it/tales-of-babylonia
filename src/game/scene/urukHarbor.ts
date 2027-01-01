@@ -585,7 +585,8 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
     }
     for (const tc of STAIR_T) {
       // lantai atas tangga yang rata & bersih (menutup sambungan dermaga → anak tangga)
-      box(q.u1 - 0.25, tc, top - 0.08, 2.7, 0.24, 1.0, STONE);
+      const landing = W.harborStairLandings().find((p) => Math.abs((p.t0 + p.t1) / 2 - tc) < 0.01)!;
+      box((landing.u0 + landing.u1) / 2, tc, landing.top - 0.12, landing.t1 - landing.t0, 0.24, landing.u1 - landing.u0, STONE);
       for (const sd of [-1, 1]) {
         // pipi tangga berjenjang rapi + pilar batu penanda tangga
         for (let k = 0; k < 6; k++)

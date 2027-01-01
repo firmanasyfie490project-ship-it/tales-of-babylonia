@@ -1505,14 +1505,16 @@ function Scene({
 
 /** Penghitung FPS kecil (opsional, dari Pengaturan). Membaca probe render tiap 0.5 detik — tanpa beban frame. */
 function FpsMeter() {
-  const [fps, setFps] = useState(0);
+  const [stats, setStats] = useState({ fps: 0, work: 0, calls: 0, triangles: 0, ratio: 1 });
   useEffect(() => {
-    const id = window.setInterval(() => setFps(diagnostics?.latest.fps ?? 0), 500);
+    const id = window.setInterval(() => {
+      if (diagnostics) setStats(diagnostics.latest);
+    }, 500);
     return () => window.clearInterval(id);
   }, []);
   return (
-    <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[11px] text-white/90">
-      {fps} FPS
+    <div aria-label="Statistik performa" className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[11px] text-white/90">
+      {stats.fps} FPS · {stats.fps > 0 ? (1000 / stats.fps).toFixed(1) : "—"} ms · {stats.calls} draw calls
     </div>
   );
 }
@@ -1529,6 +1531,10 @@ export default function GameScreen() {
   const quality = useSettings((st) => st.quality);
   const aa = quality >= 1;
   const showFps = useSettings((st) => st.showFps);
+  const [statsOpen, setStatsOpen] = useState(false);
+  useEffect(() => {
+    setStatsOpen(new URLSearchParams(window.location.search).has("stats"));
+  }, []);
   const volume = useSettings((st) => st.volume);
   useEffect(() => {
     setMasterVolume(volume);
@@ -1691,7 +1697,7 @@ export default function GameScreen() {
         </CrashGuard>
         {glLost && <RecoverScreen text="Memori grafis HP penuh." />}
       </div>
-      {showFps && <FpsMeter />}
+      {(showFps || statsOpen) && <FpsMeter />}
       <div ref={nums} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         {Array.from({ length: NUM_SLOTS }, (_, i) => (
           <span

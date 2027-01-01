@@ -468,14 +468,14 @@ function buildTavern(C: Ctx, L: THREE.BufferGeometry[]) {
     new THREE.RingGeometry(5.1, 6.4, 40).rotateX(-PI / 2),
     W.TAVERN_STAGE.u,
     0,
-    CY + 0.048,
+    CY + 0.09,
     0xd8c08a,
   );
   B.geo(
     new THREE.RingGeometry(6.4, 6.6, 40).rotateX(-PI / 2),
     W.TAVERN_STAGE.u,
     0,
-    CY + 0.05,
+    CY + 0.095,
     LAPIS,
   );
   approach(C, 0, 12);

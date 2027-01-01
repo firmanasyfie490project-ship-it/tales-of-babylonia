@@ -2352,6 +2352,16 @@ export interface HarborRect {
 /** Sumber bersama gambar & pijakan tangga batu ke sungai. */
 export const HARBOR_STAIRS = { centers: [-14, 13.6], width: 2.4, count: 6, start: 0.4, run: 0.5, depth: 0.55, rise: 0.42, firstTop: -0.04 } as const;
 let _harborSteps: HarborRect[] | null = null;
+let _harborLandings: HarborRect[] | null = null;
+/** Bordes menghubungkan dermaga dan anak tangga pertama, termasuk bagian yang menjorok ke sungai. */
+export function harborStairLandings(): HarborRect[] {
+  if (_harborLandings) return _harborLandings;
+  const H = harborFrame();
+  return (_harborLandings = HARBOR_STAIRS.centers.map((t) => ({
+    u0: H.quay.u1 - 0.75, u1: H.quay.u1 + 0.25,
+    t0: t - 1.35, t1: t + 1.35, top: H.quay.top + 0.04,
+  })));
+}
 export function harborStairSteps(): HarborRect[] {
   if (_harborSteps) return _harborSteps;
   const H = harborFrame(), S = HARBOR_STAIRS;
@@ -2427,7 +2437,7 @@ export function harborAt(f: number, s: number, pad = 0) {
   const H = harborFrame(),
     u = f * H.c + s * H.sn,
     t = -f * H.sn + s * H.c;
-  return _inR(H.quay, u, t, pad) || H.piers.some((p) => _inR(p, u, t, pad)) || harborStairSteps().some((p) => _inR(p, u, t, pad));
+  return _inR(H.quay, u, t, pad) || H.piers.some((p) => _inR(p, u, t, pad)) || harborStairLandings().some((p) => _inR(p, u, t, pad)) || harborStairSteps().some((p) => _inR(p, u, t, pad));
 }
 /** tinggi lantai pelabuhan pada titik dunia; NaN bila di luar pelabuhan */
 export function harborFloor(x: number, z: number): number {
@@ -2437,6 +2447,7 @@ export function harborFloor(x: number, z: number): number {
     t = -f * H.sn + s * H.c;
   if (Math.abs(t) > 30 || u < H.quay.u0 - 1 || u > H.rb + 18) return NaN;
   for (const q of H.solids) if (_inR(q, u, t, 0.15)) return BLOCK;
+  for (const landing of harborStairLandings()) if (_inR(landing, u, t)) return landing.top;
   for (const step of harborStairSteps()) if (_inR(step, u, t)) return step.top;
   for (const p of H.piers) if (_inR(p, u, t)) return p.top;
   if (_inR(H.quay, u, t)) return H.quay.top;
