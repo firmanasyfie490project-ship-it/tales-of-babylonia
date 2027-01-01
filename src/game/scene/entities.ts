@@ -18,7 +18,7 @@ import { createBossRigs, type BossRig } from "./bosses";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 import { createGobPortalSet, gobPortalStatic } from "./gobPortal";
-import { GIL_ARS, shieldPoint } from "../gilArsenal";
+import { GIL_ARS, portalCloseEase, portalOpenEase } from "../gilArsenal";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
@@ -583,16 +583,16 @@ export function createEntities() {
   const basicA=BASIC_IDX.map((k)=>inst(allTreasure[k]!,gobAuraMat,16));
   const basicN=new Array<number>(BASIC_IDX.length).fill(0);
   // SEMUA portal Gilgamesh memakai satu tampilan GOB gaya Fate/Zero (gobPortal.ts)
-  const gobSet=createGobPortalSet(root,256);
-  // REVISI v83: Perisai Babylon — perisai bundar emas (badan + lingkar tepi + tonjolan tengah), 1 draw call per bagian
-  const shieldBody=new THREE.CylinderGeometry(0.95,0.95,0.07,32);shieldBody.rotateX(PI/2);
-  const gobShRim=new THREE.TorusGeometry(0.95,0.07,6,32);
-  const shieldBoss=new THREE.SphereGeometry(0.22,14,8);shieldBoss.scale(1,1,0.55);shieldBoss.translate(0,0,0.05);
-  const shBodyMat=new THREE.MeshToonMaterial({color:0xc99a2e,gradientMap:m.grad,transparent:true,opacity:1,side:THREE.DoubleSide});
-  const SHN_MAX=GIL_ARS.shield.layers;
-  const shB=inst(shieldBody,shBodyMat,SHN_MAX),shR=inst(gobShRim,m.lit,SHN_MAX),shU=inst(shieldBoss,m.lit,SHN_MAX),shA=inst(shieldBody,goldAuraMaterial(0.35),SHN_MAX);
-  const linkMat=new THREE.MeshToonMaterial({color:0xe8dcb0,gradientMap:m.grad,transparent:true,opacity:1});
-  const linkGeo=new THREE.TorusGeometry(0.16,0.045,5,10);
+  const gobSet = createGobPortalSet(root, 420);
+  // REVISI v84: kapasitas portal dinaikkan (Legiun 66 + Bola 360° ±130 + E 150 bisa tampil bersamaan)
+  const GOB_MAX = 420;
+  const linkMat = new THREE.MeshToonMaterial({
+    color: 0xe8dcb0,
+    gradientMap: m.grad,
+    transparent: true,
+    opacity: 1,
+  });
+  const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 5, 10);
   // rantai lebih panjang — kapasitas GIL_F.links mata rantai per rantai (jarak mata rantai tetap, tidak melar)
   const links=inst(linkGeo,linkMat,GIL_R.chains*GIL_F.links);
   const linkAura=inst(linkGeo,goldAuraMaterial(0.35),GIL_R.chains*GIL_F.links);
@@ -2521,49 +2521,107 @@ export function createEntities() {
     let np=0;
 
     gobSet.begin();
-    const portal=(x:number,y:number,z:number,tx:number,ty:number,tz:number,s:number)=>{
-      if(np>=256||s<=0.01)return;o.position.set(x,y,z);direction.set(tx,ty,tz);o.lookAt(direction);o.scale.setScalar(1);
-      gobSet.add(o,s,t,np++);
+    const portal = (
+      x: number,
+      y: number,
+      z: number,
+      tx: number,
+      ty: number,
+      tz: number,
+      s: number,
+    ) => {
+      if (np >= GOB_MAX || s <= 0.01) return;
+      o.position.set(x, y, z);
+      direction.set(tx, ty, tz);
+      o.lookAt(direction);
+      o.scale.setScalar(1);
+      gobSet.add(o, s, t, np++);
     };
     const gate=g.gate;
     if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
     // SKILL BARU F Tembok Raja: portal sejajar rapi di belakang Gilgamesh, semuanya menghadap arah yang SAMA (bidang datar)
     const wall=g.gobWall;
     // Tembok Babylon raksasa seperti boss — tiap portal MEMBIDIK target yang dijerat Enkidu, terbuka dari tengah ke tepi
-    if(wall&&wall.on){
-      const close=Math.min(1,Math.max(0,(GIL_F.dur-wall.t)/0.35)),mid=(GIL_F.cols-1)/2;
-      wall.pts.forEach((q,i)=>{const c=i%GIL_F.cols,r=Math.floor(i/GIL_F.cols),open=Math.min(1,Math.max(0,(wall.t-Math.abs(c-mid)*0.025-r*0.05)/GIL_F.open));
-        portal(q.x,q.y,q.z,wall.fx,wall.fy,wall.fz,1.25*open*close*(1+Math.sin(t*6+i)*0.04));});}
-    // REVISI v83: portal Gudang Harta — terbuka GIL_ARS.open dtk sebelum senjata keluar, menutup 0.45 dtk sesudahnya
-    const ars=g.gilArs;
-    if(ars){let lx=NaN,ly=NaN,lz=NaN;
-      for(const q of ars.shots){const dt0=ars.t-(q.at-GIL_ARS.open*Math.max(1,q.s*0.4));if(dt0<0||ars.t>q.at+0.45)continue;
-        if(q.px===lx&&q.py===ly&&q.pz===lz)continue; // dua senjata dari portal yang sama → satu portal saja (anti tumpuk)
-        lx=q.px;ly=q.py;lz=q.pz;
-        const open=Math.min(1,dt0/GIL_ARS.open),close=Math.min(1,Math.max(0,(q.at+0.45-ars.t)/0.3));
-        portal(q.px,q.py,q.pz,q.tx,q.ty,q.tz,1.1*q.s*open*close);}}
-    // REVISI v83: Perisai Babylon — tiap lapis keluar dari portalnya sendiri di depan Gilgamesh; lapis yang pecah terpental & memudar
-    let nsh=0;const SH=g.gilShield;
-    if(SH&&g.active===4){const P=g.p,baseY=Math.max(0,P.y)+(g.explore?(g.exploreY??0):0);
-      for(let i=0;i<GIL_ARS.shield.layers;i++){
-        const brokeIdx=GIL_ARS.shield.layers-1-i, bt=SH.broke[brokeIdx]; // lapis terluar pecah lebih dulu
-        const broken=bt!==undefined, bk=broken?Math.min(1,(SH.t-bt)/0.4):0;
-        const emerge=Math.min(1,Math.max(0,(SH.t-i*0.07)/0.28)), fade=Math.min(1,Math.max(0,(GIL_ARS.shield.dur-SH.t)/0.4));
-        const k=emerge*fade*(1-bk);
-        const [sx,sy,sz]=shieldPoint(P.x,P.z,baseY,SH.yaw,i);
-        const fx=Math.sin(SH.yaw),fz=Math.cos(SH.yaw);
-        if(!broken||bk<1)portal(sx+fx*0.05,sy,sz+fz*0.05,sx+fx*5,sy,sz+fz*5,1.05*emerge*fade*(1-bk*0.8));
-        if(k<=0.02||nsh>=SHN_MAX)continue;
-        const push=bk*1.2, spin=bk*2.4;
-        o.position.set(sx+fx*push,sy+bk*0.5,sz+fz*push);direction.set(o.position.x+fx,o.position.y,o.position.z+fz);o.lookAt(direction);
-        o.rotateZ(t*0.6+i*0.9+spin);o.rotateX(spin*0.5);o.scale.setScalar(0.55+0.45*k);o.updateMatrix();
-        shB.setMatrixAt(nsh,o.matrix);shR.setMatrixAt(nsh,o.matrix);shU.setMatrixAt(nsh,o.matrix);
-        o.scale.multiplyScalar(1.12);o.updateMatrix();shA.setMatrixAt(nsh,o.matrix);nsh++;}}
-    for(const im of [shB,shR,shU,shA]){im.count=nsh;up(im);}
-    const nbl=weaponGeos.map(()=>0);
-    for(const b of g.blades){const im=blades[b.v],n=nbl[b.v]??0;if(!im||n>=(bladeCap[b.v]??0))continue;
-      o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar((b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1)*(bladeScale[b.v]??1)*(b.s??1));o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
-      o.scale.set(o.scale.x*1.35,o.scale.y*1.35,o.scale.z*1.08);o.updateMatrix();bladeAura[b.v]?.setMatrixAt(n,o.matrix);
+    if (wall && wall.on) {
+      const close = Math.min(1, Math.max(0, (GIL_F.dur - wall.t) / 0.35)),
+        mid = (GIL_F.cols - 1) / 2;
+      wall.pts.forEach((q, i) => {
+        const c = i % GIL_F.cols,
+          r = Math.floor(i / GIL_F.cols),
+          open = Math.min(
+            1,
+            Math.max(0, (wall.t - Math.abs(c - mid) * 0.025 - r * 0.05) / GIL_F.open),
+          );
+        portal(
+          q.x,
+          q.y,
+          q.z,
+          wall.fx,
+          wall.fy,
+          wall.fz,
+          1.25 * open * close * (1 + Math.sin(t * 6 + i) * 0.04),
+        );
+      });
+    }
+    // REVISI v84: portal 10 formasi Gudang Harta — muncul skala 0→1 (easeOutBack) selama `op` dtk sebelum senjata keluar,
+    //  menghilang 1→0 (easeInCubic) sesudahnya; debu emas berhamburan saat portal sedang membuka
+    const ars = g.gilArs;
+    if (ars) {
+      let lx = NaN,
+        ly = NaN,
+        lz = NaN;
+      for (const q of ars.shots) {
+        const op = q.op ?? GIL_ARS.open * Math.max(1, q.s * 0.4),
+          dt0 = ars.t - (q.at - op);
+        if (dt0 < 0 || ars.t > q.at + GIL_ARS.close) continue;
+        if (q.px === lx && q.py === ly && q.pz === lz) continue; // beberapa senjata dari portal yang sama → satu portal saja (anti tumpuk)
+        lx = q.px;
+        ly = q.py;
+        lz = q.pz;
+        const open = portalOpenEase(Math.min(1, dt0 / Math.min(op, 0.45))),
+          close = ars.t > q.at ? portalCloseEase((ars.t - q.at) / GIL_ARS.close) : 1;
+        // telegraf panjang (Bola 360°, Semburan Tanah): riak berdenyut makin cepat menjelang tembakan
+        const pulse =
+          op > 0.6 && ars.t < q.at ? 1 + Math.sin(t * (10 + 14 * Math.min(1, dt0 / op))) * 0.06 : 1;
+        portal(
+          q.px,
+          q.py,
+          q.pz,
+          q.fx ?? q.tx,
+          q.fy ?? q.ty,
+          q.fz ?? q.tz,
+          1.1 * q.s * open * close * pulse,
+        );
+        if (dt0 < 0.45 && Math.random() < 0.35) emit(1, q.px, q.py, q.pz, 1, 1.6, -1.5, 0.7, 0.14);
+      }
+    }
+    // REVISI v84: portal formasi yang mengikuti Gilgamesh (Cincin Mengorbit & Kubah Pertahanan Depan)
+    const fp = g.gilArsPortals;
+    if (fp && g.active === 4)
+      fp.forEach((q, i) => {
+        portal(q.x, q.y, q.z, q.tx, q.ty, q.tz, q.s);
+        if (Math.random() < 0.06) emit(1, q.x, q.y, q.z, 1, 1.2, -1, 0.6, 0.12);
+        void i;
+      });
+    const nbl = weaponGeos.map(() => 0);
+    for (const b of g.blades) {
+      const im = blades[b.v],
+        n = nbl[b.v] ?? 0;
+      if (!im || n >= (bladeCap[b.v] ?? 0)) continue;
+      o.position.set(b.x, b.y + (b.t <= 0 ? 0.6 : 0), b.z);
+      direction.set(o.position.x + b.vx, o.position.y + b.vy, o.position.z + b.vz);
+      o.lookAt(direction);
+      o.scale.setScalar(
+        (b.t <= 0 ? Math.max(0.01, 1 + b.t / GIL_E.stuck) : 1) *
+          (bladeScale[b.v] ?? 1) *
+          (b.s ?? 1),
+      );
+      o.updateMatrix();
+      im.setMatrixAt(n, o.matrix);
+      nbl[b.v] = n + 1;
+      o.scale.set(o.scale.x * 1.35, o.scale.y * 1.35, o.scale.z * 1.08);
+      o.updateMatrix();
+      bladeAura[b.v]?.setMatrixAt(n, o.matrix);
     }
     blades.forEach((im,i)=>{im.count=nbl[i]??0;up(im);});
     bladeAura.forEach((im,i)=>{im.count=nbl[i]??0;up(im);});
