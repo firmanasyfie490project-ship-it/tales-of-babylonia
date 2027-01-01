@@ -18,7 +18,7 @@ import { createBossRigs, type BossRig } from "./bosses";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 import { createGobPortalSet, gobPortalStatic } from "./gobPortal";
-import { GIL_ARS, portalCloseEase, portalOpenEase } from "../gilArsenal";
+import { GIL_ARS, arsChainPoint, arsGateScale } from "../gilArsenal";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
@@ -604,6 +604,13 @@ export function createEntities() {
   const coilSeals=inst(new THREE.TorusGeometry(1,0.035,5,40),coilSealMat,16);
   const spearMat=fxMat(GOLD,1);
   const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
+  // REVISI v85: rantai Enkidu formasi Gudang Harta (portal acak atas/bawah berselang-seling) — pool sendiri, terbatas
+  const ARS_CH_MAX=28,ARS_LINK_MAX=ARS_CH_MAX*34;
+  const arsLinkMat=linkMat.clone();arsLinkMat.opacity=1;
+  const arsLinks=inst(linkGeo,arsLinkMat,ARS_LINK_MAX);
+  const arsLinkAura=inst(linkGeo,goldAuraMaterial(0.35),ARS_LINK_MAX);
+  const arsSpears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),fxMat(GOLD,1),ARS_CH_MAX);
+  const _cp={x:0,y:0,z:0},_cq={x:0,y:0,z:0};
   const eaCharge=new THREE.Group();root.add(eaCharge);
   const eaTip=heroes[4]?.root.getObjectByName("ea-charge-tip");const eaGrip=heroes[4]?.root.getObjectByName("ea-grip");const eaPoint=new THREE.Vector3();
     // Petir dibuat lebih tipis (core: 0.018, glow: 0.075) agar tampak seperti sambaran filamen listrik tajam
@@ -2538,7 +2545,7 @@ export function createEntities() {
       gobSet.add(o, s, t, np++);
     };
     const gate=g.gate;
-    if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
+    if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open);void i;});}
     // SKILL BARU F Tembok Raja: portal sejajar rapi di belakang Gilgamesh, semuanya menghadap arah yang SAMA (bidang datar)
     const wall=g.gobWall;
     // Tembok Babylon raksasa seperti boss — tiap portal MEMBIDIK target yang dijerat Enkidu, terbuka dari tengah ke tepi
@@ -2559,42 +2566,62 @@ export function createEntities() {
           wall.fx,
           wall.fy,
           wall.fz,
-          1.25 * open * close * (1 + Math.sin(t * 6 + i) * 0.04),
+          1.25 * open * close, // REVISI v85: tanpa denyut skala (dulu tampak bergetar)
         );
       });
     }
     // REVISI v84: portal 10 formasi Gudang Harta — muncul skala 0→1 (easeOutBack) selama `op` dtk sebelum senjata keluar,
     //  menghilang 1→0 (easeInCubic) sesudahnya; debu emas berhamburan saat portal sedang membuka
     const ars = g.gilArs;
-    if (ars) {
-      let lx = NaN,
-        ly = NaN,
-        lz = NaN;
-      for (const q of ars.shots) {
-        const op = q.op ?? GIL_ARS.open * Math.max(1, q.s * 0.4),
-          dt0 = ars.t - (q.at - op);
-        if (dt0 < 0 || ars.t > q.at + GIL_ARS.close) continue;
-        if (q.px === lx && q.py === ly && q.pz === lz) continue; // beberapa senjata dari portal yang sama → satu portal saja (anti tumpuk)
-        lx = q.px;
-        ly = q.py;
-        lz = q.pz;
-        const open = portalOpenEase(Math.min(1, dt0 / Math.min(op, 0.45))),
-          close = ars.t > q.at ? portalCloseEase((ars.t - q.at) / GIL_ARS.close) : 1;
-        // telegraf panjang (Bola 360°, Semburan Tanah): riak berdenyut makin cepat menjelang tembakan
-        const pulse =
-          op > 0.6 && ars.t < q.at ? 1 + Math.sin(t * (10 + 14 * Math.min(1, dt0 / op))) * 0.06 : 1;
-        portal(
-          q.px,
-          q.py,
-          q.pz,
-          q.fx ?? q.tx,
-          q.fy ?? q.ty,
-          q.fz ?? q.tz,
-          1.1 * q.s * open * close * pulse,
-        );
-        if (dt0 < 0.45 && Math.random() < 0.35) emit(1, q.px, q.py, q.pz, 1, 1.6, -1.5, 0.7, 0.14);
+    if (ars?.gates) {
+      // REVISI v85: SATU portal per posisi — buka sekali (easeOutBack), tetap terbuka selama menembak, lalu menutup.
+      //  Dulu tiap tembakan menggambar portal sendiri di posisi yang sama → portal bertumpuk, berkedip & tampak bergetar.
+      for (const q of ars.gates) {
+        const k = arsGateScale(q, ars.t);
+        if (k <= 0.01) continue;
+        portal(q.x, q.y, q.z, q.fx, q.fy, q.fz, 1.1 * q.s * k);
+        if (ars.t < q.fire && ars.t - q.open < 0.45 && Math.random() < 0.3) emit(1, q.x, q.y, q.z, 1, 1.6, -1.5, 0.7, 0.14);
       }
     }
+    // REVISI v85: portal rantai Enkidu formasi (dibuka sedikit lebih awal dari rantai melesat)
+    const achn = g.gilArsChains;
+    let nal = 0, nas = 0;
+    if (achn) {
+      const CH = GIL_ARS.chain, endT = CH.fly + CH.hold + CH.back;
+      for (const c of achn) {
+        const open = Math.min(1, Math.max(0, (c.t + 0.35) / 0.35)),
+          close = c.t > endT ? Math.max(0, 1 - (c.t - endT) / GIL_ARS.close) : 1,
+          ps = 0.7 * open * close;
+        portal(c.px, c.py, c.pz, c.cx, c.cy, c.cz, ps); // menghadap arah keluarnya rantai (titik kendali lengkung)
+        if (c.t <= 0 || c.ph === 3) continue;
+        // mata rantai di sepanjang lengkung bezier portal → kepala (jarak mata rantai tetap, tidak melar)
+        const len = Math.hypot(c.hx - c.px, c.hy - c.py, c.hz - c.pz) + 0.001;
+        const N = Math.min(34, Math.max(2, Math.floor((len * 1.08) / GIL_F.linkGap)));
+        const ex = (c.hx - c.px) , ey = (c.hy - c.py), ez = (c.hz - c.pz);
+        // titik kendali ikut memendek saat kepala belum jauh (rantai tumbuh dari portal, bukan melompat)
+        const reach = Math.min(1, len / (Math.hypot(c.tx - c.px, c.ty - c.py, c.tz - c.pz) + 0.001));
+        const kx = c.px + ex * 0.5 + (c.cx - (c.px + c.tx) / 2) * reach,
+          ky = c.py + ey * 0.5 + (c.cy - (c.py + c.ty) / 2) * reach,
+          kz = c.pz + ez * 0.5 + (c.cz - (c.pz + c.tz) / 2) * reach;
+        for (let i = 0; i < N && nal < ARS_LINK_MAX; i++) {
+          const u = i / N, u2 = Math.min(1, (i + 1) / N);
+          arsChainPoint(c.px, c.py, c.pz, kx, ky, kz, c.hx, c.hy, c.hz, u, _cp);
+          arsChainPoint(c.px, c.py, c.pz, kx, ky, kz, c.hx, c.hy, c.hz, u2, _cq);
+          o.position.set(_cp.x, _cp.y, _cp.z);
+          direction.set(_cq.x, _cq.y, _cq.z);
+          o.lookAt(direction); o.rotateY(PI / 2); o.rotateX(i % 2 ? PI / 2 : 0); o.scale.setScalar(1); o.updateMatrix();
+          arsLinks.setMatrixAt(nal, o.matrix); o.scale.setScalar(1.45); o.updateMatrix(); arsLinkAura.setMatrixAt(nal++, o.matrix);
+        }
+        if (nas < ARS_CH_MAX) {
+          arsChainPoint(c.px, c.py, c.pz, kx, ky, kz, c.hx, c.hy, c.hz, 0.94, _cp);
+          o.position.set(c.hx, c.hy, c.hz);
+          direction.set(c.hx + (c.hx - _cp.x), c.hy + (c.hy - _cp.y), c.hz + (c.hz - _cp.z));
+          o.lookAt(direction); o.scale.setScalar(1.2); o.updateMatrix(); arsSpears.setMatrixAt(nas++, o.matrix);
+        }
+        if (c.ph === 1 && Math.random() < 0.12) emit(1, c.hx, c.hy, c.hz, 1, 1.0, 0.3, 0.4, 0.14);
+      }
+    }
+    arsLinks.count = arsLinkAura.count = nal; up(arsLinks); up(arsLinkAura); arsSpears.count = nas; up(arsSpears);
     // REVISI v84: portal formasi yang mengikuti Gilgamesh (Cincin Mengorbit & Kubah Pertahanan Depan)
     const fp = g.gilArsPortals;
     if (fp && g.active === 4)
