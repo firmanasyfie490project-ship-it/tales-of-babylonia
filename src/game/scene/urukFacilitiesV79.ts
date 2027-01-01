@@ -309,7 +309,139 @@ function approach(C: Ctx, t: number, w: number) {
     C.B.pbox("stone", (u0 + u1) / 2, t + e * (w / 2 + 0.14), (top - 0.03 + bot) / 2, 0.28, top - 0.03 - bot, u1 - u0, 0xd8c8a4);
 }
 /** meja bundar kedai: daun meja cedar berlis, 4 bangku berbantal, kendi bir bersedotan buluh, kurma & roti */
+/** REVISI v84: MEJA KEHORMATAN FIRMAN — permadani merah-emas, taplak ungu kerajaan, 1 kursi singgasana bersandaran
+ *  tinggi menghadap panggung, dan hidangan pembuka yang SUDAH TERSAJI (buah, roti, kendi & piala emas, pelita). */
+function vipTable(B: FrameWriter, u: number, t: number) {
+  // permadani bertepi emas di bawah meja & kursi
+  B.box(u - 0.35, t + 0.35, CY + 0.01, 4.3, 0.02, 4.3, 0xd8a838);
+  B.box(u - 0.35, t + 0.35, CY + 0.03, 3.9, 0.02, 3.9, 0x8a1a2a);
+  B.box(u - 0.35, t + 0.35, CY + 0.042, 2.6, 0.006, 2.6, 0x5a1020);
+  // meja
+  B.geo(cyl(0.88, 0.9, 0.08, 22), u, t, CY + 0.76, 0x8a5a30);
+  B.geo(new THREE.TorusGeometry(0.88, 0.04, 6, 24).rotateX(PI / 2), u, t, CY + 0.76, GOLD);
+  B.geo(cyl(0.16, 0.26, 0.72, 10), u, t, CY + 0.36, WOOD2);
+  B.geo(cyl(0.93, 0.93, 0.012, 24), u, t, CY + 0.806, 0x4a2a7a);
+  B.geo(cyl(0.6, 0.6, 0.004, 24), u, t, CY + 0.814, 0xd8a838);
+  // kursi singgasana: dudukan lebar, bantal merah, sandaran tinggi & lengan kursi berlapis emas
+  const a = PI / 4 + W.TAVERN_VIP.seat * (PI / 2),
+    cu = Math.cos(a),
+    ct = Math.sin(a),
+    su = u + cu * 1.22,
+    st = t + ct * 1.22,
+    pu = Math.cos(a + PI / 2),
+    pt = Math.sin(a + PI / 2);
+  // geometri kerangka: sumbu x = arah t, z = arah u → putar Y sebesar `a` agar sumbu z menghadap ke luar meja
+  const rotA = (g: THREE.BufferGeometry) => g.rotateY(a);
+  B.geo(cyl(0.34, 0.3, 0.4, 14), su, st, CY + 0.2, WOOD2);
+  B.geo(new THREE.TorusGeometry(0.33, 0.025, 5, 18).rotateX(PI / 2), su, st, CY + 0.4, GOLD);
+  B.geo(cyl(0.36, 0.36, 0.08, 16), su, st, CY + 0.44, 0x9a1a2a);
+  B.geo(
+    rotA(new THREE.BoxGeometry(0.78, 1.15, 0.1)),
+    su + cu * 0.34,
+    st + ct * 0.34,
+    CY + 1.0,
+    WOOD2,
+  );
+  B.geo(
+    rotA(new THREE.BoxGeometry(0.62, 0.92, 0.04)),
+    su + cu * 0.28,
+    st + ct * 0.28,
+    CY + 0.98,
+    0x9a1a2a,
+  );
+  B.geo(
+    rotA(new THREE.BoxGeometry(0.86, 0.08, 0.14)),
+    su + cu * 0.34,
+    st + ct * 0.34,
+    CY + 1.6,
+    GOLD,
+  );
+  B.geo(sph(0.09, 10, 8), su + cu * 0.34, st + ct * 0.34, CY + 1.72, GOLD);
+  for (const sd of [-1, 1]) {
+    B.geo(
+      rotA(new THREE.BoxGeometry(0.08, 0.08, 0.6)),
+      su + pu * sd * 0.38,
+      st + pt * sd * 0.38,
+      CY + 0.72,
+      GOLD,
+    );
+    B.geo(
+      cyl(0.035, 0.035, 0.3, 6),
+      su + pu * sd * 0.38 - cu * 0.22,
+      st + pt * sd * 0.38 - ct * 0.22,
+      CY + 0.57,
+      GOLD,
+    );
+    B.geo(
+      sph(0.05, 8, 6),
+      su + pu * sd * 0.38 - cu * 0.26,
+      st + pt * sd * 0.38 - ct * 0.26,
+      CY + 0.76,
+      GOLD,
+    );
+  }
+  // hidangan pembuka yang sudah tersaji (sisi meja yang jauh dari kursi → piring pesanan tetap di depan Firman)
+  const fu = u - cu * 0.35,
+    ft = t - ct * 0.35;
+  B.geo(cyl(0.26, 0.2, 0.03, 18), fu + pu * 0.25, ft + pt * 0.25, CY + 0.83, GOLD);
+  for (let k = 0; k < 7; k++)
+    B.geo(
+      sph(0.045, 8, 6),
+      fu + pu * 0.25 + Math.cos(k * 0.9) * 0.12,
+      ft + pt * 0.25 + Math.sin(k * 0.9) * 0.12,
+      CY + 0.87,
+      0x5a2a14,
+    );
+  for (let k = 0; k < 9; k++)
+    B.geo(
+      sph(0.035, 8, 6),
+      fu + pu * 0.25 + (k % 3) * 0.05 - 0.05,
+      ft + pt * 0.25 + 0.02,
+      CY + 0.9 + Math.floor(k / 3) * 0.045,
+      0x5a2a6a,
+    );
+  B.geo(sph(0.07, 10, 8), fu + pu * 0.25 - 0.1, ft + pt * 0.25 - 0.08, CY + 0.9, 0xa81a2a);
+  // keranjang roti pipih
+  B.geo(cyl(0.2, 0.15, 0.09, 14), fu - pu * 0.3, ft - pt * 0.3, CY + 0.86, 0xa8783a);
+  for (let k = 0; k < 3; k++)
+    B.geo(
+      cyl(0.15, 0.15, 0.015, 14),
+      fu - pu * 0.3,
+      ft - pt * 0.3,
+      CY + 0.92 + k * 0.018,
+      0xd8a860,
+    );
+  // kendi & piala emas
+  B.geo(cyl(0.08, 0.11, 0.26, 12), u + pu * 0.05, t + pt * 0.05, CY + 0.95, GOLD);
+  B.geo(new THREE.ConeGeometry(0.06, 0.12, 12), u + pu * 0.05, t + pt * 0.05, CY + 1.13, GOLD);
+  B.geo(
+    cyl(0.055, 0.03, 0.1, 10),
+    u + cu * 0.25 - pu * 0.35,
+    t + ct * 0.25 - pt * 0.35,
+    CY + 0.9,
+    GOLD,
+  );
+  B.geo(
+    cyl(0.012, 0.012, 0.06, 5),
+    u + cu * 0.25 - pu * 0.35,
+    t + ct * 0.25 - pt * 0.35,
+    CY + 0.84,
+    GOLD,
+  );
+  // dua pelita minyak menyala
+  for (const sd of [-1, 1]) {
+    B.geo(cyl(0.06, 0.05, 0.04, 10), u + pu * sd * 0.62, t + pt * sd * 0.62, CY + 0.84, CLAY);
+    B.flat(
+      new THREE.ConeGeometry(0.025, 0.07, 8),
+      u + pu * sd * 0.62,
+      t + pt * sd * 0.62,
+      CY + 0.9,
+      0xffca72,
+    );
+  }
+}
 function table(B: FrameWriter, u: number, t: number, i: number) {
+  if (i === W.TAVERN_VIP.table) return vipTable(B, u, t);
   B.geo(cyl(0.88, 0.9, 0.08, 22), u, t, CY + 0.76, 0xa8703e);
   B.geo(new THREE.TorusGeometry(0.88, 0.035, 5, 22).rotateX(PI / 2), u, t, CY + 0.76, GOLD);
   B.geo(cyl(0.16, 0.26, 0.72, 10), u, t, CY + 0.36, WOOD2);
@@ -999,6 +1131,7 @@ export function tavernStaff(F: W.Facility) {
     add(-5.6, t, y0, 1, -t * 0.08, k, false, "clap");
   // warga duduk di meja bundar, bersulang & bercengkerama
   W.TAVERN_TABLES.forEach(([u, t], i) => {
+    if (i === W.TAVERN_VIP.table) return; // REVISI v84: meja kehormatan Firman — tidak diduduki warga
     const n = i % 3 === 0 ? 3 : 2;
     for (let k = 0; k < n; k++) {
       const a = PI / 4 + ((k + i) % 4) * (PI / 2),
