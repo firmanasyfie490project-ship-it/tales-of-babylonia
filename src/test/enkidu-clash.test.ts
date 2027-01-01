@@ -102,7 +102,6 @@ describe("Enkidu Age of Babylon & live chains", () => {
       trT: 0,
     });
     g.p.iframe = 0;
-    g.gilShieldCd = 999; // REVISI v83: pasif Perisai Babylon dimatikan di tes ini (yang diuji: peluru mengejar ke udara)
     const hp = g.hp;
     for (let i = 0; i < 90 && g.hp === hp; i++) {
       g.p.y = 12;
