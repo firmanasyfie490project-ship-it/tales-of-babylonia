@@ -84,7 +84,8 @@ describe("REVISI v88 Gilgamesh", () => {
     run(g, input, GIL_ARS.orbit.dur + 2);
     expect(g.gilFang ?? null).toBeNull();
   });
-  it("Semburan Tanah: kipas 3 tombak per portal + lingkar tombak menyilang + tombak raksasa meledak", () => {
+  // REVISI v90: kipas 3 tombak dihapus — tiap portal jejak kini SATU tombak berujung api
+  it("Semburan Tanah: satu tombak per portal + lingkar tombak menyilang + tombak raksasa meledak", () => {
     const fin = eruptFinale(0, 0, 10, 1.2, 0, rnd);
     expect(fin.length).toBe(GIL_ARS.erupt.ring + 1);
     const big = fin.find((s) => s.boom)!;
@@ -100,7 +101,7 @@ describe("REVISI v88 Gilgamesh", () => {
       booms = Math.max(booms, g.gilBooms?.length ?? 0);
       fan = Math.max(fan, g.gilArs?.shots.filter((s) => s.vis).length ?? 0);
     });
-    expect(fan).toBeGreaterThan(4);
+    expect(fan).toBe(0);
     expect(booms).toBeGreaterThan(0);
   });
   it("Rantai Enkidu: portal di tanah berada di atas lantai (tidak tenggelam)", () => {
