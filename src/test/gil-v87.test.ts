@@ -2,7 +2,7 @@
 // Bola 360° bergiliran + ledakan, tanpa getaran kamera dari Gate of Babylon & Enuma Elish.
 import { describe, expect, it } from "vitest";
 import { createGame, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
-import { ARS_PAD, GIL_ARS, HUNT_SEQ, arsPlan, huntPortal, type ArsKind } from "../game/gilArsenal";
+import { ARS_PAD, GIL_ARS, arsPlan, huntPortal, type ArsKind } from "../game/gilArsenal";
 import { GIL_BOOM_T } from "../game/engine";
 
 const idle = (): Input => ({
@@ -110,12 +110,19 @@ describe("REVISI v87 Gilgamesh — Gate of Babylon", () => {
     run(g, input, 6);
     expect(g.gilArsChains ?? null).toBeNull();
   });
-  it("REVISI v88 Gerbang Pemburu: portal mengepung musuh dari kiri/kanan, atas, tanah & belakang", () => {
+  it("REVISI v89 Gerbang Pemburu: KUBAH portal mengurung musuh dari kiri/kanan, depan/belakang, rendah sampai puncak", () => {
     const T = foes[1]!;
-    const gates = Array.from({ length: HUNT_SEQ.length }, (_, i) => huntPortal(i, T, 0, 1, 0, rnd));
+    const gates = Array.from({ length: GIL_ARS.wings.n }, (_, i) => huntPortal(i, T, 0, 1, 0, rnd));
     const ys = gates.map((q) => q.y);
-    expect(Math.min(...ys)).toBeLessThan(0.5);
-    expect(Math.max(...ys)).toBeGreaterThan(5);
+    expect(Math.min(...ys)).toBeLessThan(2.6);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(1.1);
+    expect(Math.max(...ys)).toBeGreaterThan(7);
+    for (const q of gates) {
+      expect(Math.hypot(q.x - T.x, q.y - 0.4, q.z - T.z)).toBeLessThan(GIL_ARS.wings.r + T.r * 1.2 + 0.8);
+      expect(q.fx).toBe(T.x);
+      expect(q.fz).toBe(T.z);
+    }
+    expect(gates.some((q) => q.z < T.z - 2)).toBe(true);
     const sides = new Set(gates.map((q) => (q.x > T.x + 0.5 ? "R" : q.x < T.x - 0.5 ? "L" : "C")));
     expect(sides.has("L") && sides.has("R")).toBe(true);
     expect(gates.some((q) => q.z > T.z + 2)).toBe(true);
