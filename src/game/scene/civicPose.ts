@@ -309,7 +309,67 @@ function buildProps() {
   });
   const oarL = mk(oarGeo),
     oarR = mk(oarGeo);
+  // REVISI v84: makanan/alat makan di tangan Firman saat makan di kedai (dulu tangan kosong ke mulut → aneh)
+  const eatBread = mk(
+    G((L) => {
+      put(
+        L,
+        new THREE.CylinderGeometry(0.06, 0.06, 0.014, 10, 1, false, 0, PI * 1.2),
+        0xd8a860,
+        [0, 0, 0],
+        [PI / 2, 0, 0],
+      );
+      put(L, cyl(0.012, 0.012, 0.016, 6), 0x8a5a2a, [0.02, 0.02, 0.001], [PI / 2, 0, 0]);
+    }),
+  );
+  const eatFish = mk(
+    G((L) => {
+      put(L, new THREE.BoxGeometry(0.06, 0.03, 0.045), 0xe8c890, [0, 0, 0], [0.3, 0.4, 0]);
+      put(L, new THREE.BoxGeometry(0.062, 0.008, 0.046), 0xb07a3a, [0, 0.018, 0], [0.3, 0.4, 0]);
+    }),
+  );
+  const eatSpoon = mk(
+    G((L) => {
+      put(L, cyl(0.007, 0.009, 0.2, 5), 0x8a6440, [0, -0.02, -0.08], [PI / 2 + 0.3, 0, 0]);
+      put(
+        L,
+        new THREE.SphereGeometry(0.03, 10, 6, 0, PI * 2, PI / 2, PI / 2),
+        0x8a6440,
+        [0, 0, 0.03],
+      );
+    }),
+  );
+  const eatSoup = mk(G((L) => put(L, cyl(0.025, 0.025, 0.008, 10), 0xb06a24, [0, 0.0, 0.03])));
+  const eatSkewer = mk(
+    G((L) => {
+      put(L, cyl(0.005, 0.005, 0.34, 5), 0xc8a870, [0, 0, 0], [0, 0, PI / 2]);
+      for (let k = 0; k < 3; k++)
+        put(
+          L,
+          new THREE.BoxGeometry(0.04, 0.036, 0.04),
+          k % 2 ? 0x7a3a18 : 0x6a2e12,
+          [-0.1 - k * 0.05, 0, 0],
+          [k * 0.6, 0.4, 0],
+        );
+    }),
+  );
+  const eatFruit = mk(
+    G((L) => put(L, sph(0.022, 8, 6), 0x5a2a14, [0, 0, 0], [0, 0, 0], [1, 0.8, 1.6])),
+  );
+  const eatCup = mk(
+    G((L) => {
+      put(L, cyl(0.05, 0.04, 0.1, 14), 0xc8844a, [0, 0.05, 0]);
+      put(L, cyl(0.046, 0.046, 0.012, 14), 0xf0e2c0, [0, 0.092, 0]);
+    }),
+  );
   const all = [
+    eatBread,
+    eatFish,
+    eatSpoon,
+    eatSoup,
+    eatSkewer,
+    eatFruit,
+    eatCup,
     net,
     oarL,
     oarR,
@@ -330,6 +390,13 @@ function buildProps() {
     bundle,
   ];
   return {
+    eatBread,
+    eatFish,
+    eatSpoon,
+    eatSoup,
+    eatSkewer,
+    eatFruit,
+    eatCup,
     net,
     oarL,
     oarR,
@@ -485,29 +552,83 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
       break;
     }
     case "dine": {
-      // REVISI v83: duduk di bangku kedai menghadap meja bundar — paha datar, betis turun, lengan bertumpu di meja.
-      //  Saat makan (k 0..1 per suapan): tangan kanan mengambil dari piring → naik ke mulut → kunyah (kepala
-      //  mengangguk kecil) → turun lagi; tangan kiri menahan piring/gelas. k < 0 = menunggu (tangan di meja).
+      // REVISI v84: duduk tegak di kursi kedai (tinggi kini dikunci — tidak lagi jatuh ke lantai), paha datar, betis
+      //  turun ke lantai, lengan bawah bertumpu di tepi meja. Tiap suapan (k 0..1) mengikuti hidangannya:
+      //  ambil dari piring → angkat ke mulut → condong & gigit → turunkan sambil mengunyah → istirahat.
+      //  Sup disendok (tangan kiri memegang mangkuk), bir: cawan diangkat & kepala mendongak saat minum.
       lower(0.74);
       rot(r.legL, -1.5, 0, 0.1, w);
       rot(r.legR, -1.5, 0, -0.1, w);
       shin(0, 1.45);
       shin(1, 1.4);
-      rot(r.armL, -0.95, 0, 0.16, w);
-      fore(0, -0.75);
-      if (k >= 0) {
-        // 0–0.2 ambil, 0.2–0.45 angkat, 0.45–0.7 di mulut, 0.7–1 turun
-        const up = k < 0.2 ? 0 : k < 0.45 ? (k - 0.2) / 0.25 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
-        const e = up * up * (3 - 2 * up);
-        rot(r.armR, lerp(-0.95, -1.25, e), 0, lerp(-0.14, 0.32, e), w);
-        fore(1, lerp(-0.7, -2.25, e));
-        const chew = k >= 0.45 && k < 0.85 ? Math.sin((k - 0.45) * 40) * 0.04 : 0;
-        rot(r.torso, 0.1 + e * 0.06, 0, 0, w);
-        rot(r.head, -0.08 * e + chew + 0.12 * (1 - e), 0, 0, w);
+      const food = civicView.dine?.food ?? null;
+      type A3 = [number, number, number];
+      const REST: A3 = [-0.78, -0.14, -1.0],
+        PLATE: A3 = [-0.98, -0.04, -0.5],
+        MOUTH: A3 = [-1.22, 0.34, -2.2],
+        DRINK: A3 = [-1.38, 0.3, -1.95];
+      const sm = (x: number) => x * x * (3 - 2 * x);
+      const key = (kf: [number, A3][], x: number): A3 => {
+        for (let q = 1; q < kf.length; q++)
+          if (x <= kf[q]![0]) {
+            const [k0, a0] = kf[q - 1]!,
+              [k1, a1] = kf[q]!,
+              e = sm(Math.min(1, Math.max(0, (x - k0) / Math.max(1e-4, k1 - k0))));
+            return [lerp(a0[0], a1[0], e), lerp(a0[1], a1[1], e), lerp(a0[2], a1[2], e)];
+          }
+        return kf[kf.length - 1]![1];
+      };
+      if (k >= 0 && food) {
+        const drink = food === "beer";
+        const arm = drink
+          ? key(
+              [
+                [0, REST],
+                [0.15, PLATE],
+                [0.4, DRINK],
+                [0.65, DRINK],
+                [0.85, PLATE],
+                [1, REST],
+              ],
+              k,
+            )
+          : key(
+              [
+                [0, REST],
+                [0.2, PLATE],
+                [0.3, PLATE],
+                [0.5, MOUTH],
+                [0.6, MOUTH],
+                [0.82, REST],
+                [1, REST],
+              ],
+              k,
+            );
+        rot(r.armR, arm[0], 0, arm[1], w);
+        fore(
+          1,
+          arm[2] + (!drink && k > 0.2 && k < 0.3 ? Math.sin(((k - 0.2) / 0.1) * PI) * 0.15 : 0),
+        );
+        // tangan kiri: menahan mangkuk sup / bertumpu di meja di samping piring
+        if (food === "stew") {
+          rot(r.armL, -0.92, 0, 0.06, w);
+          fore(0, -0.62);
+        } else {
+          rot(r.armL, -0.8, 0, 0.16, w);
+          fore(0, -0.95);
+        }
+        const atMouth = drink ? (k > 0.38 && k < 0.67 ? 1 : 0) : k > 0.46 && k < 0.64 ? 1 : 0;
+        const chew = !drink && k >= 0.58 && k < 0.95 ? Math.sin((k - 0.58) * 48) * 0.035 : 0;
+        const lean = drink ? 0 : Math.sin(Math.min(1, Math.max(0, (k - 0.4) / 0.28)) * PI) * 0.12;
+        rot(r.torso, 0.08 + lean, 0, 0, w);
+        rot(r.head, drink ? -0.32 * atMouth + 0.05 : 0.12 + lean * 0.6 + chew, 0, 0, w);
       } else {
-        rot(r.armR, -0.95, 0, -0.16, w);
-        fore(1, -0.72 + Math.sin(t * 0.8) * 0.05);
-        rot(r.torso, 0.06 + Math.sin(t * 1.3) * 0.012, 0, 0, w);
+        // menunggu: lengan bertumpu di meja, menoleh melihat sekeliling / panggung
+        rot(r.armR, -0.78, 0, -0.16, w);
+        rot(r.armL, -0.78, 0, 0.16, w);
+        fore(1, -1.0 + Math.sin(t * 0.8) * 0.05);
+        fore(0, -1.0);
+        rot(r.torso, 0.05 + Math.sin(t * 1.3) * 0.012, 0, 0, w);
         rot(r.head, 0.02, Math.sin(t * 0.35) * 0.35, 0, w);
       }
       break;
@@ -732,6 +853,24 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
     show(P.sheaf, hR.x - 0.02, hR.y + 0.02, hR.z - 0.1, 0.25, 0.2, 0);
   if (cur === "tray" || cur === "serve")
     show(P.tray, (hR.x + hL.x) / 2, Math.max(hR.y, hL.y) + 0.05, (hR.z + hL.z) / 2 + 0.06);
+  // REVISI v84: makanan di tangan saat makan di kedai
+  if (cur === "dine" && k >= 0) {
+    const food = civicView.dine?.food;
+    const held = k > 0.24 && k < 0.56; // diambil di piring → habis digigit di mulut
+    if (food === "bread" && held) show(P.eatBread, hR.x, hR.y + 0.02, hR.z + 0.03, 0.3, 0, 0.2);
+    else if (food === "fish" && held) show(P.eatFish, hR.x, hR.y + 0.02, hR.z + 0.03);
+    else if (food === "fruit" && held) show(P.eatFruit, hR.x, hR.y + 0.02, hR.z + 0.03);
+    else if (food === "lamb" && k > 0.22 && k < 0.84)
+      show(P.eatSkewer, hR.x + 0.05, hR.y + 0.02, hR.z + 0.03, 0, 0.35, 0);
+    else if (food === "stew") {
+      show(P.eatSpoon, hR.x, hR.y + 0.02, hR.z + 0.02, -0.5 + (held ? -0.2 : 0), 0, 0);
+      if (held) show(P.eatSoup, hR.x, hR.y + 0.02, hR.z + 0.02, -0.5, 0, 0);
+    } else if (food === "beer" && k > 0.12 && k < 0.88) {
+      const tilt =
+        k < 0.4 ? 0 : k < 0.5 ? (k - 0.4) / 0.1 : k < 0.6 ? 1 : k < 0.68 ? 1 - (k - 0.6) / 0.08 : 0;
+      show(P.eatCup, hR.x, hR.y - 0.02, hR.z + 0.02, -1.15 * tilt, 0, 0);
+    }
+  }
   if (cur === "harvest") {
     show(P.sickle, hR.x, hR.y, hR.z, -0.8 + Math.sin(t * 7.5) * 0.5, 0, PI / 2);
     P.stalks.visible = true;
