@@ -268,10 +268,12 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
   );
 }
 
-/** REVISI Gym Mode: "Boss Training Panel" yang bisa dilipat di pojok kanan atas. */
+/** REVISI v87: "Boss Training Panel" dirapikan — menempel di kanan atas DI BAWAH tombol jeda/party (tidak lagi menimpa
+ *  tombol jurus), tertutup secara bawaan, isinya bisa digulir (tidak ada bagian yang terpotong di HP landscape),
+ *  dan tombol AI GILGAMESH vs ENKIDU selalu terlihat di baris judul (Gilgamesh otomatis masuk party bila belum). */
 export function BossTrainingPanel({ p }: { p: PracticeHud }) {
   useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const AIS: { id: PracticeHud["ai"]; label: string }[] = [
     { id: "passive", label: "Passive Dummy" },
     { id: "spar", label: "Telegraphed Sparring" },
@@ -279,20 +281,34 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
   ];
   const duel = p.mode === "duel";
   const enk = p.foe === ENKIDU_BOSS;
+  const sec = "mb-1 text-[9px] font-bold tracking-wider text-primary-foreground/60 uppercase";
   return (
-    <div className="pointer-events-auto absolute right-2 top-24 z-20 w-56 rounded-xl border border-emerald-400/40 bg-ink/80 text-primary-foreground shadow-xl backdrop-blur-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-2 py-1.5 font-display text-[10px] font-black tracking-[0.18em] text-emerald-200"
-      >
-        <span className="flex items-center gap-1">
-          <Dumbbell className="size-3.5" /> BOSS TRAINING PANEL
-        </span>
-        {open ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-      </button>
+    <div className="boss-panel pointer-events-auto absolute z-40 flex flex-col items-end gap-1">
+      <div className="flex items-center gap-1">
+        {enk && (
+          <button
+            type="button"
+            onClick={() => practiceAuto(!p.auto)}
+            aria-pressed={p.auto}
+            className={`flex h-7 items-center gap-1 rounded-lg border px-2 font-display text-[9px] font-black tracking-wider shadow-md backdrop-blur-sm active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/60 to-[#ffd257]/40 text-white" : "border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-600/30 text-[#ffe9a8]"}`}
+          >
+            <Swords className="size-3" />
+            {L(p.auto ? "STOP AI" : "AI GIL vs ENKIDU")}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label="BOSS TRAINING PANEL"
+          className={`flex h-7 items-center gap-1 rounded-lg border px-2 font-display text-[9px] font-black tracking-[0.14em] shadow-md backdrop-blur-sm active:scale-95 ${open ? "border-emerald-300 bg-emerald-600/40 text-white" : "border-emerald-400/50 bg-ink/75 text-emerald-200"}`}
+        >
+          <Dumbbell className="size-3.5" /> TRAINING
+          {open ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+        </button>
+      </div>
       {open && (
-        <div className="flex flex-col gap-2 border-t border-emerald-400/20 p-2">
+        <div className="boss-panel-body flex w-64 flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl border border-emerald-400/40 bg-ink/90 p-2 text-primary-foreground shadow-xl backdrop-blur-md">
           <div className="flex items-center justify-between text-[9px] font-bold">
             <span className="text-primary-foreground/70">
               {L("FASE")} {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}
@@ -309,17 +325,37 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
                 <Shield className="size-3" /> {L("PERISAI BUMI")}
               </p>
               <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/15">
-                <div
-                  className="h-full bg-linear-to-r from-[#10B981] to-[#F59E0B]"
-                  style={{ width: `${Math.round(p.shield * 100)}%` }}
-                />
+                <div className="h-full bg-linear-to-r from-[#10B981] to-[#F59E0B]" style={{ width: `${Math.round(p.shield * 100)}%` }} />
               </div>
             </div>
           )}
+          {enk && (
+            <div className="flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => practiceAuto(!p.auto)}
+                className={`rounded-md border py-1.5 font-display text-[10px] font-black tracking-wider active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/40 to-[#ffd257]/30 text-white" : "border-[#ffd257]/60 bg-linear-to-r from-[#ffd257]/15 to-emerald-500/15 text-[#ffe9a8]"}`}
+              >
+                {L(p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU")}
+              </button>
+              {!p.gil && !p.auto && (
+                <p className="text-center text-[8px] leading-tight text-primary-foreground/60">
+                  {L("Gilgamesh otomatis masuk party saat mode AI dinyalakan.")}
+                </p>
+              )}
+              {p.gil && p.canClash && !p.auto && (
+                <button
+                  type="button"
+                  onClick={practiceClashStart}
+                  className="rounded-md border border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-500/25 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe9a8] active:scale-95"
+                >
+                  {L("⚔ ADU KEKUATAN vs ENKIDU")}
+                </button>
+              )}
+            </div>
+          )}
           <div>
-            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
-              {L("Lawan duel")}
-            </p>
+            <p className={sec}>{L("Lawan duel")}</p>
             <div className="grid grid-cols-2 gap-1">
               {DUEL_FOES.map((f) => (
                 <button
@@ -333,58 +369,40 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
               ))}
             </div>
           </div>
-          {enk && <div>
-            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
-              {L("Status AI Boss")}
-            </p>
-            <div className="flex flex-col gap-1">
-              {AIS.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => practiceAI(a.id)}
-                  className={`rounded-md border px-2 py-1 text-left text-[10px] font-bold active:scale-95 ${duel && p.ai === a.id ? "border-emerald-300 bg-emerald-500/25 text-emerald-100" : "border-primary-foreground/20 bg-ink/50 text-primary-foreground/80"}`}
-                >
-                  {a.label}
-                </button>
-              ))}
+          {enk && (
+            <div>
+              <p className={sec}>{L("Status AI Boss")}</p>
+              <div className="grid grid-cols-3 gap-1">
+                {AIS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => practiceAI(a.id)}
+                    className={`rounded-md border px-1 py-1 text-center text-[9px] leading-tight font-bold active:scale-95 ${duel && p.ai === a.id ? "border-emerald-300 bg-emerald-500/25 text-emerald-100" : "border-primary-foreground/20 bg-ink/50 text-primary-foreground/80"}`}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>}
-          {enk && <div>
-            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
-              {L("Uji Skill")}
-            </p>
-            <div className="grid grid-cols-6 gap-1">
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  title={ENKIDU.names[n]}
-                  onClick={() => practiceSkill(n)}
-                  className={`rounded-md border py-1 text-[10px] font-black tabular-nums active:scale-90 ${n === 12 ? "border-[#F59E0B]/70 bg-[#F59E0B]/20 text-[#ffd98a]" : "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"} ${p.skill === n ? "ring-1 ring-white" : ""}`}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>}
-          {enk && p.gil && (
-            <button
-              type="button"
-              onClick={() => practiceAuto(!p.auto)}
-              className={`rounded-md border py-1.5 font-display text-[10px] font-black tracking-wider active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/40 to-[#ffd257]/30 text-white" : "border-[#ffd257]/60 bg-linear-to-r from-[#ffd257]/15 to-emerald-500/15 text-[#ffe9a8]"}`}
-            >
-              {L(p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU")}
-            </button>
           )}
-          {enk && p.gil && p.canClash && !p.auto && (
-            <button
-              type="button"
-              onClick={practiceClashStart}
-              className="rounded-md border border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-500/25 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe9a8] active:scale-95"
-            >
-              {L("⚔ ADU KEKUATAN vs ENKIDU")}
-            </button>
+          {enk && (
+            <div>
+              <p className={sec}>{L("Uji Skill")}</p>
+              <div className="grid grid-cols-6 gap-1">
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    title={ENKIDU.names[n]}
+                    onClick={() => practiceSkill(n)}
+                    className={`rounded-md border py-1 text-[10px] font-black tabular-nums active:scale-90 ${n === 12 ? "border-[#F59E0B]/70 bg-[#F59E0B]/20 text-[#ffd98a]" : "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"} ${p.skill === n ? "ring-1 ring-white" : ""}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           <div className="grid grid-cols-2 gap-1">
             <button
@@ -392,8 +410,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
               onClick={() => practiceTele(!p.tele)}
               className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.tele ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-primary-foreground/20 text-primary-foreground/70"}`}
             >
-              {p.tele ? <Eye className="size-3" /> : <EyeOff className="size-3" />} TELEGRAPH{" "}
-              {p.tele ? "ON" : "OFF"}
+              {p.tele ? <Eye className="size-3" /> : <EyeOff className="size-3" />} TELEGRAPH {p.tele ? "ON" : "OFF"}
             </button>
             <button
               type="button"
