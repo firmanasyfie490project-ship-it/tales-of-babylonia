@@ -57,6 +57,11 @@ interface Hud {
   firmanSword: number;
   /** REVISI: kunci Ea Gilgamesh terbuka (Raungan Ea sudah dilepas) → Enuma Elish bisa dipakai. */
   gilEaKey: boolean;
+  /** REVISI v83: cooldown 6 jurus Gudang Harta Gate of Babylon */
+  gilArsCd: number[];
+  /** lapis Perisai Babylon aktif (0 = tidak aktif) & cooldown pasifnya */
+  gilShield: number;
+  gilShieldCd: number;
   /** PASIF Ea Terbangun: energi Ea 0..100 — Enuma Elish (Q) butuh energi PENUH. */
   gilEaEnergy: number;
   /** ARENA LATIHAN (bukan story): papan damage & status samsak/duel Enkidu. null = bukan arena latihan. */
@@ -144,6 +149,9 @@ export const useHud = create<Hud>(() => ({
   reactPen: 0,
   firmanSword: 0,
   gilEaKey: false,
+  gilArsCd: [0, 0, 0, 0, 0, 0],
+  gilShield: 0,
+  gilShieldCd: 0,
   gilEaEnergy: 0,
   practice: null,
   xbalAura: 0,
