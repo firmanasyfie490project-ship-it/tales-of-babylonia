@@ -18,7 +18,7 @@ import { createBossRigs, type BossRig } from "./bosses";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 import { createGobPortalSet, gobPortalStatic } from "./gobPortal";
-import { GIL_ARS, arsChainPoint, arsGateScale } from "../gilArsenal";
+import { GIL_ARS, arsGateScale, portalOpenEase } from "../gilArsenal";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
@@ -605,12 +605,11 @@ export function createEntities() {
   const spearMat=fxMat(GOLD,1);
   const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
   // REVISI v85: rantai Enkidu formasi Gudang Harta (portal acak atas/bawah berselang-seling) — pool sendiri, terbatas
-  const ARS_CH_MAX=28,ARS_LINK_MAX=ARS_CH_MAX*34;
+  const ARS_CH_MAX=28,ARS_LINK_MAX=ARS_CH_MAX*60;
   const arsLinkMat=linkMat.clone();arsLinkMat.opacity=1;
   const arsLinks=inst(linkGeo,arsLinkMat,ARS_LINK_MAX);
   const arsLinkAura=inst(linkGeo,goldAuraMaterial(0.35),ARS_LINK_MAX);
   const arsSpears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),fxMat(GOLD,1),ARS_CH_MAX);
-  const _cp={x:0,y:0,z:0},_cq={x:0,y:0,z:0};
   const eaCharge=new THREE.Group();root.add(eaCharge);
   const eaTip=heroes[4]?.root.getObjectByName("ea-charge-tip");const eaGrip=heroes[4]?.root.getObjectByName("ea-grip");const eaPoint=new THREE.Vector3();
     // Petir dibuat lebih tipis (core: 0.018, glow: 0.075) agar tampak seperti sambaran filamen listrik tajam
@@ -2583,7 +2582,9 @@ export function createEntities() {
         if (ars.t < q.fire && ars.t - q.open < 0.45 && Math.random() < 0.3) emit(1, q.x, q.y, q.z, 1, 1.6, -1.5, 0.7, 0.14);
       }
     }
-    // REVISI v85: portal rantai Enkidu formasi (dibuka sedikit lebih awal dari rantai melesat)
+    // REVISI v87: rantai Enkidu formasi — LURUS portal → portal. Portal awal membuka lebih dulu, rantai melesat lurus
+    //  menembus sasaran, dan PORTAL UJUNG (di tanah / di udara) mekar tepat sebelum kepala rantai masuk ke dalamnya.
+    //  Sesudah menjerat, rantai ditarik kembali ke portal awal lalu kedua portal menutup. Tanpa kilau hijau berkedip.
     const achn = g.gilArsChains;
     let nal = 0, nas = 0;
     if (achn) {
@@ -2592,34 +2593,35 @@ export function createEntities() {
         const endT = CH.fly + (c.hold ?? CH.hold) + CH.back;
         const open = Math.min(1, Math.max(0, (c.t + 0.35) / 0.35)),
           close = c.t > endT ? Math.max(0, 1 - (c.t - endT) / GIL_ARS.close) : 1,
-          ps = 0.7 * open * close;
-        portal(c.px, c.py, c.pz, c.cx, c.cy, c.cz, ps); // menghadap arah keluarnya rantai (titik kendali lengkung)
+          ps = 0.72 * open * close;
+        const ex = c.ex ?? c.tx, ey = c.ey ?? c.ty, ez = c.ez ?? c.tz;
+        // portal awal menghadap portal ujung (arah keluarnya rantai)
+        portal(c.px, c.py, c.pz, ex, ey, ez, ps);
+        // portal ujung: mekar saat kepala rantai mendekat, tetap terbuka selama menjerat, menutup bersama portal awal
+        if (c.ex !== undefined && c.t > 0) {
+          const u = c.u ?? 0,
+            eOpen = c.ph === 0 ? Math.min(1, Math.max(0, (u - 0.45) / 0.35)) : c.ph === 1 ? 1 : c.ph === 2 ? Math.min(1, 0.35 + (c.k ?? 0)) : 0.35;
+          const es = 0.72 * (eOpen < 1 ? portalOpenEase(eOpen) : 1) * close;
+          if (es > 0.01) portal(ex, ey, ez, c.px, c.py, c.pz, es);
+        }
         if (c.t <= 0 || c.ph === 3) continue;
-        // mata rantai di sepanjang lengkung bezier portal → kepala (jarak mata rantai tetap, tidak melar)
-        const len = Math.hypot(c.hx - c.px, c.hy - c.py, c.hz - c.pz) + 0.001;
-        const N = Math.min(34, Math.max(2, Math.floor((len * 1.08) / GIL_F.linkGap)));
-        const ex = (c.hx - c.px) , ey = (c.hy - c.py), ez = (c.hz - c.pz);
-        // titik kendali ikut memendek saat kepala belum jauh (rantai tumbuh dari portal, bukan melompat)
-        const reach = Math.min(1, len / (Math.hypot(c.tx - c.px, c.ty - c.py, c.tz - c.pz) + 0.001));
-        const kx = c.px + ex * 0.5 + (c.cx - (c.px + c.tx) / 2) * reach,
-          ky = c.py + ey * 0.5 + (c.cy - (c.py + c.ty) / 2) * reach,
-          kz = c.pz + ez * 0.5 + (c.cz - (c.pz + c.tz) / 2) * reach;
+        // mata rantai LURUS dari portal awal sampai kepala (jarak mata rantai tetap — tidak melar / bengkok)
+        const dx = c.hx - c.px, dy = c.hy - c.py, dz = c.hz - c.pz;
+        const len = Math.hypot(dx, dy, dz) + 0.001;
+        const N = Math.min(60, Math.max(1, Math.floor(len / GIL_F.linkGap)));
+        direction.set(c.px + dx * 2, c.py + dy * 2, c.pz + dz * 2);
         for (let i = 0; i < N && nal < ARS_LINK_MAX; i++) {
-          const u = i / N, u2 = Math.min(1, (i + 1) / N);
-          arsChainPoint(c.px, c.py, c.pz, kx, ky, kz, c.hx, c.hy, c.hz, u, _cp);
-          arsChainPoint(c.px, c.py, c.pz, kx, ky, kz, c.hx, c.hy, c.hz, u2, _cq);
-          o.position.set(_cp.x, _cp.y, _cp.z);
-          direction.set(_cq.x, _cq.y, _cq.z);
+          const u = (i + 0.5) / N;
+          o.position.set(c.px + dx * u, c.py + dy * u, c.pz + dz * u);
           o.lookAt(direction); o.rotateY(PI / 2); o.rotateX(i % 2 ? PI / 2 : 0); o.scale.setScalar(1); o.updateMatrix();
           arsLinks.setMatrixAt(nal, o.matrix); o.scale.setScalar(1.45); o.updateMatrix(); arsLinkAura.setMatrixAt(nal++, o.matrix);
         }
-        if (nas < ARS_CH_MAX) {
-          arsChainPoint(c.px, c.py, c.pz, kx, ky, kz, c.hx, c.hy, c.hz, 0.94, _cp);
+        // kepala tombak rantai: disembunyikan begitu masuk portal ujung
+        if (nas < ARS_CH_MAX && (c.u ?? 0) < 0.985) {
           o.position.set(c.hx, c.hy, c.hz);
-          direction.set(c.hx + (c.hx - _cp.x), c.hy + (c.hy - _cp.y), c.hz + (c.hz - _cp.z));
+          direction.set(c.hx + dx, c.hy + dy, c.hz + dz);
           o.lookAt(direction); o.scale.setScalar(1.2); o.updateMatrix(); arsSpears.setMatrixAt(nas++, o.matrix);
         }
-        if (c.ph === 1 && Math.random() < 0.12) emit(1, c.hx, c.hy, c.hz, 1, 1.0, 0.3, 0.4, 0.14);
       }
     }
     arsLinks.count = arsLinkAura.count = nal; up(arsLinks); up(arsLinkAura); arsSpears.count = nas; up(arsSpears);
