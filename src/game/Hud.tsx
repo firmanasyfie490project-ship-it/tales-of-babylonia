@@ -149,43 +149,77 @@ const LOADING_TIPS = [
   "Grafik Rendah di Pengaturan membuat game jauh lebih lancar di HP lama.",
   "Combo terakhir Anastasya: ia melesat ke langit lalu menembakkan tombak es yang meledak dan membekukan.",
 ];
-/** latar loading "Lintas Dunia" — langit malam berbintang, kabut senja & siluet lima negeri
- *  (menhir Celtic, kubah & menara Arab, pagoda Tiongkok, torii & Fuji Jepang, ziggurat & tiang Persia). Murni CSS/SVG. */
+/** REVISI v90: latar loading BARU bertema URUK — senada dengan lobby & dunia game (bukan lagi siluet lima negeri).
+ *  Langit senja gurun (nila → jingga keemasan), GERBANG BABYLON emas berputar di belakang logo, kota Uruk:
+ *  tembok berkubah-gigi & menara gerbang, ziggurat di tengah, istana bertiang, pohon kurma, kilau Sungai Efrat,
+ *  debu pasir emas melayang. Murni CSS/SVG (tanpa gambar). */
 function RealmsBackdrop() {
+  const palms = [[150, 1], [330, 0.8], [1240, 0.9], [1440, 1.1]] as const;
   return (
     <>
-      <div aria-hidden className="tob-boot-sky absolute inset-0" />
-      <div aria-hidden className="tob-stars absolute inset-0" />
-      <div aria-hidden className="tob-mist absolute inset-0" />
-      <svg aria-hidden className="absolute inset-x-0 bottom-0 h-[58%] w-full" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <linearGradient id="tobFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a2440" /><stop offset="1" stopColor="#1b1226" /></linearGradient>
-          <linearGradient id="tobNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1a1020" /><stop offset="1" stopColor="#07050b" /></linearGradient>
-          <radialGradient id="tobMoon"><stop offset="0" stopColor="#fff3d0" /><stop offset=".6" stopColor="#ffd98a" stopOpacity=".55" /><stop offset="1" stopColor="#ffd98a" stopOpacity="0" /></radialGradient>
-        </defs>
-        <circle cx="1180" cy="120" r="120" fill="url(#tobMoon)" opacity=".55" />
-        <circle cx="1180" cy="120" r="44" fill="#fff1cc" opacity=".9" />
-        {/* lapis jauh: Gunung Fuji & pegunungan */}
-        <path d="M0 380 L160 330 L300 350 L420 300 L520 330 L640 250 L700 225 L760 250 L880 330 L1000 300 L1120 340 L1260 290 L1400 330 L1600 300 V500 H0 Z" fill="url(#tobFar)" />
-        <path d="M676 236 L700 225 L724 236 L712 246 L700 240 L688 246 Z" fill="#e8dcef" opacity=".7" />
-        {/* lapis dekat: lima peradaban */}
-        <g fill="url(#tobNear)">
-          {/* Celtic: lingkaran menhir */}
-          <path d="M60 430 h22 v-70 l-4 -10 h-14 l-4 10 Z M100 430 h26 v-90 h-26 Z M92 338 h42 v-10 h-42 Z M146 430 h20 v-62 l-3 -8 h-14 l-3 8 Z" />
-          {/* Arabian: kubah bawang & menara */}
-          <path d="M240 430 V360 Q240 318 285 300 Q330 318 330 360 V430 Z M282 300 v-18 h6 v18 Z M350 430 V300 l8 -10 l8 10 V430 Z M352 300 h12 v-8 h-12 Z" />
-          {/* Chinese: pagoda bertingkat */}
-          <path d="M520 430 V400 h-20 l14 -12 h12 V372 h-16 l12 -11 h10 V346 h-12 l10 -10 h8 V322 h-8 l12 -14 l12 14 h-8 V336 h8 l10 10 h-12 V361 h10 l12 11 h-16 V388 h12 l14 12 h-20 V430 Z" />
-          {/* Japanese: torii */}
-          <path d="M860 430 V352 h-26 l-6 -12 h108 l-6 12 h-26 V430 h-10 V352 h-24 V430 Z M842 366 h86 v-8 h-86 Z" />
-          {/* Persian/Mesopotamia: ziggurat & tiang Persepolis */}
-          <path d="M1060 430 V402 h20 V376 h22 V352 h24 V330 h60 V352 h24 V376 h22 V402 h20 V430 Z" />
-          <path d="M1330 430 V330 h10 V430 Z M1370 430 V320 h10 V430 Z M1410 430 V330 h10 V430 Z M1320 330 h110 v-12 h-110 Z" />
-          <path d="M0 430 Q400 410 800 425 T1600 420 V500 H0 Z" />
-        </g>
+      <div aria-hidden className="tob-dusk-sky absolute inset-0" />
+      <div aria-hidden className="tob-stars absolute inset-x-0 top-0 h-1/2 opacity-60" />
+      <div aria-hidden className="tob-gate-glow absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2" />
+      <svg aria-hidden className="tob-gate absolute left-1/2 top-[44%] h-[min(120vh,120vw)] w-[min(120vh,120vw)] -translate-x-1/2 -translate-y-1/2 opacity-50" viewBox="0 0 200 200">
+        <defs><linearGradient id="tobGateG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff2c4" /><stop offset=".5" stopColor="#f2b544" /><stop offset="1" stopColor="#8a5212" /></linearGradient></defs>
+        <g className="tob-ring"><circle cx="100" cy="100" r="92" fill="none" stroke="url(#tobGateG)" strokeWidth=".8" strokeDasharray="2 5" />
+          <circle cx="100" cy="100" r="86" fill="none" stroke="url(#tobGateG)" strokeWidth=".5" strokeDasharray="14 3 2 3" /></g>
+        <g className="tob-ring-rev"><circle cx="100" cy="100" r="74" fill="none" stroke="url(#tobGateG)" strokeWidth="1.2" strokeDasharray="30 6 4 6" />
+          <circle cx="100" cy="100" r="66" fill="none" stroke="#ffd56b" strokeOpacity=".5" strokeWidth=".4" /></g>
       </svg>
-      <div aria-hidden className="absolute inset-0 bg-linear-to-t from-[#05060f] via-[#05060f]/30 to-transparent" />
+      <div aria-hidden className="tob-sand absolute inset-0" />
+      <svg aria-hidden className="absolute inset-x-0 bottom-0 h-[52%] w-full" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="tobDune" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c2702f" /><stop offset="1" stopColor="#5a2a14" /></linearGradient>
+          <linearGradient id="tobCity" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2b1610" /><stop offset="1" stopColor="#0c0706" /></linearGradient>
+          <linearGradient id="tobRiver" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffb347" stopOpacity="0" /><stop offset=".5" stopColor="#ffd98a" stopOpacity=".55" /><stop offset="1" stopColor="#ffb347" stopOpacity="0" /></linearGradient>
+          <radialGradient id="tobSun"><stop offset="0" stopColor="#fff3d0" /><stop offset=".55" stopColor="#ffc46a" stopOpacity=".6" /><stop offset="1" stopColor="#ff9a3a" stopOpacity="0" /></radialGradient>
+        </defs>
+        <circle cx="800" cy="340" r="260" fill="url(#tobSun)" opacity=".9" />
+        {/* bukit pasir jauh */}
+        <path d="M0 360 Q200 320 420 345 T860 335 T1280 340 T1600 330 V500 H0 Z" fill="url(#tobDune)" opacity=".9" />
+        <g fill="url(#tobCity)">
+          {/* ziggurat Uruk bertingkat + kuil di puncak */}
+          <path d="M620 420 V392 h40 V360 h40 V330 h40 V304 h120 V330 h40 V360 h40 V392 h40 V420 Z" />
+          <path d="M770 304 V282 h60 V304 Z M792 282 v-12 h16 v12 Z" />
+          <path d="M786 420 L800 330 L814 420 Z" fill="#3a2014" />
+          {/* istana bertiang (kiri) */}
+          <path d="M420 420 V372 h150 V420 Z M412 372 h166 v-10 h-166 Z M430 362 V350 h130 V362 Z" />
+          {/* tembok kota bergigi & menara gerbang */}
+          <path d="M0 430 V400 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 H400 V430 Z" />
+          <path d="M1000 430 V396 h12 v-8 h12 v8 h12 v-8 h12 v8 h12 v-8 h12 v8 H1600 V430 Z" />
+          <path d="M360 430 V356 h16 v-10 h12 v10 h12 v-10 h12 v10 h16 V430 Z M1010 430 V352 h16 v-10 h12 v10 h12 v-10 h12 v10 h16 V430 Z" />
+          {/* rumah bata berkubah datar */}
+          <path d="M1100 430 V404 h40 V430 Z M1150 430 V396 h56 V430 Z M1216 430 V408 h36 V430 Z M200 430 V406 h44 V430 Z M252 430 V398 h50 V430 Z" />
+          {/* pohon kurma */}
+          {palms.map(([x, k]) => (
+            <g key={x} transform={`translate(${x} 430) scale(${k})`}>
+              <path d="M-3 0 Q-6 -40 2 -78 L6 -78 Q0 -40 3 0 Z" />
+              <path d="M4 -80 Q-22 -92 -44 -78 Q-20 -84 4 -76 Z M4 -80 Q30 -94 52 -80 Q26 -86 4 -76 Z M4 -80 Q-12 -104 -30 -108 Q-8 -96 4 -78 Z M4 -80 Q22 -104 40 -106 Q18 -94 4 -78 Z M4 -80 Q-30 -76 -38 -56 Q-18 -72 4 -78 Z M4 -80 Q34 -76 42 -58 Q20 -72 4 -78 Z" />
+            </g>
+          ))}
+          <path d="M0 430 Q400 420 800 428 T1600 424 V500 H0 Z" />
+        </g>
+        {/* kilau Sungai Efrat */}
+        <rect x="0" y="446" width="1600" height="3" fill="url(#tobRiver)" className="tob-river" />
+        <rect x="200" y="462" width="1200" height="2" fill="url(#tobRiver)" opacity=".6" className="tob-river" />
+      </svg>
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-[#05060f]/80 to-transparent" />
+      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(5,6,15,.55)_100%)]" />
     </>
+  );
+}
+/** REVISI v90: logo loading = logo lobby yang SAMA (lambang + "TALES OF / BABYLONIA" dua baris + tagline) */
+function LogoLockup({ size = 72, title = "lobby-title" }: { size?: number; title?: string }) {
+  const { t } = useT();
+  return (
+    <div className="flex items-center gap-3" dir="ltr">
+      <span className="shrink-0"><Emblem size={size} /></span>
+      <div className="min-w-0 text-start">
+        <p className="text-[9px] font-bold tracking-[0.35em] text-holy/90 uppercase">{t("tagline")}</p>
+        <h1 className={`${title} tob-title font-display font-black`}>TALES OF<br />BABYLONIA</h1>
+      </div>
+    </div>
   );
 }
 /** lambang baru — pedang suci bersayap di depan bola dunia (garis bujur-lintang = banyak negeri/peradaban),
@@ -274,11 +308,12 @@ export function LoadingCover() {
     <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-hidden bg-[#05060f] px-6 text-center text-primary-foreground">
       <RealmsBackdrop />
       <div className="relative flex w-full max-w-lg flex-col items-center gap-2">
-        <Emblem size={64} />
+        <LogoLockup size={54} title="tob-load-title" />
+        <div className="tob-rule my-1 w-3/4" />
         <p className="text-[10px] font-bold tracking-[0.4em] text-holy uppercase">{t("loadingArena")}</p>
-        <h2 className="tob-title font-display text-2xl font-black sm:text-3xl">{text}</h2>
+        <h2 className="font-display text-xl font-black tracking-[0.12em] text-primary-foreground drop-shadow-[0_2px_0_rgba(0,0,0,.8)] sm:text-2xl">{text}</h2>
         {sub && <p className="text-xs text-primary-foreground/75">{sub}</p>}
-        <div className="mt-1 w-64"><GoldBar p={p} /></div>
+        <div className="mt-1 w-72 max-w-full"><GoldBar p={p} /></div>
         <TipBox tip={tip} />
       </div>
     </div>
@@ -298,10 +333,8 @@ export function BootCover() {
     <div className={`pointer-events-auto fixed inset-0 z-[90] flex flex-col items-center justify-center overflow-hidden bg-[#05060f] px-6 text-center text-primary-foreground transition-opacity duration-600 ${done ? "opacity-0" : "opacity-100"}`}>
       <RealmsBackdrop />
       <div className="relative flex w-full max-w-lg flex-col items-center gap-1.5">
-        <Emblem size={96} />
-        <p className="mt-1 text-[10px] font-bold tracking-[0.45em] text-holy/90 uppercase">{t("tagline")}</p>
-        <h1 className="tob-title font-display text-4xl font-black sm:text-5xl">TALES OF BABYLONIA</h1>
-        <div className="tob-rule my-1 w-3/4" />
+        <LogoLockup size={92} title="tob-boot-title" />
+        <div className="tob-rule my-2 w-3/4" />
         <div className="mt-1 w-full max-w-sm"><GoldBar p={progress} /></div>
         <p className="flex w-full max-w-sm justify-between font-mono text-[10px] text-primary-foreground/65"><span>{step}…</span><span>{Math.round(progress * 100)}%</span></p>
         <TipBox tip={tip} />
