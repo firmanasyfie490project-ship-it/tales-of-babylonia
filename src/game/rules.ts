@@ -756,7 +756,7 @@ export const ANA_Q = { nuke: 1450, radius: 11 };
  *  raksasa, tombak sabit, tombak api) — `gap` jeda antar senjata, `interval` jeda antar rentetan. */
 export const GIL_ATK = {
   swords: 7,
-  dmg: 95,
+  dmg: 190,
   interval: 0.78,
   speed: 38,
   gap: 0.075,
@@ -766,7 +766,8 @@ export const GIL_ATK = {
   steps: 5,
   dur: [0.5, 0.55, 0.72, 0.5, 0.78] as readonly number[],
   hit: [0.42, 0.5, 0.62, 0.45, 0.55] as readonly number[],
-  combo: [520, 560, 820, 600, 900] as readonly number[],
+  /** REVISI v82: disetarakan dengan hero modern (pukulan Xbalaque 110–250 × pengali 7 ≈ 770–1.750) */
+  combo: [980, 1080, 1550, 1150, 1800] as readonly number[],
   reach: [5.2, 7.5, 4.6, 4.8, 30] as readonly number[],
   push: 4.5,
 };
@@ -776,7 +777,8 @@ export const GIL_E = {
   weapons: 250,
   dur: 6,
   cd: 1.5,
-  dmg: 110,
+  /** REVISI v82: 110 → 190 per senjata (setara hero modern) */
+  dmg: 190,
   hitR: 1.7,
   rMin: 18,
   rMax: 25,
@@ -857,7 +859,8 @@ export const GIL_F = {
   volleyGap: 0.4,
   stream: 0.03,
   weapons: 200,
-  dmg: 220,
+  /** REVISI v82: 220 → 380 per senjata Tembok Babylon */
+  dmg: 380,
   hitR: 1.7,
   speed: 70,
   range: 42,
@@ -877,11 +880,12 @@ export const GIL_M = {
   dash: 0.4,
   len: 11,
   w: 2.6,
-  dmg: 2400,
+  /** REVISI v82: 2.400 → 3.800 per terjangan Merodach */
+  dmg: 3800,
   eaBuff: 0.25,
   buffDur: 15,
 };
-export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
+export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 600, dmgMax: 1000 };
 export const GIL_Q = {
   cost: 100,
   cd: 26,
@@ -2488,8 +2492,9 @@ export const GIL_EA_SK = {
     dash: 0.55,
     len: 24,
     dmg: 6400,
-    w: 3.6,
-    gain: 5,
+    /** REVISI v82: badan pusaran lebih lebar & mengisi energi lebih cepat */
+    w: 4.2,
+    gain: 6,
     /** 0 = terjangan lurus tanpa belok */
     zig: 0,
   },
