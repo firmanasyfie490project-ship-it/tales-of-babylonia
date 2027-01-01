@@ -108,6 +108,7 @@ import { createEnkiduFx } from "./scene/enkiduFx";
 import { createGobStormFx } from "./scene/gobStormFx";
 import { createClashFx } from "./scene/clashFx";
 import { createGilMeroFx } from "./scene/gilMeroFx";
+import { createGilBoomFx } from "./scene/gilBoomFx";
 import { kingAnchor } from "./scene/worldBosses";
 import { GIL_ARS } from "./gilArsenal";
 /** REVISI v84: tombol keyboard 10 formasi Gate of Babylon (urutan GIL_ARS.list) */
@@ -618,6 +619,7 @@ function Scene({
   const gobStormFx = useMemo(createGobStormFx, []);
   const clashFx = useMemo(createClashFx, []);
   const gilMeroFx = useMemo(createGilMeroFx, []);
+  const gilBoomFx = useMemo(createGilBoomFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -1383,6 +1385,7 @@ function Scene({
         heracleFx.root.visible =
         gilEaFx.root.visible =
         gilMeroFx.root.visible =
+        gilBoomFx.root.visible =
         anaFrostFx.root.visible =
           false;
     if (!skipBoss) {
@@ -1423,6 +1426,10 @@ function Scene({
       guard("gilMeroFx", () => {
         if (lobby) gilMeroFx.root.visible = false;
         else gilMeroFx.update(game, t);
+      });
+      guard("gilBoomFx", () => {
+        if (lobby) gilBoomFx.root.visible = false;
+        else gilBoomFx.update(game, t);
       });
       guard("anaFrostFx", () => {
         if (lobby) anaFrostFx.root.visible = false;
@@ -1510,6 +1517,7 @@ function Scene({
       <primitive object={gobStormFx.root} />
       <primitive object={clashFx.root} />
       <primitive object={gilMeroFx.root} />
+      <primitive object={gilBoomFx.root} />
     </>
   );
 }
