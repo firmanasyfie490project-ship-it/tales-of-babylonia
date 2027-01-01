@@ -2776,7 +2776,7 @@ export function createEntities() {
         }
         if(f.ph===2){
           const tg=g.enemies.find(e=>e.id===f.tid&&!e.dead);
-          if(tg)coilOn(tg,fi,4,f.ct,1);
+          if(tg)coilOn(tg,fi%4,4,f.ct,1);
         }
         if(f.ph===1&&Math.random()<0.35)emit(1,f.hx,f.hy,f.hz,1,1.2,-0.5,0.5,0.16);
       }
