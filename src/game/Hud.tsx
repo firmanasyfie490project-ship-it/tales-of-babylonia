@@ -1310,7 +1310,7 @@ export function Hud() {
       )}
 
       {/* HP karakter: hanya di bawah, ringkas */}
-      <div className="combat-hp absolute left-1/2 z-10 -translate-x-1/2">
+      <div className={`combat-hp absolute left-1/2 z-10 -translate-x-1/2 ${s.active === 4 ? "combat-hp-gil" : ""}`}>
         <div className="mb-0.5 flex items-center justify-between px-0.5 text-[10px] font-bold drop-shadow">
           <span className="flex min-w-0 items-center gap-1">
             <L.icon className={`size-3 shrink-0 ${L.text}`} />
@@ -1492,7 +1492,7 @@ export function Hud() {
         )}
         {/* khusus Firman × Rukkhadevata satu tim — berpelukan lalu 3 serangan bersama */}
         {s.loversOn && (
-          <Btn label="Kekasih: Firman × Rukkhadevata" hint="G" size="size-12" pos="right-[11.2rem] bottom-[9rem]" ring="border-pink-300/80" cd={s.loversCd} max={LOVERS_CD} lit={s.loversActive} onPress={() => (input.lovers = true)}>
+          <Btn label="Kekasih: Firman × Rukkhadevata" hint="G" size="size-12" pos={s.active === 4 ? "right-[15rem] bottom-[7.2rem]" : "right-[11.2rem] bottom-[9rem]"} ring="border-pink-300/80" cd={s.loversCd} max={LOVERS_CD} lit={s.loversActive} onPress={() => (input.lovers = true)}>
             <Heart className={`size-5 text-pink-300 ${s.loversCd <= 0 ? "fill-pink-300/70 drop-shadow-[0_0_6px_rgba(249,168,212,0.9)]" : ""}`} />
           </Btn>
         )}
