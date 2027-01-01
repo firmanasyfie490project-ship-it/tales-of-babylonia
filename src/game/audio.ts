@@ -34,25 +34,25 @@ const MAX_VOICES = IS_MOBILE ? 18 : 26;
 const SOUND_LEN: Record<string, number> = {
   ea_spin: 0.95,
   king_laser: 3.5,
-  ea_charge_t: 3.6,
-  ea_roar: 3.5,
-  ea_gather: 3.1,
-  ea_thunder_big: 3.0,
-  ea_spinup: 1.5,
+  ea_charge_t: 3.9,
+  ea_roar: 3.2,
+  ea_gather: 4.2,
+  ea_thunder_big: 2.5,
+  ea_spinup: 2.6,
   ea_fire: 3.9,
-  ea_beam: 3.1,
-  ea_sky: 1.5,
-  ea_pillar: 1.1,
-  ea_drill: 0.95,
+  ea_beam: 3.3,
+  ea_sky: 2.1,
+  ea_pillar: 2.1,
+  ea_drill: 1.0,
   ea_crack: 0.7,
   gil_mero: 0.9,
   gil_hit: 0.55,
   gil_shot: 0.4,
   gob_volley: 0.65,
-  gob_tele: 0.95,
+  gob_tele: 1.0,
   gob_block: 0.6,
   gob_erupt: 0.9,
-  gob_burst: 1.6,
+  gob_burst: 2.2,
   gob_legion: 2.5,
   gil_sword: 0.45,
   gil_spear: 0.45,
@@ -61,16 +61,16 @@ const SOUND_LEN: Record<string, number> = {
   gil_bow: 0.6,
   gil_grab: 1.0,
   gil_unlock: 1.4,
-  ea_boom: 3.3,
+  ea_boom: 3.6,
   pillar: 1.7,
   holy_q: 2.1,
   qin_gong: 2.7,
   persia_horn: 1.9,
   ice_boom: 0.8,
   boss: 1.6,
-  king_portal: 1.2,
+  king_portal: 1.0,
   king_chain: 0.8,
-  gil_gate: 0.7,
+  gil_gate: 0.55,
   ascend: 1.4,
   over: 1.4,
   thunder: 1.0,
@@ -109,7 +109,7 @@ const SOUND_LEN: Record<string, number> = {
   pierro_e: 1.0,
   pierro_q: 2.4,
   gil_e: 0.9,
-  gil_q: 2.2,
+  gil_q: 2.4,
   ghost_haunt: 1.3,
   ali_shield: 1.0,
   ali_roar: 1.3,
@@ -377,6 +377,39 @@ function eaRumble(dur: number, vol: number, f0 = 44, f1 = 28, delay = 0, att = 0
   voice({ f: f0, f2: f1, dur, type: "sine", vol, ff: 220, att, rel: dur * 0.7, delay });
   voice({ f: f0 * 2, f2: f1 * 2, dur: dur * 0.85, type: "triangle", vol: vol * 0.22, ff: 380, att: att * 1.5, rel: dur * 0.6, delay });
 }
+/** REVISI v85: DENTING logam kecil — parsial inharmonik (rasio bilah logam) yang cepat padam + klik tipis.
+ *  Bukan nada lonceng menggantung: terdengar seperti bilah emas saling bersentuhan "ting". */
+function ting(f: number, vol: number, delay = 0) {
+  tone(f, 0.32, "sine", vol, f * 0.998, delay);
+  tone(f * 2.76, 0.16, "sine", vol * 0.5, f * 2.75, delay);
+  tone(f * 5.4, 0.09, "sine", vol * 0.26, f * 5.38, delay);
+  noise(0.012, vol * 1.6, "highpass", 6000, 8000, 0.7, delay);
+}
+/** REVISI v85: "sstt" — desis udara halus & pendek saat portal membuka / senjata keluar */
+function sst(dur: number, vol: number, delay = 0) {
+  nz({ dur, vol, type: "highpass", f: 4800, f2: 7600, q: 0.6, att: dur * 0.35, rel: dur * 0.55, delay });
+  nz({ dur: dur * 0.9, vol: vol * 0.45, type: "bandpass", f: 3200, f2: 4200, q: 0.8, att: dur * 0.3, rel: dur * 0.5, delay });
+}
+/** REVISI v85: "DOOMMM" — dentuman dalam & bulat tanpa distorsi (sub sinus + badan rendah + udara terdorong) */
+function doom(vol: number, delay = 0, len = 2.2) {
+  voice({ f: 60, f2: 26, dur: len, type: "sine", vol, att: 0.006, rel: len * 0.9, delay });
+  voice({ f: 120, f2: 46, dur: Math.min(1.1, len * 0.5), type: "triangle", vol: vol * 0.3, ff: 480, ff2: 150, att: 0.006, rel: 0.9, delay });
+  nz({ dur: len * 0.7, vol: vol * 0.6, type: "lowpass", f: 640, f2: 60, q: 0.7, att: 0.01, rel: len * 0.6, delay });
+  noise(0.09, vol * 0.35, "lowpass", 2400, 300, 0.8, delay);
+}
+/** REVISI v85: PETIR menyambar dekat — retakan tajam berlapis + cabang kretek + gemuruh bergulung */
+function thunderClap(vol: number, delay = 0) {
+  noise(0.05, vol, "highpass", 2400, 7200, 0.8, delay);
+  noise(0.16, vol * 0.8, "bandpass", 1800, 420, 0.9, delay + 0.01);
+  for (let i = 0; i < 6; i++) noise(0.02 + Math.random() * 0.03, vol * (0.35 + Math.random() * 0.3), "highpass", 2200 + Math.random() * 3000, 6000, 0.7, delay + 0.02 + Math.random() * 0.22);
+  nz({ dur: 2.0, vol: vol * 0.85, type: "lowpass", f: 1100, f2: 70, q: 0.7, delay: delay + 0.05, att: 0.03, rel: 1.6, trem: 6, trem2: 1.6, depth: 0.5 });
+  voice({ f: 50, f2: 25, dur: 1.6, type: "sine", vol: vol * 0.9, delay: delay + 0.03, ff: 400, att: 0.02, rel: 1.3 });
+}
+/** REVISI v85: petir JAUH — gemuruh bergulung lembut tanpa retakan keras */
+function thunderFar(vol: number, delay = 0) {
+  nz({ dur: 1.8, vol, type: "lowpass", f: 520, f2: 60, q: 0.7, delay, att: 0.12, rel: 1.3, trem: 4, trem2: 1.5, depth: 0.5 });
+  voice({ f: 44, f2: 28, dur: 1.5, type: "sine", vol: vol * 0.7, delay: delay + 0.05, ff: 300, att: 0.1, rel: 1.1 });
+}
 const SOUNDS: Record<string, () => void> = {
   // ===== REVISI AUDIO: suara khas skill & ultimate hero =====
   // Anastasya — es kristal: denting kristal tinggi + retakan es + desir dingin
@@ -392,8 +425,8 @@ const SOUNDS: Record<string, () => void> = {
   pierro_e: () => { noise(0.08, 0.35, "highpass", 2500, 6000, 1); noise(0.9, 0.3, "lowpass", 1400, 120, 1, 0.04); tone(80, 0.8, "sine", 0.35, 35, 0.03); },
   pierro_q: () => { noise(0.1, 0.4, "highpass", 2000, 7000, 1); noise(0.1, 0.35, "highpass", 2500, 6000, 1, 0.35); noise(2.2, 0.4, "lowpass", 1200, 50, 1, 0.08); tone(60, 2.0, "sine", 0.5, 24, 0.08); tone(1200, 0.3, "sawtooth", 0.04, 200, 0.05); },
   // Gilgamesh — percikan senjata Gate of Babylon: denting logam beruntun + desing portal
-  gil_e: () => { /* REVISI v83: Gate of Babylon terbuka — desau cahaya + dengung rendah kerajaan (tanpa nada lonceng) */ goldShimmer(0.03, 0, 7); voice({ f: 98, f2: 110, dur: 0.85, type: "triangle", vol: 0.1, ff: 900, att: 0.08 }); eaRumble(0.9, 0.2, 49, 41, 0, 0.06); nz({ dur: 0.8, vol: 0.1, type: "bandpass", f: 700, f2: 3200, q: 1.2, att: 0.2 }); },
-  gil_q: () => { /* REVISI v82: paduan suara emas megah + gemuruh dunia */ voice({ f: 65, f2: 49, dur: 2.1, type: "sine", vol: 0.4, ff: 600, att: 0.01, rel: 1.6 }); voice({ f: 32.7, dur: 2.1, type: "sine", vol: 0.3, ff: 160, att: 0.1, rel: 1.5 }); [262, 330, 392, 523, 659, 784, 1047, 1568].forEach((f, i) => voice({ f, dur: 2.0 - i * 0.1, type: i % 2 ? "triangle" : "sine", vol: 0.042, ff: 5000, att: 0.05, delay: i * 0.05, trem: 5.5, depth: 0.25, det: i % 2 ? 6 : -6 })); goldShimmer(0.025, 0.3, 7); nz({ dur: 1.7, vol: 0.12, type: "bandpass", f: 3000, f2: 9000, q: 2, att: 0.3 }); thunderRoll(0.18, 1.8, 0.2); zap(10, 1.2, 0.12, 0.1); },
+  gil_e: () => { /* REVISI v85: Gate of Babylon terbuka — "sstt" halus lalu denting logam kecil beruntun (ratusan gerbang) + dengung emas hangat */ sst(0.34, 0.1); [2637, 3136, 2349, 3520, 2794].forEach((f, i) => ting(f, 0.034 - i * 0.003, 0.12 + i * 0.07)); voice({ f: 98, f2: 131, dur: 0.8, type: "sine", vol: 0.1, ff: 600, att: 0.12, rel: 0.5 }); goldShimmer(0.02, 0.1, 5); },
+  gil_q: () => { /* REVISI v85: Enuma Elish dimulai — DOOM kerajaan + dengung akor emas rendah + angin badai menebal */ doom(0.45, 0, 2.2); for (const f of [65, 98, 131, 196]) voice({ f, f2: f * 0.99, dur: 2.1, type: "sine", vol: 0.07, ff: 700, att: 0.25, rel: 1.2 }); eaWind(2.0, 0.12, 220, 600, 0.2, 0.8); thunderFar(0.18, 0.6); },
   // Ghost — rintihan hantu (diulang sepanjang ulti)
   ghost_haunt: () => {
     tone(420, 1.2, "sine", 0.07, 300);
@@ -414,25 +447,19 @@ const SOUNDS: Record<string, () => void> = {
     noise(0.16, 0.09, "highpass", 2800, 800);
   },
   gil_shot: () => {
-    /* REVISI v84: senjata melesat dari portal — desing bilah "sriiing" + desir udara tebal + letupan keluar portal (lebih jelas di speaker HP) */ swish(
-      0.42,
-      700,
-      6400,
-      0.26,
-    );
-    noise(0.04, 0.16, "highpass", 2800, 6500, 0.7);
-    gThump(130, 0.16, 0.12);
-    metalRing(2000, 0.014, 0.18, 0.01);
+    /* REVISI v85: senjata keluar dari portal — "sst" kecil + denting + desir pendek */
+    const f = 2500 + Math.random() * 900;
+    sst(0.13, 0.075);
+    ting(f, 0.03, 0.05);
+    swish(0.12, 900, 5200, 0.2, 0.05);
+    gThump(140, 0.06, 0.1, 0.05);
   },
   gil_hit: () => {
-    /* REVISI v84: senjata menghunjam — dentum lebih berat & jelas + remuk batu + gesek logam */ gThump(
-      88,
-      0.44,
-      0.34,
-    );
-    noise(0.12, 0.28, "lowpass", 2600, 300, 1);
-    nz({ dur: 0.32, vol: 0.14, type: "bandpass", f: 600, f2: 160, q: 0.9, delay: 0.02 });
-    metalRing(1100, 0.035, 0.3, 0.004);
+    /* REVISI v85: senjata menancap — dentum bersih + remuk tanah + denting bilah yang tertancap */
+    gThump(92, 0.3, 0.36);
+    noise(0.1, 0.2, "lowpass", 2400, 300, 1);
+    nz({ dur: 0.28, vol: 0.1, type: "bandpass", f: 600, f2: 170, q: 0.9, delay: 0.02 });
+    ting(1760 + Math.random() * 500, 0.022, 0.02);
   },
   // REVISI v19 Gilgamesh: suara tiap senjata combo Raja Pahlawan + genggam Ea + kunci Enuma Elish terbuka
   gil_sword: () => {
@@ -521,31 +548,16 @@ const SOUNDS: Record<string, () => void> = {
     [392, 523, 659].forEach((f, i) => tone(f, 0.8, "sine", 0.035, f, i * 0.05));
   },
   gil_unlock: () => {
-    noise(0.1, 0.28, "bandpass", 3400, 900, 2);
-    voice({ f: 98, f2: 65, dur: 1.4, type: "sine", vol: 0.42, ff: 500, att: 0.005, rel: 1.1 });
-    [523, 784, 1046, 1568, 2093].forEach((f, i) =>
-      voice({
-        f,
-        dur: 1.2,
-        type: "sine",
-        vol: 0.045,
-        ff: 6000,
-        delay: 0.05 + i * 0.06,
-        trem: 6,
-        depth: 0.3,
-      }),
-    );
-    zap(8, 0.6, 0.1, 0.05);
+    /* REVISI v85: segel Ea terbuka — DOOM + denting kunci emas (tanpa desing naik "srrng") */
+    doom(0.42, 0, 1.4);
+    [1568, 2093, 2637].forEach((f, i) => ting(f, 0.04, 0.04 + i * 0.08));
+    zapE(6, 0.6, 0.07, 0.05);
   },
   gil_gate: () => {
-    /* REVISI v84: portal emas terbuka — satu DENTING logam jernih + riak ruang naik + "whum" bass hangat (dulu nyaris tak terdengar) */ metalRing(
-      1320,
-      0.045,
-      0.45,
-    );
-    nz({ dur: 0.36, vol: 0.1, type: "bandpass", f: 800, f2: 5200, q: 1.2, att: 0.12, rel: 0.2 });
-    voice({ f: 98, f2: 147, dur: 0.45, type: "sine", vol: 0.16, ff: 500, att: 0.03 });
-    goldShimmer(0.03, 0.05, 4);
+    /* REVISI v85: portal emas terbuka — "sstt" kecil lalu SATU denting logam jernih (tanpa dentum keras) */
+    sst(0.22, 0.09);
+    ting(2794, 0.045, 0.11);
+    voice({ f: 110, f2: 147, dur: 0.38, type: "sine", vol: 0.07, ff: 500, att: 0.06, rel: 0.25 });
   },
   chain: () => {
     for (let i = 0; i < 12; i++) {
@@ -558,165 +570,99 @@ const SOUNDS: Record<string, () => void> = {
     voice({ f: 110, f2: 70, dur: 0.5, type: "sawtooth", vol: 0.08, ff: 700, drive: 2 });
   },
   ea_spin: () => {
-    /* REVISI v83: Ea berputar — deru pusaran angin (dulu dengung gergaji) */ eaWind(
-      0.85,
-      0.2,
-      380,
-      1700,
-      0,
-      0.08,
-    );
-    eaRumble(0.8, 0.16, 60, 48);
+    /* REVISI v85: Ea berputar — deru angin rendah + retakan listrik kecil (tanpa desing tinggi) */
+    eaWind(0.85, 0.16, 260, 520, 0, 0.1);
+    eaRumble(0.8, 0.14, 55, 44);
+    zapE(4, 0.6, 0.05, 0.1);
   },
   // Secret Final Boss Gilgamesh
   /** Dentingan rantai emas Enkidu: gemerincing logam berlapis + tarikan berat */
   king_chain: () => { for (let i = 0; i < 16; i++) { const f = 1500 + Math.random() * 2400, d = i * 0.03 + Math.random() * 0.015; noise(0.035, 0.12, "bandpass", f, f * 0.8, 6, d); tone(f * 1.2, 0.09, "triangle", 0.02, f * 0.8, d); } nz({ dur: 0.75, vol: 0.16, type: "bandpass", f: 600, f2: 3000, q: 1.4, att: 0.04 }); voice({ f: 98, f2: 55, dur: 0.7, type: "sawtooth", vol: 0.1, ff: 600, drive: 3 }); },
   /** Desingan portal senjata GOB: dengung emas naik + desis udara */
   king_portal: () => {
-    /* REVISI v84: gerbang besar membuka — riak ruang + dentang logam dalam + gemuruh (tanpa lonceng berjejer) */ nz(
-      {
-        dur: 1.0,
-        vol: 0.16,
-        type: "bandpass",
-        f: 260,
-        f2: 2400,
-        q: 1.4,
-        att: 0.2,
-        trem: 4,
-        depth: 0.4,
-      },
-    );
-    metalRing(660, 0.04, 0.5, 0.02);
-    goldShimmer(0.03, 0.15, 6);
-    eaRumble(1.0, 0.24, 55, 46, 0, 0.1);
+    /* REVISI v85: gerbang besar membuka — desis "sssttt" lebar + dua denting logam + dengung dalam */
+    sst(0.42, 0.12);
+    nz({ dur: 0.9, vol: 0.08, type: "bandpass", f: 400, f2: 1600, q: 0.9, att: 0.25, rel: 0.5 });
+    ting(2093, 0.045, 0.16);
+    ting(3136, 0.03, 0.24);
+    eaRumble(0.9, 0.18, 55, 46, 0, 0.12);
   },
   // REVISI v84: suara 10 formasi Gate of Babylon
   gob_volley: () => {
-    /* badai senjata: 4 desing bertumpuk + deru udara + dentum — menggantikan puluhan "gil_shot" per detik */ swish(
-      0.3,
-      800,
-      6000,
-      0.24,
-    );
-    swish(0.26, 600, 5200, 0.24, 0.045);
-    swish(0.28, 950, 7000, 0.22, 0.09);
-    swish(0.24, 700, 5600, 0.24, 0.14);
-    nz({ dur: 0.5, vol: 0.14, type: "lowpass", f: 1400, f2: 400, q: 0.7, att: 0.04 });
-    gThump(95, 0.2, 0.2);
-    metalRing(2200, 0.012, 0.2, 0.06);
+    /* REVISI v85: badai senjata — beberapa "sst" kecil bertumpuk + denting acak + desir udara (menggantikan puluhan gil_shot) */
+    for (let i = 0; i < 4; i++) {
+      const d = i * 0.045 + Math.random() * 0.02;
+      sst(0.11, 0.06, d);
+      ting(2300 + Math.random() * 1400, 0.022, d + 0.04);
+    }
+    swish(0.2, 800, 5600, 0.3, 0.04);
+    nz({ dur: 0.45, vol: 0.1, type: "lowpass", f: 1400, f2: 400, q: 0.7, att: 0.04 });
+    gThump(100, 0.14, 0.18, 0.05);
   },
   gob_tele: () => {
-    /* telegraf: riak ruang naik makin cepat sebelum formasi menembak */ nz({
-      dur: 0.85,
-      vol: 0.14,
-      type: "bandpass",
-      f: 300,
-      f2: 3400,
-      q: 1.3,
-      att: 0.6,
-      rel: 0.2,
-      trem: 6,
-      trem2: 18,
-      depth: 0.45,
-    });
-    voice({
-      f: 110,
-      f2: 220,
-      dur: 0.85,
-      type: "triangle",
-      vol: 0.08,
-      ff: 900,
-      ff2: 2400,
-      att: 0.5,
-      rel: 0.25,
-    });
-    goldShimmer(0.03, 0.3, 6);
+    /* REVISI v85: telegraf — desis ruang naik pelan + denting yang makin rapat menjelang tembakan */
+    nz({ dur: 0.9, vol: 0.1, type: "highpass", f: 2600, f2: 6200, q: 0.7, att: 0.6, rel: 0.2 });
+    voice({ f: 98, f2: 147, dur: 0.9, type: "sine", vol: 0.08, ff: 500, att: 0.5, rel: 0.3 });
+    [0, 0.26, 0.46, 0.6, 0.7, 0.77].forEach((d, i) => ting(2349 + i * 180, 0.018 + i * 0.003, d));
   },
   gob_block: () => {
-    /* Kubah Pertahanan: serangan musuh memantul di portal — dentang perisai logam + dentum */ metalRing(
-      740,
-      0.07,
-      0.5,
-    );
-    gThump(160, 0.3, 0.22);
-    noise(0.08, 0.2, "highpass", 2500, 6000, 0.7);
-    goldShimmer(0.02, 0.05, 3);
+    /* REVISI v85: Kubah Pertahanan menahan serangan — dentang perisai logam jernih + dentum lembut */
+    ting(1480, 0.07, 0);
+    ting(988, 0.05, 0.01);
+    gThump(160, 0.24, 0.22);
+    noise(0.05, 0.14, "highpass", 3000, 6500, 0.7);
   },
   gob_erupt: () => {
-    /* Semburan Tanah: tanah retak + tombak raksasa melesat ke atas */ noise(
-      0.3,
-      0.28,
-      "lowpass",
-      900,
-      120,
-      1,
-    );
-    gThump(58, 0.5, 0.5);
-    swish(0.35, 300, 5200, 0.4, 0.05);
-    nz({ dur: 0.5, vol: 0.12, type: "bandpass", f: 500, f2: 150, q: 0.8, delay: 0.08 });
-    metalRing(900, 0.03, 0.3, 0.06);
+    /* REVISI v85: Semburan Tanah — tanah retak + tombak melesat ke atas + denting */
+    noise(0.28, 0.24, "lowpass", 900, 120, 1);
+    gThump(58, 0.42, 0.5);
+    sst(0.3, 0.08, 0.03);
+    swish(0.26, 300, 4200, 0.35, 0.05);
+    ting(1975, 0.03, 0.08);
   },
   gob_burst: () => {
-    /* Fokus Bintang: semua senjata bertemu → ledakan emas besar */ noise(
-      0.1,
-      0.3,
-      "highpass",
-      2000,
-      6000,
-      0.8,
-    );
-    gThump(50, 0.6, 0.9);
-    nz({ dur: 1.3, vol: 0.3, type: "lowpass", f: 2000, f2: 80, q: 0.7, att: 0.01, rel: 1.0 });
-    metalRing(880, 0.04, 0.5, 0.01);
-    eaRumble(1.3, 0.3, 48, 30);
+    /* REVISI v85: ledakan emas (Fokus Bintang / Bola 360° / Legiun) — DOOM dalam + kilau denting + gemuruh */
+    doom(0.5, 0, 2.0);
+    [2637, 3136, 3951, 2349].forEach((f, i) => ting(f, 0.03, 0.03 + i * 0.05));
+    nz({ dur: 1.4, vol: 0.2, type: "lowpass", f: 1600, f2: 80, q: 0.7, att: 0.02, rel: 1.1 });
+    goldShimmer(0.025, 0.1, 6);
   },
   gob_legion: () => {
-    /* Legiun Raja Babylon: akor kuningan megah membengkak + gemuruh + kilau ratusan gerbang */ for (const f of [
-      98, 147, 196, 247,
-    ])
-      voice({
-        f,
-        f2: f * 1.005,
-        dur: 2.2,
-        type: "sawtooth",
-        vol: 0.06,
-        ff: 400,
-        ff2: 2200,
-        q: 0.9,
-        drive: 1.5,
-        att: 0.6,
-        rel: 0.8,
-        det: f % 3,
-      });
-    eaRumble(2.3, 0.3, 41, 33, 0, 0.4);
-    nz({ dur: 1.6, vol: 0.12, type: "bandpass", f: 300, f2: 3000, q: 1.1, att: 1.0, rel: 0.4 });
-    goldShimmer(0.04, 0.4, 8);
-    metalRing(523, 0.05, 0.8, 0.6);
+    /* REVISI v85: Legiun Raja Babylon — dengung kerajaan dalam + puluhan gerbang terbuka ("sst" + denting beruntun) */
+    for (const f of [65, 98, 131]) voice({ f, f2: f * 1.01, dur: 2.3, type: "sine", vol: 0.1, ff: 500, att: 0.7, rel: 0.9 });
+    voice({ f: 196, f2: 198, dur: 2.0, type: "triangle", vol: 0.03, ff: 1200, att: 0.9, rel: 0.7 });
+    eaRumble(2.3, 0.24, 41, 33, 0, 0.5);
+    for (let i = 0; i < 12; i++) {
+      const d = 0.15 + i * 0.14 + Math.random() * 0.05;
+      sst(0.16, 0.05, d);
+      ting(2200 + Math.random() * 1600, 0.022, d + 0.05);
+    }
+    goldShimmer(0.03, 0.5, 8);
   },
   /** Dentuman laser bass berat Enuma Elish */
   king_laser: () => { tone(48, 3.2, "sawtooth", 0.28, 30); tone(36, 3.4, "sine", 0.45, 22, 0.02); tone(96, 2.6, "square", 0.08, 40, 0.1); noise(3, 0.22, "lowpass", 400, 60, 2); },
-  ea_boom: () => { /* REVISI v83: hantaman Ea — ledak udara + gemuruh dunia panjang */ noise(0.16, 0.36, "highpass", 1400, 5200, 0.7); eaRumble(3.0, 0.55, 70, 22, 0, 0.004); nz({ dur: 3.0, vol: 0.45, type: "lowpass", f: 1500, f2: 60, q: 0.7, att: 0.01, rel: 2.5, trem: 6, trem2: 2, depth: 0.4 }); eaWind(1.6, 0.18, 1800, 400, 0.05, 0.02); zapE(10, 1.6, 0.08, 0.1); },
+  ea_boom: () => { /* REVISI v85: hantaman Enuma Elish — DOOM raksasa + petir menyambar bertubi + gemuruh dunia panjang */ doom(0.7, 0, 3.0); thunderClap(0.42, 0.05); thunderClap(0.3, 0.55); thunderClap(0.22, 1.2); nz({ dur: 3.0, vol: 0.3, type: "lowpass", f: 1200, f2: 60, q: 0.7, att: 0.02, rel: 2.5 }); },
   /** RAUNGAN EA (T) — Ea diangkat: SATU bunyi panjang mengalir (badai mengumpul, bor berputar makin cepat, listrik makin rapat, dengung naik). */
-  ea_charge_t: () => { /* REVISI v83: Ea mengumpulkan badai — angin menebal perlahan + gemuruh naik */ eaWind(3.5, 0.28, 180, 1200, 0, 2.4); eaRumble(3.5, 0.34, 30, 46, 0, 2.2); for (let i = 0; i < 4; i++) zapE(3 + i * 2, 0.5, 0.05 + i * 0.02, 0.6 + i * 0.6); },
+  ea_charge_t: () => { /* REVISI v85: Ea mengumpulkan badai — angin menebal + petir jauh bergulung + retakan merah */ eaWind(3.4, 0.2, 200, 520, 0, 2.0); eaRumble(3.4, 0.28, 34, 44, 0, 2.0); thunderFar(0.16, 0.8); thunderFar(0.2, 2.0); zapE(10, 3.0, 0.05, 0.3); },
   /** RAUNGAN EA dilepas — raungan purba yang SERAM & MEGAH: geraman berlapis berdistorsi + formant teriakan + sub-bass + pusaran angin. */
-  ea_roar: () => { /* REVISI v83: RAUNGAN EA — badai merah meraung: deru topan berlapis + gemuruh dada dalam (tanpa geraman gergaji) */ eaWind(3.3, 0.36, 260, 1400, 0, 0.05); eaWind(2.6, 0.18, 900, 2600, 0.08, 0.08); eaRumble(3.4, 0.55, 38, 24, 0, 0.02); voice({ f: 82, f2: 62, dur: 2.8, type: "triangle", vol: 0.1, ff: 500, att: 0.06, rel: 2, trem: 5, depth: 0.3 }); nz({ dur: 1.0, vol: 0.3, type: "lowpass", f: 2400, f2: 200, q: 0.7 }); noise(0.14, 0.3, "highpass", 1500, 5000, 0.7); zapE(12, 2.4, 0.08, 0.1); },
+  ea_roar: () => { /* REVISI v85: RAUNGAN EA — DOOM + badai merah menderu + petir */ doom(0.5, 0, 2.6); eaWind(3.0, 0.24, 240, 700, 0.05, 0.1); thunderClap(0.3, 0.1); thunderFar(0.2, 1.2); zapE(10, 2.4, 0.06, 0.1); },
   /** ENUMA ELISH — badai langit mengalir masuk ke pucuk Ea (satu bunyi panjang yang menebal). */
-  ea_gather: () => { eaWind(3.0, 0.3, 200, 1400, 0, 2.2); eaRumble(3.0, 0.3, 41, 58, 0, 2.0); for (let i = 0; i < 4; i++) zapE(3 + i * 2, 0.55, 0.05 + i * 0.02, 0.4 + i * 0.6); },
+  ea_gather: () => { /* REVISI v85: badai langit mengalir ke Ea — angin menebal, petir jauh bersahut-sahutan */ eaWind(3.0, 0.22, 200, 560, 0, 1.8); eaRumble(3.0, 0.26, 38, 50, 0, 1.6); thunderFar(0.16, 0.5); thunderFar(0.2, 1.4); thunderFar(0.24, 2.3); zapE(8, 2.8, 0.05, 0.3); },
   /** Pusaran emas diam → PETIR MENGGELEGAR, langit langsung mendung. */
-  ea_thunder_big: () => { thunderRoll(0.5, 2.8); thunderRoll(0.3, 2.2, 0.35); zapE(16, 1.0, 0.16, 0.02); },
+  ea_thunder_big: () => { /* REVISI v85: PETIR MENGGELEGAR — dua sambaran tajam + gemuruh bergulung */ thunderClap(0.45, 0); thunderClap(0.32, 0.4); zapE(10, 0.8, 0.1, 0.02); },
   /** Ea berputar makin cepat sebelum ditembakkan (bor dimensi). */
-  ea_spinup: () => { /* REVISI v83: putaran Ea makin cepat — desis angin naik (bukan sawtooth) */ eaWind(1.45, 0.24, 300, 3200, 0, 0.35); eaRumble(1.4, 0.24, 40, 70, 0, 0.2); zapE(8, 1.2, 0.07, 0.15); },
+  ea_spinup: () => { /* REVISI v85: Ea berputar makin cepat — deru rendah menebal + listrik makin rapat (tanpa "sriiing" tinggi) */ eaWind(1.45, 0.2, 220, 700, 0, 0.4); eaRumble(1.4, 0.24, 40, 58, 0, 0.3); zapE(12, 1.3, 0.06, 0.1); thunderFar(0.14, 0.7); },
   /** TEMBAKAN ENUMA ELISH — retakan ruang, sub-drop, raungan berkas dan dengung laser bergetar panjang. */
-  ea_fire: () => { /* REVISI v83: Enuma Elish dilepas — ledak + badai dunia + gemuruh panjang */ noise(0.2, 0.42, "highpass", 1200, 6000, 0.7); eaRumble(3.7, 0.6, 80, 22, 0, 0.004); eaWind(3.6, 0.4, 2000, 260, 0.01, 0.02); nz({ dur: 1.2, vol: 0.28, type: "lowpass", f: 3000, f2: 300, q: 0.7, delay: 0.02 }); thunderRoll(0.25, 3, 0.1); zapE(14, 3.0, 0.08, 0.05); },
+  ea_fire: () => { /* REVISI v85: ENUMA ELISH DILEPAS — DOOMMM dalam lalu PETIR menyambar beruntun + gemuruh badai (tanpa desing "srrnggg") */ doom(0.66, 0, 2.8); thunderClap(0.42, 0.08); thunderClap(0.34, 0.5); thunderClap(0.26, 1.05); thunderClap(0.2, 1.7); nz({ dur: 3.4, vol: 0.24, type: "lowpass", f: 900, f2: 70, q: 0.7, att: 0.05, rel: 2.6 }); zapE(14, 3.0, 0.07, 0.05); },
   /** E Ea "Sumbu Badai": bor laser spiral tanpa putus. */
-  ea_beam: () => { /* REVISI: bukan lagi dengung gergaji (sawtooth bergetar cepat) — kini dentuman pembuka + raungan berkas energi yang dalam & megah */ noise(0.12, 0.42, "highpass", 1600, 7000, 0.7); voice({ f: 70, f2: 28, dur: 1.4, type: "sine", vol: 0.55, ff: 300, att: 0.004, rel: 1.1 }); voice({ f: 46, f2: 52, dur: 3.0, type: "sine", vol: 0.34, ff: 180, att: 0.15, rel: 0.7 }); voice({ f: 92, f2: 104, dur: 3.0, type: "triangle", vol: 0.1, ff: 600, att: 0.2, rel: 0.7, trem: 3, depth: 0.25, det: 7 }); voice({ f: 138, f2: 156, dur: 2.9, type: "triangle", vol: 0.045, ff: 900, att: 0.3, rel: 0.6, det: -9 }); nz({ dur: 3.0, vol: 0.3, type: "lowpass", f: 700, f2: 1100, q: 0.6, att: 0.08, rel: 0.7, trem: 2.2, trem2: 3.4, depth: 0.35 }); nz({ dur: 2.9, vol: 0.1, type: "bandpass", f: 2600, f2: 3400, q: 0.9, att: 0.25, rel: 0.6, trem: 1.6, depth: 0.4 }); voice({ f: 880, f2: 1320, dur: 2.8, type: "sine", vol: 0.018, ff: 5000, att: 0.6, rel: 0.6 }); thunderRoll(0.22, 2.4, 0.15); zapE(8, 2.6, 0.07, 0.2); },
+  ea_beam: () => { /* REVISI v85: E Ea "Sumbu Badai" — doom pembuka + berkas badai rendah yang menderu + petir */ doom(0.45, 0, 1.6); voice({ f: 46, f2: 52, dur: 3.0, type: "sine", vol: 0.3, ff: 180, att: 0.15, rel: 0.7 }); nz({ dur: 3.0, vol: 0.24, type: "lowpass", f: 600, f2: 900, q: 0.6, att: 0.1, rel: 0.7 }); eaWind(2.8, 0.14, 240, 520, 0.1, 0.3); thunderClap(0.26, 0.2); thunderFar(0.2, 1.4); zapE(8, 2.6, 0.06, 0.2); },
   /** F Ea "Pilar Pemisah Langit": langit robek, gemuruh turun. */
-  ea_sky: () => { /* REVISI v83: langit terbelah — robekan angin turun + gemuruh */ eaWind(1.4, 0.3, 2400, 200, 0, 0.05); eaRumble(1.4, 0.36, 44, 30); zapE(6, 1.0, 0.09, 0.05); },
-  ea_pillar: () => { noise(0.1, 0.34, "highpass", 1800, 6000, 0.7); voice({ f: 66, f2: 26, dur: 1.0, type: "sine", vol: 0.5, ff: 400, att: 0.004, rel: 0.85 }); nz({ dur: 1.0, vol: 0.32, type: "lowpass", f: 1500, f2: 90, q: 0.8, rel: 0.85, trem: 10, depth: 0.4 }); zapE(8, 0.6, 0.1, 0.02); },
+  ea_sky: () => { /* REVISI v85: langit terbelah — petir tajam + gemuruh turun */ thunderClap(0.34, 0); eaRumble(1.4, 0.3, 44, 30); zapE(6, 1.0, 0.08, 0.05); },
+  ea_pillar: () => { /* REVISI v85: pilar badai menghantam — doom + petir */ doom(0.45, 0, 1.1); thunderClap(0.26, 0.02); },
   /** R Ea "Bor Dimensi": terjangan bor ruang. */
-  ea_drill: () => { /* REVISI: terjangan Ea = desir topan menderu + dentum (tanpa bunyi gergaji) */ noise(0.08, 0.32, "highpass", 1800, 6000, 0.7); nz({ dur: 0.9, vol: 0.34, type: "bandpass", f: 300, f2: 1800, q: 0.7, att: 0.05, rel: 0.5, trem: 4, depth: 0.3 }); nz({ dur: 0.7, vol: 0.12, type: "highpass", f: 2500, f2: 5200, q: 0.6, att: 0.1, rel: 0.3 }); voice({ f: 58, f2: 34, dur: 0.8, type: "sine", vol: 0.42, ff: 260, att: 0.01, rel: 0.6 }); voice({ f: 116, f2: 170, dur: 0.7, type: "triangle", vol: 0.06, ff: 900, att: 0.06, rel: 0.4 }); zapE(4, 0.5, 0.08, 0.05); },
+  ea_drill: () => { /* REVISI v85: terjangan bor Ea — deru topan rendah + doom tusuk + retak listrik */ eaWind(0.9, 0.2, 260, 640, 0, 0.05); doom(0.36, 0.02, 0.85); zapE(5, 0.6, 0.07, 0.05); },
   /** Retakan petir merah pendek (pengganti bunyi "thunder" yang diulang). */
-  ea_crack: () => { zapE(6, 0.22, 0.1); nz({ dur: 0.5, vol: 0.12, type: "lowpass", f: 900, f2: 120, q: 0.7, delay: 0.03 }); },
+  ea_crack: () => { /* REVISI v85: retakan petir merah pendek */ noise(0.05, 0.2, "highpass", 2600, 7000, 0.8); zapE(6, 0.22, 0.08); nz({ dur: 0.5, vol: 0.12, type: "lowpass", f: 900, f2: 120, q: 0.7, delay: 0.03 }); },
   /** Merodach: cabut & terjang — desing suci + hantaman berat. */
   gil_mero: () => { /* REVISI v82: Merodach menerjang — raungan bilah + dentum tusuk kritikal */ swish(0.3, 600, 5600, 0.5); [1046, 1568, 2093].forEach((f, i) => voice({ f, dur: 0.7, type: "sine", vol: 0.04, ff: 6000, delay: 0.02 + i * 0.03, trem: 8, depth: 0.3 })); gThump(70, 0.38, 0.6); metalRing(880, 0.04, 0.6, 0.05); },
   // Cryo: high crystal chimes and crisp ice bursts
