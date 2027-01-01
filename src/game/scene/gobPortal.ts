@@ -158,21 +158,23 @@ export function createGobPortalSet(parent: THREE.Object3D, max: number) {
       if (n >= max || s <= 0.01) return;
       w.position.copy(o.position);
       w.quaternion.copy(o.quaternion);
-      // permukaan berputar pelan, riak berdenyut & berputar berlawanan
-      const breathe = 1 + Math.sin(t * 5 + i * 1.3) * 0.035;
-      w.rotateZ(t * 0.6 + i * 0.7);
+      // permukaan berputar pelan, riak bernapas & berputar berlawanan.
+      // REVISI v85: denyut skala dibuat jauh lebih kecil & lambat — dulu 3 lapisan berdenyut cepat (3–5 Hz) dengan
+      //  amplitudo 3,5–6 % sehingga ratusan portal tampak GEMETAR. Kini bernapas halus (< 1,5 %).
+      const breathe = 1 + Math.sin(t * 1.6 + i * 1.3) * 0.012;
+      w.rotateZ(t * 0.45 + i * 0.7);
       w.scale.setScalar(s * breathe);
       w.updateMatrix();
       surface.setMatrixAt(n, w.matrix);
       w.quaternion.copy(o.quaternion);
-      w.rotateZ(-t * 1.7 + i);
+      w.rotateZ(-t * 1.1 + i);
       w.position.copy(o.position);
-      w.scale.setScalar(s * (1.02 + Math.sin(t * 3.2 + i) * 0.05));
+      w.scale.setScalar(s * (1.02 + Math.sin(t * 1.3 + i) * 0.015));
       w.updateMatrix();
       rippleA.setMatrixAt(n, w.matrix);
       w.quaternion.copy(o.quaternion);
-      w.rotateZ(t * 2.3 + i * 2.1);
-      w.scale.setScalar(s * (0.74 + Math.sin(t * 4.1 + i * 0.6) * 0.06));
+      w.rotateZ(t * 1.5 + i * 2.1);
+      w.scale.setScalar(s * (0.74 + Math.sin(t * 1.8 + i * 0.6) * 0.02));
       w.updateMatrix();
       rippleB.setMatrixAt(n, w.matrix);
       w.quaternion.copy(o.quaternion);
@@ -214,12 +216,12 @@ export function createGobPortalMesh() {
     set(k: number, t: number) {
       group.visible = k > 0.01;
       if (!group.visible) return;
-      surf.rotation.z = t * 0.6;
-      surf.scale.setScalar(1 + Math.sin(t * 5) * 0.035);
-      ripA.rotation.z = -t * 1.7;
-      ripA.scale.setScalar(1.02 + Math.sin(t * 3.2) * 0.05);
-      ripB.rotation.z = t * 2.3;
-      ripB.scale.setScalar(0.74 + Math.sin(t * 4.1) * 0.06);
+      surf.rotation.z = t * 0.45;
+      surf.scale.setScalar(1 + Math.sin(t * 1.6) * 0.012);
+      ripA.rotation.z = -t * 1.1;
+      ripA.scale.setScalar(1.02 + Math.sin(t * 1.3) * 0.015);
+      ripB.rotation.z = t * 1.5;
+      ripB.scale.setScalar(0.74 + Math.sin(t * 1.8) * 0.02);
       surfMat.opacity = 0.95 * k;
       ripAMat.opacity = 0.7 * k;
       ripBMat.opacity = 0.45 * k;
