@@ -756,7 +756,7 @@ export const ANA_Q = { nuke: 1450, radius: 11 };
  *  raksasa, tombak sabit, tombak api) — `gap` jeda antar senjata, `interval` jeda antar rentetan. */
 export const GIL_ATK = {
   swords: 7,
-  dmg: 190,
+  dmg: 260, // REVISI v84: 190 → 260
   interval: 0.78,
   speed: 38,
   gap: 0.075,
@@ -767,7 +767,7 @@ export const GIL_ATK = {
   dur: [0.5, 0.55, 0.72, 0.5, 0.78] as readonly number[],
   hit: [0.42, 0.5, 0.62, 0.45, 0.55] as readonly number[],
   /** REVISI v82: disetarakan dengan hero modern (pukulan Xbalaque 110–250 × pengali 7 ≈ 770–1.750) */
-  combo: [980, 1080, 1550, 1150, 1800] as readonly number[],
+  combo: [1320, 1460, 2100, 1550, 2450] as readonly number[],
   reach: [5.2, 7.5, 4.6, 4.8, 30] as readonly number[],
   push: 4.5,
 };
@@ -778,7 +778,7 @@ export const GIL_E = {
   dur: 6,
   cd: 1.5,
   /** REVISI v82: 110 → 190 per senjata; REVISI v83: 190 → 260 */
-  dmg: 260,
+  dmg: 350, // REVISI v84: 260 → 350 per senjata
   hitR: 1.7,
   rMin: 18,
   rMax: 25,
@@ -821,9 +821,9 @@ export const GIL_T = {
   len: 36,
   half: 0.85,
   /** REVISI v83: 42.000 → 58.000, tick 1.800 → 2.500 */
-  dmg: 58000,
+  dmg: 78000, // REVISI v84: 58.000 → 78.000
   tick: 0.25,
-  tickDmg: 2500,
+  tickDmg: 3400,
   push: 70,
   height: 6,
 };
@@ -861,7 +861,7 @@ export const GIL_F = {
   stream: 0.03,
   weapons: 200,
   /** REVISI v82: 220 → 380; REVISI v83: 380 → 520 per senjata Tembok Babylon */
-  dmg: 520,
+  dmg: 700, // REVISI v84: 520 → 700
   hitR: 1.7,
   speed: 70,
   range: 42,
@@ -882,7 +882,7 @@ export const GIL_M = {
   len: 11,
   w: 2.6,
   /** REVISI v82: 2.400 → 3.800; REVISI v83: 3.800 → 5.200 per terjangan Merodach */
-  dmg: 5200,
+  dmg: 7000, // REVISI v84: 5.200 → 7.000
   /** tambahan khusus jurus Ea per stack (di atas allBuff) */
   eaBuff: 0.25,
   /** REVISI v83: Restu Merodach kini membuff SEMUA skill Gilgamesh (+15%/stack, maks 3 = +45%) — bertahan penuh
@@ -890,7 +890,7 @@ export const GIL_M = {
   allBuff: 0.15,
   buffDur: 15,
 };
-export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 600, dmgMax: 1000 };
+export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 820, dmgMax: 1350 };
 export const GIL_Q = {
   cost: 100,
   cd: 26,
@@ -921,7 +921,7 @@ export const GIL_Q = {
   /** damage ulti DISETARAKAN dengan ulti Xbalaque di inti meteor: 9.500 × pengali hero Xbalaque 7 × inti 1,5 = 99.750,
    *  lalu sama-sama AUTO KRITIKAL (pengali hero Gilgamesh = 1, jadi angka dasarnya langsung 99.750). */
   /** REVISI v83: 99.750 → 130.000 */
-  nuke: 130000,
+  nuke: 175000, // REVISI v84: 130.000 → 175.000
   slow: 0.5,
   slowScale: 0.3,
   /** Gilgamesh terbang JAUH lebih tinggi saat Enuma Elish (14 → 30). */
@@ -2446,7 +2446,7 @@ export const GIL_EA = {
   /** 0 tebasan diagonal, 1 tusukan bor, 2 tebasan balik mendatar, 3 penutup: pusaran Ea menghujam tanah */
   dur: [0.42, 0.46, 0.42, 0.72] as readonly number[],
   hit: [0.42, 0.48, 0.42, 0.6] as readonly number[],
-  dmg: [980, 1150, 1060, 2300] as readonly number[],
+  dmg: [1320, 1550, 1430, 3100] as readonly number[],
   reach: [5.6, 9.5, 5.8, 5] as readonly number[],
   half: [1.25, 0, 1.45, 0] as readonly number[],
   /** energi per serangan yang mengenai — DIPERCEPAT ×2 (≈3 rangkaian combo Ea sampai penuh) */
@@ -2476,7 +2476,7 @@ export const GIL_EA_SK = {
     w: 2.2,
     tick: 0.12,
     /** REVISI v83: 5.200 → 7.000 */
-    dmg: 7000,
+    dmg: 9500, // REVISI v84: 7.000 → 9.500
     turn: 0,
     hover: 2.6,
     push: 7,
@@ -2499,7 +2499,7 @@ export const GIL_EA_SK = {
     dash: 0.55,
     len: 24,
     /** REVISI v83: 6.400 → 8.600 */
-    dmg: 8600,
+    dmg: 11600, // REVISI v84: 8.600 → 11.600
     /** REVISI v82: badan pusaran lebih lebar & mengisi energi lebih cepat */
     w: 4.2,
     gain: 6,
@@ -2515,9 +2515,9 @@ export const GIL_EA_SK = {
     fall: 0.35,
     r: 4.4,
     /** REVISI v83: 7.600 → 10.200, pilar raksasa 24.000 → 32.000 */
-    dmg: 10200,
+    dmg: 13800, // REVISI v84: 10.200 → 13.800
     bigR: 9,
-    bigDmg: 32000,
+    bigDmg: 43000,
     /** tanpa batas jarak — pilar mengejar target sejauh apapun */
     range: 9999,
     gain: 4,
