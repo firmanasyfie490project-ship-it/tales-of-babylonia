@@ -145,7 +145,8 @@ export function createEaVortexFx() {
   root.add(debrisDark);
   const ground = new THREE.Mesh(new THREE.RingGeometry(0.3, 1, 64).rotateX(-PI / 2), add(0xff2412));
   ground.renderOrder = 3;
-  root.add(ground);
+  // REVISI v83: piringan merah berputar di tanah ("donat merah") DIHAPUS atas permintaan — tidak ditambahkan ke adegan
+  ground.visible = false;
   // REVISI v21: AURA merah menyelubungi Gilgamesh & mengalir sepanjang Ea sampai ke PUCUK (ujung tusukan)
   const NA = 14,
     aura = Array.from({ length: NA }, (_, i) => {
