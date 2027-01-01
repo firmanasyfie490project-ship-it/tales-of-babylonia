@@ -1,3 +1,6 @@
+// REVISI v87 — Sayap acak di semua sudut, Bola 360° lebih rapat + ledakan api besar (portal lenyap saat meledak),
+//   Lorong Langit 2 gelombang + pedang raksasa penutup, Semburan Tanah melesat tinggi ke langit, Fokus Bintang ledakan api besar,
+//   Rantai Enkidu LURUS portal-ke-portal (atas→tanah & tanah→atas), tata letak tombol 2 baris rapi.
 // REVISI v86 — GUDANG HARTA GATE OF BABYLON (jurus tambahan Gilgamesh playable), dirombak sesuai permintaan:
 //   1 Busur Punggung   — 16 portal ACAK di belakang Gilgamesh (jarak antarportal dijaga, tidak menumpuk); tombak
 //                        PENETRASI tinggi menembus semua musuh di lintasannya
@@ -82,27 +85,33 @@ export const GIL_ARS = {
   /** 16 portal acak di belakang punggung, jarak antarportal ≥ gap; 3 tembakan tombak penetrasi per portal */
   halo: { n: 16, w: 12.5, y0: 1.7, y1: 7.6, back0: 0.9, back1: 3.2, gap: 2.1, shots: 3, wave: 0.55, dmg: 1400, hr: 1.5, sp: 72, pierce: 14 },
   /** 10 portal acak kiri-kanan punggung, tiap portal 2 senjata besar (tombak/pedang) */
-  wings: { n: 10, lat0: 1.4, lat1: 5.6, y0: 1.5, y1: 5.8, back0: 0.3, back1: 2.0, gap: 1.6, s: 1.6, dmg: 2600, hr: 2.6, sp: 52 },
+  /** REVISI v87: portal ACAK di SEMUA sudut (kiri/kanan/atas/bawah/belakang) mengelilingi Gilgamesh; `front` = kerucut depan
+   *  yang dikosongkan (rad) agar pandangan ke musuh tidak tertutup; jarak antarportal ≥ gap */
+  wings: { n: 12, r0: 2.4, r1: 5.4, y0: 0.9, y1: 7.6, front: 0.5, gap: 2.0, s: 1.6, dmg: 2600, hr: 2.6, sp: 52 },
   canopy: { n: 36, r: 10, h: 16, dur: 3, shots: 84, track: 0.3, dmg: 950, hr: 2.6 },
   sphere: {
     r: 11.5,
     rings: 7,
     per: 30,
     tele: 0.8,
-    /** lama spiral tembakan bergiliran dari bawah ke puncak (dtk) */
-    spiral: 1.8,
-    /** jeda sesudah spiral sebelum SEMUA portal menembak serentak */
-    gapAll: 0.55,
+    /** lama spiral tembakan bergiliran dari bawah ke puncak (dtk). REVISI v87: 1,8 → 1,05 (tidak bertele-tele) */
+    spiral: 1.05,
+    /** jeda sesudah spiral sebelum SEMUA portal menembak serentak. REVISI v87: 0,55 → 0,1 (langsung menyusul) */
+    gapAll: 0.1,
+    /** lama senjata serentak terbang ke pusat → LEDAKAN */
+    flight: 0.42,
+    /** REVISI v87: portal lenyap cepat TEPAT saat ledakan */
+    vanish: 0.16,
     dmg: 620,
     allDmg: 820,
     hr: 2.4,
-    /** portal bertahan sesudah tembakan serentak, lalu menutup pelan */
-    hold: 1.6,
     boomR: 9,
     boomDmg: 36000,
   },
   /** Lorong Langit: portal di langit berjejer mengejar musuh, menghujam ke bawah */
-  corridor: { n: 14, h: 8, iv: 0.15, sp: 15, op: 0.32, dmg: 2400, hr: 2.4, speed: 64 },
+  /** REVISI v87: tiap portal 2 senjata (hujaman kedua menyusul `dbl` dtk), portal bertahan `hold`, portal terakhir
+   *  menjatuhkan PEDANG RAKSASA (`bigS`) yang meledak `bigR` */
+  corridor: { n: 14, h: 8.5, iv: 0.15, sp: 15, op: 0.3, dmg: 2400, hr: 2.4, speed: 66, s: 1.6, dbl: 0.14, hold: 0.45, bigS: 3.2, bigR: 5.5, bigDmg: 16000 },
   /** Gatling Belati: 6 portal kecil pada laras berputar di depan dada */
   aegis: {
     n: 6,
@@ -122,13 +131,18 @@ export const GIL_ARS = {
   },
   orbit: { n: 6, r: 2.3, y: 1.6, tilt: 0.38, dur: 6, fire: 0.5, spin: 1.7, range: 38, dmg: 1050, hr: 1.9 },
   /** Semburan Tanah: portal tanah berjejer mengejar musuh, tombak melesat ke atas lalu hilang */
-  erupt: { n: 16, iv: 0.075, sp: 21, op: 0.16, top: 6.5, dmg: 2600, hr: 2.1, spd: 36, s: 1.9, kup: 4.5, kupT: 1.0, stuck: 0.16 },
+  /** REVISI v87: tombak melesat TINGGI ke langit (`top` m) lalu lenyap; damage + knock-up terjadi saat tombak keluar dari tanah */
+  erupt: { n: 16, iv: 0.075, sp: 21, op: 0.16, top: 30, dmg: 2600, hr: 2.1, spd: 58, s: 1.9, kup: 4.5, kupT: 1.0, stuck: 0.05 },
   /** Fokus Bintang: portal tinggi, tombak besar keluar bersamaan */
-  focus: { n: 10, r: 3.4, ahead: 1.2, y: 8.6, t0: 0.5, unfold: 0.06, fire: 1.35, flight: 0.5, s: 1.9, dmg: 2600, hr: 2, boomR: 8, boomDmg: 34000 },
+  focus: { n: 10, r: 3.4, ahead: 1.2, y: 8.6, t0: 0.5, unfold: 0.06, fire: 1.35, flight: 0.5, s: 1.9, dmg: 2600, hr: 2, boomR: 9, boomDmg: 34000, vanish: 0.16 },
   /** Rantai Enkidu: seperti rantai Firman — musuh dapat rantai, boss 5 rantai, sisanya menancap di tanah */
-  legion: { chains: 20, range: 30, pose: 3.6, r0: 2, r1: 7, h0: 3.2, h1: 6.4, stag: 0.025, hold: 2.6, holdMiss: 0.9, dmg: 1200, boss: 4 },
+  /** REVISI v87: rantai LURUS portal → portal. Separuh dari portal LANGIT menghujam menembus sasaran ke portal di TANAH,
+   *  separuh dari portal TANAH melesat ke atas menembus sasaran ke portal di UDARA. `r0..r1` jarak portal awal dari sasaran,
+   *  `h0..h1` tinggi portal langit, `upY` tinggi portal ujung rantai yang naik, `miss0..miss1` cincin rantai yang tidak
+   *  punya sasaran (mengurung area musuh). */
+  legion: { chains: 20, range: 30, pose: 3.6, r0: 4.5, r1: 7.5, h0: 5.5, h1: 8.5, upY: 7.5, miss0: 4.5, miss1: 10, stag: 0.03, hold: 2.6, holdMiss: 1.2, dmg: 1200, boss: 4 },
   /** rantai Enkidu dari portal acak (atas/bawah berselang-seling) */
-  chain: { fly: 0.42, hold: 1.15, back: 0.32, dmg: 650, far: 8.5, hi0: 5.0, hi1: 7.4, lo0: 0.9, lo1: 1.6, gap: 0.08 },
+  chain: { fly: 0.5, hold: 1.15, back: 0.32, dmg: 650, far: 8.5, hi0: 5.0, hi1: 7.4, lo0: 0.9, lo1: 1.6, gap: 0.08 },
 };
 
 export interface ArsShot {
@@ -167,6 +181,12 @@ export interface ArsShot {
   hold?: number;
   /** REVISI v86: lama senjata tertancap sebelum hilang (bawaan GIL_E.stuck) */
   stuck?: number;
+  /** REVISI v87: lama portal menutup (bawaan GIL_ARS.close; ×2 bila hold > 0) */
+  cl?: number;
+  /** REVISI v87: damage/knock-up terjadi SAAT senjata keluar dari portal (Semburan Tanah), senjatanya sendiri hanya visual */
+  launch?: boolean;
+  /** REVISI v87: hujaman Lorong Langit (retakan & debu emas di titik jatuh) */
+  slam?: boolean;
   fired?: boolean;
 }
 /** Satu portal formasi (gabungan semua tembakan dari posisi yang sama). Waktu dalam dtk sejak jurus. */
@@ -187,6 +207,8 @@ export interface ArsGate {
   last: number;
   /** REVISI v86: tahan terbuka sesudah tembakan terakhir */
   hold: number;
+  /** REVISI v87: lama menutup (opsional) */
+  cl?: number;
 }
 /** Rantai Enkidu dari portal (pure plan). */
 export interface ArsChain {
@@ -208,6 +230,10 @@ export interface ArsChain {
   d: number;
   /** REVISI v86: lama menjerat (bawaan GIL_ARS.chain.hold) */
   hold?: number;
+  /** REVISI v87: portal UJUNG — rantai lurus dari portal awal menembus sasaran lalu masuk ke portal ini */
+  ex?: number;
+  ey?: number;
+  ez?: number;
 }
 export interface ArsZone {
   x: number;
@@ -276,6 +302,7 @@ export function arsGates(shots: ArsShot[]): ArsGate[] {
         fire: q.at,
         last: q.at,
         hold: q.hold ?? 0,
+        ...(q.cl !== undefined ? { cl: q.cl } : {}),
       };
       map.set(key, gt);
       out.push(gt);
@@ -286,13 +313,14 @@ export function arsGates(shots: ArsShot[]): ArsGate[] {
     gt.last = Math.max(gt.last, q.at);
     gt.s = Math.max(gt.s, q.s);
     gt.hold = Math.max(gt.hold, q.hold ?? 0);
+    if (q.cl !== undefined) gt.cl = gt.cl === undefined ? q.cl : Math.min(gt.cl, q.cl);
   }
   return out;
 }
 /** skala gambar portal formasi pada waktu t (0 = belum / sudah tertutup) */
 export function arsGateScale(gt: ArsGate, t: number) {
   const end = gt.last + gt.hold,
-    cl = gt.hold > 0 ? GIL_ARS.close * 2 : GIL_ARS.close; // portal yang bertahan menutup lebih pelan
+    cl = gateClose(gt); // portal yang bertahan menutup lebih pelan
   if (t < gt.open || t > end + cl) return 0;
   const o = portalOpenEase((t - gt.open) / Math.max(0.2, Math.min(0.45, gt.fire - gt.open))),
     c = t > end ? portalCloseEase((t - end) / cl) : 1;
@@ -301,7 +329,11 @@ export function arsGateScale(gt: ArsGate, t: number) {
 
 /** waktu portal formasi benar-benar tertutup */
 export function arsGateEnd(gt: ArsGate) {
-  return gt.last + gt.hold + (gt.hold > 0 ? GIL_ARS.close * 2 : GIL_ARS.close);
+  return gt.last + gt.hold + gateClose(gt);
+}
+/** lama portal menutup: override `cl`, atau bawaan (×2 bila portal ditahan) */
+function gateClose(gt: ArsGate) {
+  return gt.cl ?? (gt.hold > 0 ? GIL_ARS.close * 2 : GIL_ARS.close);
 }
 /** titik acak dengan jarak minimum antartitik (tidak menumpuk); `pick` menghasilkan kandidat */
 function spaced<T extends { x: number; y: number; z: number }>(n: number, gap: number, pick: () => T, tries = 40) {
@@ -443,18 +475,27 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
       break;
     }
     case "wings": {
-      // REVISI v86: 10 portal ACAK di kiri & kanan punggung, tiap portal 2 senjata BESAR (tombak / pedang raksasa)
-      const W = K.wings;
+      // REVISI v87: portal ACAK di SEMUA sudut mengelilingi Gilgamesh — kiri, kanan, belakang, tinggi di atas kepala
+      //  maupun rendah dekat tanah. Kerucut tepat di depan (ke arah musuh) dikosongkan agar tidak menutupi pandangan.
+      //  Azimut berstrata (tiap portal mengisi sektornya sendiri + jitter) dan jarak antarportal dijaga → acak tapi rapi.
+      const W = K.wings,
+        span = TAU - W.front * 2,
+        sec = span / W.n,
+        order = Array.from({ length: W.n }, (_, i) => i).sort(() => c.rnd() - 0.5);
+      let k = 0;
       const P = spaced(W.n, W.gap, () => {
-        const sd = c.rnd() < 0.5 ? -1 : 1,
-          lat = sd * (W.lat0 + c.rnd() * (W.lat1 - W.lat0)),
-          bk = W.back0 + c.rnd() * (W.back1 - W.back0);
-        return { x: c.x + bx * lat - ax * bk, y: y0 + W.y0 + c.rnd() * (W.y1 - W.y0), z: c.z + bz * lat - az * bk };
+        const slot = order[k++ % W.n]!,
+          a = W.front + (slot + 0.15 + c.rnd() * 0.7) * sec, // sudut dari arah DEPAN (0 = ke musuh)
+          r = W.r0 + c.rnd() * (W.r1 - W.r0),
+          fwd = Math.cos(a) * r,
+          side = Math.sin(a) * r,
+          yy = W.y0 + c.rnd() * (W.y1 - W.y0);
+        return { x: c.x + ax * fwd + bx * side, y: y0 + yy, z: c.z + az * fwd + bz * side };
       });
       P.forEach((q, i) => {
         const o = 0.12 + (i / W.n) * 0.3;
-        for (let k = 0; k < 2; k++) {
-          const at = 0.6 + k * 0.75 + c.rnd() * 0.45;
+        for (let k2 = 0; k2 < 2; k2++) {
+          const at = 0.6 + k2 * 0.7 + c.rnd() * 0.4;
           shot({
             px: q.x,
             py: q.y,
@@ -520,8 +561,8 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
       break;
     }
     case "sphere": {
-      // REVISI v86: bola portal PENUH, tanpa rantai & tanpa tombak raksasa. Tembakan BERGILIRAN (spiral bawah → puncak),
-      //  lalu SEMUA portal menembak SERENTAK, senjata tiba bersamaan → LEDAKAN. Portal bertahan lama lalu menutup pelan.
+      // REVISI v87: bola portal PENUH. Tembakan BERGILIRAN (spiral bawah → puncak) yang lebih rapat, LANGSUNG disusul
+      //  SEMUA portal menembak SERENTAK; senjata tiba bersamaan → LEDAKAN API BESAR, dan tepat saat meledak semua portal lenyap.
       const S = K.sphere,
         R = S.r + T.r,
         cy = Math.max(T.y, y0 + 0.8),
@@ -537,7 +578,7 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
           const at = fire0 + ((k + i / n) / (S.rings + 1)) * S.spiral;
           const base = { px, py, pz, fx: T.x, fy: T.y, fz: T.z, tx: T.x, ty: T.y, tz: T.z, hr: S.hr };
           shot({ ...base, at, op: at - (0.1 + (el / 1.6) * 0.45), tid: T.id, d: S.dmg });
-          // serentak: jarak semua portal ke pusat sama (R) & kecepatan sama → tiba bersamaan
+          // serentak: semua senjata tiba bersamaan (`flight` dtk) → ledakan; portal bertahan sampai ledakan lalu lenyap cepat
           const l = Math.hypot(px - T.x, py - T.y, pz - T.z);
           shot({
             ...base,
@@ -545,8 +586,9 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
             tid: T.id,
             d: S.allDmg,
             s: 1.15,
-            sp: Math.max(20, l / 0.42),
-            hold: S.hold,
+            sp: Math.max(12, l / S.flight),
+            hold: S.flight,
+            cl: S.vanish,
             ...(first ? { boom: { r: S.boomR + T.r, d: S.boomDmg } } : {}),
           });
           first = false;
@@ -588,7 +630,9 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
           v: [1, 7, 8][i % 3]!,
           s: Fo.s,
           sp: Math.max(14, l / Fo.flight),
-          hold: 0.35,
+          // REVISI v87: portal bertahan sampai tombak bertemu → LEDAKAN API BESAR, lalu lenyap cepat
+          hold: Fo.flight,
+          cl: Fo.vanish,
           ...(i === 0 ? { boom: { r: Fo.boomR + T.r, d: Fo.boomDmg } } : {}),
         });
       }
@@ -596,8 +640,10 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
       break;
     }
     case "legion": {
-      // REVISI v86: RANTAI ENKIDU acak seperti rantai Firman — tiap musuh minimal 1 rantai, boss +4 rantai,
-      //  sisanya menancap acak di tanah. Rantai langsung MENGIKAT musuh yang terkena.
+      // REVISI v87: RANTAI ENKIDU LURUS portal → portal. Tiap musuh minimal 1 rantai, boss +4 rantai; rantai yang tersisa
+      //  mengurung area di sekitar sasaran. Berselang-seling: dari portal LANGIT menghujam lurus menembus sasaran lalu
+      //  MENANCAP masuk portal di TANAH, atau dari portal TANAH melesat lurus ke atas menembus sasaran masuk portal di UDARA.
+      //  Sudut tiap sasaran dibagi rata (golden angle) + jitter kecil → acak tapi rapi, tidak bertumpuk.
       const L = K.legion;
       const foes = c.foes
         .filter((f) => Math.hypot(f.x - c.x, f.z - c.z) <= L.range)
@@ -610,38 +656,71 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
       }
       while (tg.length < L.chains) tg.push(null);
       tg.length = L.chains;
+      const GA = 2.39996323,
+        a0 = c.rnd() * TAU,
+        seen = new Map<number, number>();
       tg.forEach((f, i) => {
-        const a = c.rnd() * TAU,
-          rr = L.r0 + c.rnd() * (L.r1 - L.r0);
-        let ex: number, ez: number;
+        const key = f ? f.id : -999,
+          n = seen.get(key) ?? 0;
+        seen.set(key, n + 1);
+        const a = a0 + n * GA + (c.rnd() - 0.5) * 0.35,
+          down = n % 2 === 0;
+        // titik yang DITEMBUS rantai (badan musuh, atau titik kurungan di sekitar sasaran)
+        let mx: number, my: number, mz: number;
         if (f) {
-          ex = f.x + (c.rnd() - 0.5) * f.r;
-          ez = f.z + (c.rnd() - 0.5) * f.r;
+          mx = f.x;
+          my = f.y;
+          mz = f.z;
         } else {
-          const ga = c.rnd() * TAU,
-            gr = 3 + c.rnd() * 12;
-          ex = c.x + Math.sin(ga) * gr;
-          ez = c.z + Math.cos(ga) * gr;
+          const ga = a0 + 0.9 + n * GA,
+            gr = L.miss0 + c.rnd() * (L.miss1 - L.miss0);
+          mx = T.x + Math.cos(ga) * gr;
+          mz = T.z + Math.sin(ga) * gr;
+          my = y0 + 0.8 + c.rnd() * 1.4;
         }
-        const ox = f ? ex : (c.x + ex) / 2,
-          oz = f ? ez : (c.z + ez) / 2;
-        const px = ox + Math.sin(a) * rr,
-          pz = oz + Math.cos(a) * rr,
-          side = (c.rnd() - 0.5) * 2.4;
+        const rr = L.r0 + c.rnd() * (L.r1 - L.r0),
+          ux = Math.cos(a),
+          uz = Math.sin(a);
+        let px: number, py: number, pz: number, ex: number, ey: number, ez: number;
+        if (down) {
+          // portal LANGIT → menembus sasaran → menancap ke portal TANAH di sisi seberang
+          px = mx + ux * rr;
+          pz = mz + uz * rr;
+          py = y0 + L.h0 + c.rnd() * (L.h1 - L.h0);
+          ey = y0 + 0.04;
+          const k = (py - ey) / Math.max(0.5, py - my);
+          ex = px + (mx - px) * k;
+          ez = pz + (mz - pz) * k;
+        } else {
+          // portal TANAH → melesat ke atas menembus sasaran → portal UDARA di sisi seberang.
+          //  Sudut naik 38–52° agar rantai tegak & tidak kepanjangan (portal tanah cukup dekat dengan kaki sasaran)
+          const el = 0.66 + c.rnd() * 0.25,
+            hz = Math.max(1.4, (my - y0) / Math.tan(el));
+          px = mx + ux * hz;
+          pz = mz + uz * hz;
+          py = y0 + 0.04;
+          ey = Math.max(my + 2.5, y0 + L.upY + c.rnd() * 1.5);
+          const k = (ey - py) / Math.max(0.5, my - py);
+          ex = px + (mx - px) * k;
+          ez = pz + (mz - pz) * k;
+        }
         chains.push({
           px,
-          py: y0 + L.h0 + c.rnd() * (L.h1 - L.h0),
+          py,
           pz,
           at: 0.3 + i * L.stag,
-          tx: ex,
-          ty: f ? f.y : y0 + 0.05,
-          tz: ez,
+          tx: mx,
+          ty: my,
+          tz: mz,
           tid: f ? f.id : -1,
-          bx: -Math.cos(a) * side,
-          by: 0.4 + c.rnd() * 0.8,
-          bz: Math.sin(a) * side,
+          bx: 0,
+          by: 0,
+          bz: 0,
           d: L.dmg,
           hold: f ? L.hold : L.holdMiss,
+          ex,
+          ey,
+          ez,
         });
       });
       break;
@@ -737,6 +816,8 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
       sp: E.spd,
       kup: E.kup,
       stuck: E.stuck,
+      // REVISI v87: tombak melesat TINGGI ke langit; damage + knock-up terjadi saat tombak keluar dari tanah
+      launch: true,
     };
   }
   const C = GIL_ARS.corridor;
@@ -757,8 +838,9 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
     d: C.dmg,
     hr: C.hr,
     v: Math.floor(rnd() * 4),
-    s: 1.35,
+    s: C.s,
     sp: C.speed,
+    hold: C.hold,
   };
 }
 
@@ -779,16 +861,13 @@ export const GIL_PAD: PadRect[] = [
   { id: "F", right: 16.2, bottom: 2.8, size: 3 },
   { id: "dash", right: 1, bottom: 7.4, size: 3.5 },
 ];
-/** 10 tombol Gudang Harta: lengkung di ATAS kluster skill + sayap kiri (urutan = GIL_ARS.list) */
-export const ARS_PAD: PadRect[] = [
-  { id: "halo", right: 3.3, bottom: 11.1, size: 2.5 },
-  { id: "wings", right: 6.2, bottom: 10.6, size: 2.5 },
-  { id: "canopy", right: 9.1, bottom: 11.1, size: 2.5 },
-  { id: "sphere", right: 12.0, bottom: 10.6, size: 2.5 },
-  { id: "corridor", right: 14.9, bottom: 9.2, size: 2.5 },
-  { id: "aegis", right: 17.2, bottom: 7.0, size: 2.5 },
-  { id: "orbit", right: 19.9, bottom: 4.5, size: 2.5 },
-  { id: "erupt", right: 19.4, bottom: 1.2, size: 2.5 },
-  { id: "focus", right: 22.6, bottom: 2.6, size: 2.5 },
-  { id: "legion", right: 20.9, bottom: 7.6, size: 2.9 },
-];
+/** REVISI v87: 10 tombol Gudang Harta tersusun RAPI dua baris × 5 di atas kluster skill (urutan = GIL_ARS.list).
+ *  Baris bawah 1–5, baris atas 6–0/B/N/M; ukuran seragam, jarak antartombol sama. */
+export const ARS_PAD: PadRect[] = (() => {
+  const ids: ArsKind[] = ["halo", "wings", "canopy", "sphere", "corridor", "aegis", "orbit", "erupt", "focus", "legion"];
+  const size = 2.4,
+    step = 2.7,
+    right0 = 0.9,
+    rows = [11.3, 14.0];
+  return ids.map((id, i) => ({ id, right: +(right0 + (i % 5) * step).toFixed(2), bottom: rows[Math.floor(i / 5)]!, size }));
+})();
