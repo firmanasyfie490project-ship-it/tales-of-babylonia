@@ -1839,6 +1839,12 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
       r.armR.rotation.set(-1.2-up*0.9,0,-0.55);fores[1]!.rotation.set(-0.15,0,0);
       r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;r.head.rotation.set(-0.18,0,0);r.torso.rotation.set(-0.06,0,0);}
       void GIL_F;
+    }else if(hero&&(g as Game).gilLegion&&!g.gate){
+      // REVISI v84 Legiun Raja Babylon: bersedekap angkuh (kedua lengan menyilang di dada), dagu terangkat, dada membusung
+      const k=Math.min(1,(g as Game).gilLegion!.t/0.25);
+      r.armR.rotation.set(-0.62*k,0,0.62*k);fores[1]!.rotation.set(-1.85*k,0,0);
+      r.armL.rotation.set(-0.5*k,0,-0.66*k);fores[0]!.rotation.x=-1.95*k;
+      r.head.rotation.set(-0.2*k,Math.sin(a.t*0.6)*0.05,0);r.torso.rotation.set(-0.08*k,0,0);
     }else if(g.gate){r.armR.rotation.set(-0.95,0,-0.7);r.armL.rotation.set(-0.95,0,0.7);fores[0]!.rotation.x=fores[1]!.rotation.x=-0.3;r.head.rotation.x=-0.15;}
     else if(eaMode&&a.k>=0){eaCombo(a.step,a.k);segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*14*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.55+Math.sin(a.t*30)*0.2;glow.scale.setScalar(1.8);}
     else if(eaMode){
