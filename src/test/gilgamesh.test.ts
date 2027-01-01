@@ -25,7 +25,7 @@ describe("Gilgamesh playable", () => {
     expect(HEROES[4]!.tCd).toBe(10);
     expect(GIL_T.dmg).toBeGreaterThan(30000);
     expect(GIL_T.tickDmg).toBeGreaterThan(1200);
-    expect(GIL_T.dmg).toBeLessThan(65000);
+    expect(GIL_T.dmg).toBeLessThan(100000); // REVISI v84: batas dinaikkan (semua skill Gilgamesh dibuff)
     expect(GIL_T.raise).toBeLessThan(5.5);
   });
   it("F: Tembok Babylon seperti boss — grid lebar berlapis di BELAKANG Gilgamesh, CD 7", () => {
