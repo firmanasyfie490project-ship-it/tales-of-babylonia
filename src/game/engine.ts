@@ -521,6 +521,10 @@ export interface Blade {
   pierce?: number[];
   /** REVISI v86: lama tertancap sebelum hilang (bawaan GIL_E.stuck) */
   stuck?: number;
+  /** REVISI v87: senjata hanya visual (damage sudah diberikan saat keluar portal) */
+  vis?: boolean;
+  /** REVISI v87: hujaman Lorong Langit — retakan/debu emas di titik jatuh */
+  slam?: boolean;
 }
 /** REVISI v85: rantai Enkidu formasi Gudang Harta yang sedang hidup. `t` = dtk sejak melesat (negatif = portal membuka). */
 export interface ArsChainLive extends ArsChain {
@@ -538,6 +542,9 @@ export interface ArsChainLive extends ArsChain {
   hit: boolean;
   /** kekencangan rantai 0..1 (untuk render) */
   k: number;
+  /** REVISI v87: posisi kepala rantai sepanjang garis portal → portal ujung (0..1) & titik sasaran pada garis (0..1) */
+  u?: number;
+  uHit?: number;
 }
 /** SKILL BARU Gilgamesh F: dinding portal sejajar di belakang Gilgamesh. `pts` = posisi dunia portal (diperbarui tiap frame). */
 export interface GobWall {
@@ -1110,6 +1117,8 @@ export interface Game {
   gilAegis?: { t: number; fire: number; idx: number; yaw: number; blocks: number; flash: number; ang?: number } | null;
   /** REVISI v86: formasi MENGEJAR (Semburan Tanah / Lorong Langit) — kursor portal mengejar musuh */
   gilChase?: { kind: "erupt" | "corridor"; x: number; z: number; t: number; acc: number; n: number; tid: number; yaw: number } | null;
+  /** REVISI v87: ledakan API BESAR Gate of Babylon (Bola 360° & Fokus Bintang) — dirender gilBoomFx. t = dtk sejak meledak */
+  gilBooms?: { x: number; y: number; z: number; r: number; t: number }[] | null;
   /** REVISI v84: formasi 10 Legiun Raja Babylon — Gilgamesh bersedekap selama `t` < GIL_ARS.legion.pose */
   gilLegion?: { t: number } | null;
   /** REVISI v84: portal formasi yang mengikuti Gilgamesh (orbit & kubah) — dihitung tiap frame untuk render */
@@ -3908,7 +3917,7 @@ function gilBlade(
   hr: number,
   v: number,
   s = 1,
-  extra?: Pick<Blade, "kup" | "boom" | "pierce" | "stuck">,
+  extra?: Pick<Blade, "kup" | "boom" | "pierce" | "stuck" | "vis" | "slam">,
   pierce = 0,
 ) {
   let dx = tx - px,
@@ -3928,6 +3937,8 @@ function gilBlade(
   g.blades.push({ x: px, y: py, z: pz, vx: (dx / l) * sp, vy: (dy / l) * sp, vz: (dz / l) * sp, t: l / sp, v, d, hr, s, ...(extra ?? {}) });
 }
 const _arsTmp: ArsPortal[] = [];
+/** REVISI v87: lama ledakan api besar Gate of Babylon (dtk) */
+export const GIL_BOOM_T = 2.6;
 /** lama portal MENGEJAR membuka sebelum menembak */
 const q0op = (k: "erupt" | "corridor") => (k === "erupt" ? GIL_ARS.erupt.op : GIL_ARS.corridor.op);
 function gilArsCast(g: Game, i: number) {
@@ -3999,60 +4010,75 @@ function gilArsCast(g: Game, i: number) {
   else sfx(g, "king_portal");
   return true;
 }
-/** REVISI v85: rantai Enkidu formasi — melesat melengkung halus dari portal → menjerat → ditarik kembali → portal menutup */
+/** REVISI v87: rantai Enkidu formasi — LURUS dari portal awal, menembus sasaran, lalu MASUK ke portal ujung
+ *  (tanah / udara). Kepala rantai melaju mulus (easeOutCubic) sepanjang garis; saat melewati sasaran musuh langsung terikat.
+ *  Sesudah menjerat, rantai ditarik kembali ke portal awal lalu kedua portal menutup. */
 function gilArsChainsUpdate(g: Game, dt: number) {
   const L = g.gilArsChains;
   if (!L?.length) return;
   const C = GIL_ARS.chain;
   let hits = 0;
   for (const c of L) {
+    const was = c.t;
     c.t += dt;
     if (c.t < 0) continue;
     const e = c.tid >= 0 ? g.enemies.find((q) => q.id === c.tid && !q.dead) : undefined;
-    if (e) {
+    if (was < 0 && e) {
+      // saat melesat: garis diarahkan ulang ke posisi musuh SEKARANG (tetap lurus, portal ujung digeser sejajar)
+      // (portal awal tetap di tempat; garis dari portal awal menembus musuh diperpanjang sampai ketinggian portal ujung)
       c.tx = e.x;
-      c.ty = enemyAimY(e);
       c.tz = e.z;
+      c.ty = c.ey !== undefined && c.ey < c.py ? Math.max(c.ey + 0.6, Math.min(enemyAimY(e), c.py - 0.6)) : enemyAimY(e);
+      if (c.ex !== undefined && c.ey !== undefined && Math.abs(c.ty - c.py) > 0.3) {
+        const k = (c.ey - c.py) / (c.ty - c.py);
+        if (k > 1) {
+          c.ex = c.px + (c.tx - c.px) * k;
+          c.ez = c.pz + (c.tz - c.pz) * k;
+        }
+      }
     }
-    // titik kendali: tengah portal–sasaran + lengkung (mengencang saat menjerat)
-    const bend = c.ph === 0 ? 1 : c.ph === 1 ? Math.max(0.18, 1 - (c.t - C.fly) * 2.5) : 0.55;
-    c.cx = (c.px + c.tx) / 2 + c.bx * bend;
-    c.cy = (c.py + c.ty) / 2 + c.by * bend;
-    c.cz = (c.pz + c.tz) / 2 + c.bz * bend;
+    const ex = c.ex ?? c.tx,
+      ey = c.ey ?? c.ty,
+      ez = c.ez ?? c.tz;
+    const tot = Math.hypot(ex - c.px, ey - c.py, ez - c.pz) || 1;
+    c.uHit = Math.min(1, Math.hypot(c.tx - c.px, c.ty - c.py, c.tz - c.pz) / tot);
+    // titik kendali = tengah garis (lurus, tanpa lengkung)
+    c.cx = (c.px + ex) / 2;
+    c.cy = (c.py + ey) / 2;
+    c.cz = (c.pz + ez) / 2;
+    const hold = c.hold ?? C.hold;
+    let u: number;
     if (c.t < C.fly) {
       c.ph = 0;
-      const u = c.t / C.fly,
-        e2 = 1 - (1 - u) * (1 - u) * (1 - u); // easeOutCubic — melesat lalu melambat halus
-      arsChainPoint(c.px, c.py, c.pz, c.cx, c.cy, c.cz, c.tx, c.ty, c.tz, e2, _chP);
-      c.hx = _chP.x;
-      c.hy = _chP.y;
-      c.hz = _chP.z;
-      c.k = u;
-    } else if (c.t < C.fly + (c.hold ?? C.hold)) {
+      const k = c.t / C.fly;
+      u = 1 - (1 - k) * (1 - k) * (1 - k); // easeOutCubic — melesat lalu melambat halus masuk portal ujung
+      c.k = k;
+    } else if (c.t < C.fly + hold) {
       c.ph = 1;
-      c.hx = c.tx;
-      c.hy = c.ty;
-      c.hz = c.tz;
+      u = 1;
       c.k = 1;
-      if (!c.hit) {
-        c.hit = true;
-        hits++;
-        if (e) {
-          e.bindT = Math.max(e.bindT, (c.hold ?? C.hold) + 0.15);
-          damage(g, e, c.d, { c: 1, source: 4 });
-        } else areaDamage(g, c.tx, c.tz, 1.2, c.d, { c: 1, source: 4 });
-        puff(g, 1, c.tx, c.ty, c.tz, 6, 4);
-      }
-    } else if (c.t < C.fly + (c.hold ?? C.hold) + C.back) {
+    } else if (c.t < C.fly + hold + C.back) {
       c.ph = 2;
-      const u = (c.t - C.fly - (c.hold ?? C.hold)) / C.back,
-        e2 = u * u;
-      arsChainPoint(c.px, c.py, c.pz, c.cx, c.cy, c.cz, c.tx, c.ty, c.tz, 1 - e2, _chP);
-      c.hx = _chP.x;
-      c.hy = _chP.y;
-      c.hz = _chP.z;
-      c.k = 1 - u;
-    } else c.ph = 3;
+      const k = (c.t - C.fly - hold) / C.back;
+      u = 1 - k * k;
+      c.k = 1 - k;
+    } else {
+      c.ph = 3;
+      u = 0;
+    }
+    c.u = u;
+    c.hx = c.px + (ex - c.px) * u;
+    c.hy = c.py + (ey - c.py) * u;
+    c.hz = c.pz + (ez - c.pz) * u;
+    if (!c.hit && c.ph <= 1 && u >= c.uHit - 1e-3) {
+      c.hit = true;
+      hits++;
+      if (e) {
+        e.bindT = Math.max(e.bindT, hold + (C.fly - c.t) + 0.15);
+        damage(g, e, c.d, { c: 1, source: 4 });
+      } else areaDamage(g, c.tx, c.tz, 1.2, c.d, { c: 1, source: 4 });
+      puff(g, 1, c.tx, c.ty, c.tz, 6, 4);
+    }
   }
   if (hits) sfx(g, "chain");
   g.gilArsChains = L.filter((c) => c.t < C.fly + (c.hold ?? C.hold) + C.back + GIL_ARS.close);
@@ -4078,15 +4104,18 @@ function gilKnockUp(g: Game, x: number, z: number, r: number, h: number) {
     e.bindT = Math.max(e.bindT, K.kupT + 0.15);
   }
 }
-/** Fokus Bintang: semua senjata bertemu → ledakan area besar */
+/** Fokus Bintang / Bola 360° / pedang raksasa Lorong: semua senjata bertemu → LEDAKAN API BESAR */
 function gilFocusBoom(g: Game, x: number, y: number, z: number, r: number, d: number) {
-  // REVISI v85: ledakan emas — kubah cahaya + 2 gelombang kejut + debu emas; TANPA getaran kamera
+  // REVISI v87: ledakan API emas-jingga besar (bola api, lidah api, asap, bara) dirender gilBoomFx; TANPA getaran kamera
   areaDamage(g, x, z, r, d, { c: 1, source: 4 });
-  addFx(g, FX.DOME, x, 0, z, 0.9, r * 0.9, 0, 1);
-  addFx(g, FX.RING, x, 0.1, z, 0.9, r * 1.5, 0, 1);
-  addFx(g, FX.RING, x, 0.1, z, 0.6, r * 0.9, 0, 6);
-  sched(g, 0.12, () => addFx(g, FX.RING, x, 0.12, z, 0.8, r * 2.1, 0, 1));
-  puff(g, 1, x, Math.max(0.6, y), z, 80, 18);
+  addFx(g, FX.RING, x, 0.1, z, 0.9, r * 1.6, 0, 1);
+  addFx(g, FX.RING, x, 0.1, z, 0.6, r * 0.9, 0, 4);
+  sched(g, 0.12, () => addFx(g, FX.RING, x, 0.12, z, 0.9, r * 2.2, 0, 1));
+  const B = (g.gilBooms ??= []);
+  if (B.length >= 4) B.shift();
+  B.push({ x, y: Math.max(0.3, y), z, r, t: 0 });
+  puff(g, 1, x, Math.max(0.6, y), z, 60, 18);
+  puff(g, 4, x, Math.max(0.6, y), z, 40, 14);
   sfx(g, "gob_burst");
 }
 function gilArsUpdate(g: Game, dt: number) {
@@ -4096,6 +4125,11 @@ function gilArsUpdate(g: Game, dt: number) {
   gobHitCd = Math.max(0, gobHitCd - dt);
   const p = g.p,
     py0 = Math.max(0, p.y);
+  if (g.gilBooms) {
+    for (const b of g.gilBooms) b.t += dt;
+    g.gilBooms = g.gilBooms.filter((b) => b.t < GIL_BOOM_T);
+    if (!g.gilBooms.length) g.gilBooms = null;
+  }
   if (g.gilLegion) {
     g.gilLegion.t += dt;
     if (g.gilLegion.t > GIL_ARS.legion.pose || g.active !== 4) g.gilLegion = null;
@@ -4203,8 +4237,17 @@ function gilArsUpdate(g: Game, dt: number) {
       CH.acc += K.iv;
       CH.n++;
       const q = chaseShot(CH.kind, CH.x, py0, CH.z, A2.t + (q0op(CH.kind)), rnd);
-      A2.shots.push(q);
-      (A2.gates ??= []).push(...arsGates([q]));
+      const add = [q];
+      if (CH.kind === "corridor") {
+        // REVISI v87: Lorong Langit — tiap portal menghujamkan senjata KEDUA, dan portal terakhir menjatuhkan PEDANG RAKSASA
+        const Cr = GIL_ARS.corridor;
+        q.slam = true;
+        add.push({ ...q, at: q.at + Cr.dbl, tx: q.tx + (rnd() - 0.5) * 1.4, tz: q.tz + (rnd() - 0.5) * 1.4, v: Math.floor(rnd() * 4), slam: true });
+        if (CH.n >= K.n)
+          add.push({ ...q, at: q.at + Cr.dbl * 2.6, tx: q.px, tz: q.pz, v: 1, s: Cr.bigS, d: Cr.bigDmg, hr: Cr.bigR * 0.6, sp: Cr.speed * 0.8, hold: Cr.hold + 0.3, boom: { r: Cr.bigR, d: Cr.bigDmg }, slam: false });
+      }
+      A2.shots.push(...add);
+      (A2.gates ??= []).push(...arsGates(add));
       addFx(g, FX.SIGIL, CH.x, 0.08, CH.z, 0.7, K.hr, 0, 1, 1);
     }
     if (CH.n >= K.n || g.active !== 4) g.gilChase = null;
@@ -4223,11 +4266,21 @@ function gilArsUpdate(g: Game, dt: number) {
     const tx = e ? e.x + (rnd() - 0.5) * e.r : s.tx,
       ty = e ? enemyAimY(e) + (rnd() - 0.5) * 0.6 : s.ty,
       tz = e ? e.z + (rnd() - 0.5) * e.r : s.tz;
-    const extra: Pick<Blade, "kup" | "boom" | "pierce" | "stuck"> = {};
+    const extra: Pick<Blade, "kup" | "boom" | "pierce" | "stuck" | "vis" | "slam"> = {};
     if (s.kup) extra.kup = s.kup;
     if (s.boom) extra.boom = s.boom;
     if (s.pierce) extra.pierce = [];
     if (s.stuck) extra.stuck = s.stuck;
+    if (s.slam) extra.slam = true;
+    if (s.launch) {
+      // REVISI v87: Semburan Tanah — tombak MENYEMBUR dari tanah: damage + knock-up di portal SAAT keluar,
+      //  tombaknya terus melesat tinggi ke langit lalu lenyap (hanya visual)
+      areaDamage(g, s.px, s.pz, s.hr, s.d, { c: 1, source: 4 });
+      if (s.kup) gilKnockUp(g, s.px, s.pz, s.hr, s.kup);
+      addFx(g, FX.RING, s.px, 0.1, s.pz, 0.6, s.hr * 1.4, 0, 1);
+      extra.vis = true;
+      delete extra.kup;
+    }
     gilBlade(g, s.px, s.py, s.pz, tx, ty, tz, s.sp, s.d, s.hr, s.v, s.s, extra, s.pierce ?? 0);
     fired++;
     if (s.kup) puff(g, 1, s.px, 0.2, s.pz, 10, 7);
@@ -4342,6 +4395,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
       }
       if (b.t <= 0) {
         if (b.y < 0.8) b.y = 0;
+        if (b.vis) continue; // REVISI v87: tombak Semburan Tanah lenyap di langit (damage sudah saat keluar portal)
         if (!b.pierce) areaDamage(g, b.x, b.z, b.hr ?? GIL_E.hitR, b.d ?? GIL_E.dmg, { c: 1, source: 4 });
         if (b.kup) gilKnockUp(g, b.x, b.z, b.hr ?? 2, b.kup);
         if (b.boom) gilFocusBoom(g, b.x, Math.max(0.3, b.y), b.z, b.boom.r, b.boom.d);
@@ -4350,6 +4404,11 @@ function gilUpdate(g: Game, dt: number, real: number) {
         if (b.kup) {
           // tombak semburan tanah: retakan & debu di kaki, tanpa dentum Ig-Alima
           addFx(g, FX.RING, b.x, 0.1, b.z, 0.6, (b.hr ?? 2) * 1.4, 0, 1);
+        } else if (b.slam && (b.s ?? 1) <= 2) {
+          // REVISI v87: hujaman Lorong Langit — cincin emas + debu di tanah tiap senjata menancap
+          addFx(g, FX.RING, b.x, 0.1, b.z, 0.55, (b.hr ?? 2) * 1.3, 0, 1);
+          puff(g, 7, b.x, 0.25, b.z, 5, 4);
+          gobHitSfx(g);
         } else if ((b.s ?? 1) > 2) {
           addFx(g, FX.RING, b.x, 0.1, b.z, 0.9, (b.hr ?? 4) * 1.6, 0, 4);
           sfx(g, "ea_boom");
@@ -15590,7 +15649,13 @@ export function setPracticeAuto(g: Game, on: boolean) {
   const pr = g.practice;
   if (!pr) return false;
   if (on && g.active !== 4) {
-    if (!g.party.includes(4) && g.party.length) return false;
+    // REVISI v87: Gilgamesh belum di party → otomatis menggantikan hero yang sedang aktif (tombol AI tidak hilang lagi)
+    if (!g.party.includes(4)) {
+      const slot = g.party.indexOf(g.active);
+      if (slot >= 0) g.party[slot] = 4;
+      else if (g.party.length < 3) g.party.push(4);
+      else g.party[0] = 4;
+    }
     g.active = 4;
   }
   pr.auto = on;
