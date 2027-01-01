@@ -134,7 +134,8 @@ describe("REVISI v87 Gilgamesh — Gate of Babylon", () => {
       expect(q.launch).toBe(true);
     }
   });
-  it("Lorong Langit: portal mengejar musuh, lalu PEDANG RAKSASA terakhir jatuh dan meledak", () => {
+  // REVISI v90: Lorong Langit tidak lagi diakhiri pedang raksasa yang meledak — tiap portal satu senjata panjang
+  it("Lorong Langit: portal mengejar musuh, satu senjata per portal, TANPA ledakan di akhir", () => {
     const { g, input, e } = arena();
     e.z = g.p.z + 16;
     const hp0 = e.hp;
@@ -145,7 +146,7 @@ describe("REVISI v87 Gilgamesh — Gate of Babylon", () => {
       boom = Math.max(boom, g.gilBooms?.length ?? 0);
     });
     expect(e.hp).toBeLessThan(hp0);
-    expect(boom).toBeGreaterThan(0);
+    expect(boom).toBe(0);
   });
   it("Fokus Bintang & Bola 360°: ledakan api besar (gilBooms) lalu lenyap", () => {
     for (const id of ["focus", "sphere"] as ArsKind[]) {
