@@ -93,7 +93,7 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     expect(uniq("legion")).toBeGreaterThanOrEqual(60);
     expect(arsPlan("legion", ctx()).shots.length).toBeGreaterThanOrEqual(300); // ratusan senjata
   });
-  it("Bola 360°: portal mengepung dari SEGALA arah tanpa celah, menembak serentak sesudah telegraf 0,8 dtk", () => {
+  it("Bola 360°: portal mengepung dari SEGALA arah tanpa celah (REVISI v85: menembak bergiliran + ledakan)", () => {
     const { shots } = arsPlan("sphere", ctx());
     const T = foes[2]!;
     // sebaran azimut: tak ada celah horizontal > 30°
@@ -102,9 +102,10 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     for (let i = 1; i < az.length; i++) gap = Math.max(gap, az[i]! - az[i - 1]!);
     expect(gap).toBeLessThan(Math.PI / 6);
     expect(shots.some((s) => s.py > T.y + GIL_ARS.sphere.r * 0.9)).toBe(true); // ada portal di atas kepala
-    const at = new Set(shots.map((s) => s.at.toFixed(3)));
-    expect(at.size).toBe(1); // serentak
-    expect([...at][0]! >= GIL_ARS.sphere.tele.toFixed(3)).toBe(true);
+    const at = shots.map((s) => s.at);
+    expect(Math.min(...at)).toBeGreaterThanOrEqual(GIL_ARS.sphere.tele);
+    expect(Math.max(...at) - Math.min(...at)).toBeGreaterThan(1); // tidak serentak
+    expect(shots.filter((s) => s.boom).length).toBe(1); // ledakan penutup
   });
   it("easing portal: buka 0→1 (sedikit melewati), tutup 1→0", () => {
     expect(portalOpenEase(0)).toBeCloseTo(0);
