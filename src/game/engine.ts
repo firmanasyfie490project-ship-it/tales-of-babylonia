@@ -122,7 +122,7 @@ import {
   ENKIDU_BOSS,
 } from "./rules";
 import { FIRMAN_ONLY_TEXT, urukHero } from "./urukRomance";
-import { GIL_ARS, aegisPortals, arsChainPoint, arsGateEnd, arsGates, arsPlan, chaseShot, eruptFan, eruptFinale, fangPortals, huntPortal, portalCloseEase, portalOpenEase, type ArsChain, type ArsGate, type ArsPortal, type ArsShot } from "./gilArsenal";
+import { GIL_ARS, aegisPortals, arsChainPoint, arsGateEnd, arsGates, arsPlan, chaseShot, eruptFinale, fangPortals, huntPortal, portalCloseEase, portalOpenEase, type ArsChain, type ArsGate, type ArsPortal, type ArsShot } from "./gilArsenal";
 import {
   enkEscImpact,
   enkEscOff,
@@ -546,6 +546,8 @@ export interface Blade {
   stuck?: number;
   /** REVISI v87: senjata hanya visual (damage sudah diberikan saat keluar portal) */
   vis?: boolean;
+  /** REVISI v90: nyala api di ujung tombak (Semburan Tanah) */
+  fire?: boolean;
   /** REVISI v87: hujaman Lorong Langit — retakan/debu emas di titik jatuh */
   slam?: boolean;
 }
@@ -3280,7 +3282,8 @@ function gilBreakUpdate(g: Game, dt: number) {
       g.shake = Math.max(g.shake, 0.5);
     }
     if (cr(TP.P6)) {
-      sfx(g, "ea_spinup");
+      // REVISI v90: putaran khusus Raungan (0,7 dtk) — berhenti tepat saat raungan dilepas
+      sfx(g, "ea_t_spinup");
     }
     if (b.t > TP.P6) g.shake = Math.max(g.shake, 0.4 + Math.min(0.9, (b.t - TP.P6) * 0.8));
     const t = lockTarget(g, T.len);
@@ -3948,7 +3951,7 @@ function gilBlade(
   hr: number,
   v: number,
   s = 1,
-  extra?: Pick<Blade, "kup" | "boom" | "pierce" | "stuck" | "vis" | "slam">,
+  extra?: Pick<Blade, "kup" | "boom" | "pierce" | "stuck" | "vis" | "slam" | "fire">,
   pierce = 0,
 ) {
   let dx = tx - px,
@@ -4449,17 +4452,9 @@ function gilArsUpdate(g: Game, dt: number) {
       CH.acc += K.iv;
       CH.n++;
       const q = chaseShot(CH.kind, CH.x, py0, CH.z, A2.t + (q0op(CH.kind)), rnd);
+      // REVISI v90: SATU senjata per portal — Semburan Tanah: satu tombak berujung api; Lorong Langit: satu senjata
+      //  panjang menghujam dari portal tinggi (tanpa senjata kedua & tanpa pedang raksasa meledak di akhir)
       const add = [q];
-      // REVISI v88: Semburan Tanah — tiap portal menyemburkan KIPAS 3 tombak (2 tombak samping hanya visual)
-      if (CH.kind === "erupt") add.push(...eruptFan(q, CH.yaw));
-      if (CH.kind === "corridor") {
-        // REVISI v87: Lorong Langit — tiap portal menghujamkan senjata KEDUA, dan portal terakhir menjatuhkan PEDANG RAKSASA
-        const Cr = GIL_ARS.corridor;
-        q.slam = true;
-        add.push({ ...q, at: q.at + Cr.dbl, tx: q.tx + (rnd() - 0.5) * 1.4, tz: q.tz + (rnd() - 0.5) * 1.4, v: Math.floor(rnd() * 4), slam: true });
-        if (CH.n >= K.n)
-          add.push({ ...q, at: q.at + Cr.dbl * 2.6, tx: q.px, tz: q.pz, v: 1, s: Cr.bigS, d: Cr.bigDmg, hr: Cr.bigR * 0.6, sp: Cr.speed * 0.8, hold: Cr.hold + 0.3, boom: { r: Cr.bigR, d: Cr.bigDmg }, slam: false });
-      }
       A2.shots.push(...add);
       (A2.gates ??= []).push(...arsGates(add));
       addFx(g, FX.SIGIL, CH.x, 0.08, CH.z, 0.7, K.hr, 0, 1, 1);
@@ -4497,12 +4492,13 @@ function gilArsUpdate(g: Game, dt: number) {
     const tx = e ? e.x + (rnd() - 0.5) * e.r : s.tx,
       ty = e ? enemyAimY(e) + (rnd() - 0.5) * 0.6 : s.ty,
       tz = e ? e.z + (rnd() - 0.5) * e.r : s.tz;
-    const extra: Pick<Blade, "kup" | "boom" | "pierce" | "stuck" | "vis" | "slam"> = {};
+    const extra: Pick<Blade, "kup" | "boom" | "pierce" | "stuck" | "vis" | "slam" | "fire"> = {};
     if (s.kup) extra.kup = s.kup;
     if (s.boom) extra.boom = s.boom;
     if (s.pierce) extra.pierce = [];
     if (s.stuck) extra.stuck = s.stuck;
     if (s.slam) extra.slam = true;
+    if (s.fire) extra.fire = true;
     if (s.launch) {
       // REVISI v87: Semburan Tanah — tombak MENYEMBUR dari tanah: damage + knock-up di portal SAAT keluar,
       //  tombaknya terus melesat tinggi ke langit lalu lenyap (hanya visual)
@@ -4706,8 +4702,8 @@ function gilUpdate(g: Game, dt: number, real: number) {
     }
     // REVISI v85: getaran kamera saat Ea mengumpulkan/berputar dihapus
     if (cross(QP.D)) {
+      // REVISI v90: satu bunyi saja di momen segel (dulu ea_seal + ea_thunder_big bertumpuk → pecah & kacau)
       sfx(g, "ea_seal");
-      sfx(g, "ea_thunder_big");
       // REVISI v85: tanpa getaran kamera
     }
     if (cross(QP.E)) sfx(g, "ea_spinup");
