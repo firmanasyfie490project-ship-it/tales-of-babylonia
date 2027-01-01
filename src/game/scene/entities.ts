@@ -605,7 +605,7 @@ export function createEntities() {
   const spearMat=fxMat(GOLD,1);
   const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
   // REVISI v85: rantai Enkidu formasi Gudang Harta (portal acak atas/bawah berselang-seling) — pool sendiri, terbatas
-  const ARS_CH_MAX=28,ARS_LINK_MAX=ARS_CH_MAX*60;
+  const ARS_CH_MAX=36,ARS_LINK_MAX=ARS_CH_MAX*60+1400; // REVISI v88: + rantai Taring Enkidu yang sangat panjang
   const arsLinkMat=linkMat.clone();arsLinkMat.opacity=1;
   const arsLinks=inst(linkGeo,arsLinkMat,ARS_LINK_MAX);
   const arsLinkAura=inst(linkGeo,goldAuraMaterial(0.35),ARS_LINK_MAX);
@@ -2596,13 +2596,19 @@ export function createEntities() {
           ps = 0.72 * open * close;
         const ex = c.ex ?? c.tx, ey = c.ey ?? c.ty, ez = c.ez ?? c.tz;
         // portal awal menghadap portal ujung (arah keluarnya rantai)
-        portal(c.px, c.py, c.pz, ex, ey, ez, ps);
+        // REVISI v88: portal yang ada di TANAH rebah rata menghadap langit (dulu berdiri miring → separuh tenggelam)
+        const gnd0 = c.py < 0.5, gnd1 = ey < 0.5;
+        if (gnd0) portal(c.px, c.py, c.pz, c.px + 0.001, c.py + 10, c.pz, ps);
+        else portal(c.px, c.py, c.pz, ex, ey, ez, ps);
         // portal ujung: mekar saat kepala rantai mendekat, tetap terbuka selama menjerat, menutup bersama portal awal
         if (c.ex !== undefined && c.t > 0) {
           const u = c.u ?? 0,
             eOpen = c.ph === 0 ? Math.min(1, Math.max(0, (u - 0.45) / 0.35)) : c.ph === 1 ? 1 : c.ph === 2 ? Math.min(1, 0.35 + (c.k ?? 0)) : 0.35;
           const es = 0.72 * (eOpen < 1 ? portalOpenEase(eOpen) : 1) * close;
-          if (es > 0.01) portal(ex, ey, ez, c.px, c.py, c.pz, es);
+          if (es > 0.01) {
+            if (gnd1) portal(ex, ey, ez, ex + 0.001, ey + 10, ez, es);
+            else portal(ex, ey, ez, c.px, c.py, c.pz, es);
+          }
         }
         if (c.t <= 0 || c.ph === 3) continue;
         // mata rantai LURUS dari portal awal sampai kepala (jarak mata rantai tetap — tidak melar / bengkok)
@@ -2624,7 +2630,6 @@ export function createEntities() {
         }
       }
     }
-    arsLinks.count = arsLinkAura.count = nal; up(arsLinks); up(arsLinkAura); arsSpears.count = nas; up(arsSpears);
     // REVISI v84: portal formasi yang mengikuti Gilgamesh (Cincin Mengorbit & Kubah Pertahanan Depan)
     const fp = g.gilArsPortals;
     if (fp && g.active === 4)
@@ -2649,7 +2654,9 @@ export function createEntities() {
       o.updateMatrix();
       im.setMatrixAt(n, o.matrix);
       nbl[b.v] = n + 1;
-      o.scale.set(o.scale.x * 1.35, o.scale.y * 1.35, o.scale.z * 1.08);
+      // REVISI v88: tombak penetrasi (Busur Punggung) meninggalkan JEJAK CAHAYA memanjang saat melesat
+      if (b.pierce && b.t > 0) o.scale.set(o.scale.x * 1.7, o.scale.y * 1.7, o.scale.z * 2.6);
+      else o.scale.set(o.scale.x * 1.35, o.scale.y * 1.35, o.scale.z * 1.08);
       o.updateMatrix();
       bladeAura[b.v]?.setMatrixAt(n, o.matrix);
     }
@@ -2707,6 +2714,74 @@ export function createEntities() {
         coilSealMat.opacity=(0.55+Math.sin(t*10)*0.25)*chainVis;
       }
     }
+    // REVISI v88: JERATAN RANTAI yang rapi — tiap rantai Rantai Enkidu / Taring Enkidu yang menembus musuh juga
+    //  MELILIT badannya: spiral mata rantai mengencang (0→1) di ketinggian berbeda per rantai + cincin segel emas.
+    const coilOn=(tg:typeof g.enemies[number],slot:number,slots:number,age:number,vis:number)=>{
+      const king=tg.boss===KING_BOSS, big=tg.kind===2;
+      const feet=king?Math.max(0,tg.y)*KING.modelScale:Math.max(0,tg.y);
+      const H=king?3.6:big?Math.max(1.6,tg.r*1.6):Math.max(0.9,tg.r*1.3);
+      const R0=king?0.95:Math.max(0.42,tg.r*(big?0.62:0.75));
+      const wrap=Math.min(1,Math.max(0,age/0.35)), ease=1-(1-wrap)*(1-wrap)*(1-wrap);
+      const yb=feet+H*(0.22+0.62*(slots>1?slot/(slots-1):0.5)), dir=slot%2?1:-1, turns=1.5*ease;
+      const R=R0*(1.35-0.35*ease), a0=slot*2.1+tg.id;
+      const steps=Math.max(2,Math.floor(TAU*R*turns/0.26));
+      for(let i=0;i<steps&&ncl<COIL_MAX;i++){
+        const u=i/steps,a=a0+dir*u*TAU*turns,yy=yb+(u-0.5)*0.5;
+        const a2=a+dir*0.1;
+        o.position.set(tg.x+Math.cos(a)*R,yy,tg.z+Math.sin(a)*R);
+        direction.set(tg.x+Math.cos(a2)*R,yy+0.02,tg.z+Math.sin(a2)*R);
+        o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar((king||big?1.1:0.85)*vis);o.updateMatrix();
+        coilLinks.setMatrixAt(ncl,o.matrix);o.scale.multiplyScalar(1.45);o.updateMatrix();coilAura.setMatrixAt(ncl++,o.matrix);
+      }
+      if(ease>0.7&&nse<16){o.position.set(tg.x,yb,tg.z);o.rotation.set(PI/2,0,t*2*dir);const rs=R*(1.15+Math.sin(t*8+slot)*0.04)*vis;o.scale.set(rs,rs,rs);o.updateMatrix();coilSeals.setMatrixAt(nse++,o.matrix);coilSealMat.opacity=0.75;}
+    };
+    if(achn){
+      const CH=GIL_ARS.chain, per=new Map<number,number>(), tot=new Map<number,number>();
+      for(const c of achn) if(c.hit&&c.tid>=0&&c.ph<=2) tot.set(c.tid,(tot.get(c.tid)??0)+1);
+      for(const c of achn){
+        if(!c.hit||c.tid<0||c.ph>2||c.ht===undefined)continue;
+        const tg=g.enemies.find(e=>e.id===c.tid&&!e.dead); if(!tg)continue;
+        const k=per.get(c.tid)??0; per.set(c.tid,k+1); if(k>=6)continue;
+        const vis=c.ph===2?Math.max(0,c.k??0):1;
+        coilOn(tg,k,Math.min(6,tot.get(c.tid)??1),c.t-c.ht,vis); void CH;
+      }
+    }
+    // REVISI v88: TARING ENKIDU — rantai digambar MENGIKUTI JEJAK kepalanya (meliuk seperti ular) + tombak di ujung
+    const fang=g.gilFang;
+    if(fang&&g.active===4){
+      for(const [fi,f] of fang.fangs.entries()){
+        if(f.ph<1||f.ph>3)continue;
+        const T=f.trail, n=T.length/3;
+        let carry=0;
+        const seg=(x0:number,y0:number,z0:number,x1:number,y1:number,z1:number)=>{
+          const dx=x1-x0,dy=y1-y0,dz=z1-z0,l=Math.hypot(dx,dy,dz); if(l<1e-4)return;
+          direction.set(x1+dx,y1+dy,z1+dz);
+          let d=GIL_F.linkGap-carry;
+          while(d<=l&&nal<ARS_LINK_MAX){
+            const u=d/l; o.position.set(x0+dx*u,y0+dy*u,z0+dz*u);
+            direction.set(o.position.x+dx,o.position.y+dy,o.position.z+dz);
+            o.lookAt(direction);o.rotateY(PI/2);o.rotateX(nal%2?PI/2:0);o.scale.setScalar(1.05);o.updateMatrix();
+            arsLinks.setMatrixAt(nal,o.matrix);o.scale.setScalar(1.5);o.updateMatrix();arsLinkAura.setMatrixAt(nal++,o.matrix);
+            d+=GIL_F.linkGap;
+          }
+          carry=l-(d-GIL_F.linkGap);
+        };
+        for(let i=1;i<n;i++)seg(T[i*3-3]!,T[i*3-2]!,T[i*3-1]!,T[i*3]!,T[i*3+1]!,T[i*3+2]!);
+        seg(T[n*3-3]!,T[n*3-2]!,T[n*3-1]!,f.hx,f.hy,f.hz);
+        // tombak kepala menghadap arah gerak (jejak terakhir → kepala)
+        if(nas<ARS_CH_MAX){
+          const lx=T[n*3-3]!,ly=T[n*3-2]!,lz=T[n*3-1]!;
+          let dx=f.hx-lx,dy=f.hy-ly,dz=f.hz-lz; if(Math.hypot(dx,dy,dz)<1e-3){dx=f.vx;dy=f.vy;dz=f.vz;}
+          o.position.set(f.hx,f.hy,f.hz);direction.set(f.hx+dx,f.hy+dy,f.hz+dz);o.lookAt(direction);o.scale.setScalar(1.55);o.updateMatrix();arsSpears.setMatrixAt(nas++,o.matrix);
+        }
+        if(f.ph===2){
+          const tg=g.enemies.find(e=>e.id===f.tid&&!e.dead);
+          if(tg)coilOn(tg,fi,4,f.ct,1);
+        }
+        if(f.ph===1&&Math.random()<0.35)emit(1,f.hx,f.hy,f.hz,1,1.2,-0.5,0.5,0.16);
+      }
+    }
+    arsLinks.count = arsLinkAura.count = nal; up(arsLinks); up(arsLinkAura); arsSpears.count = nas; up(arsSpears);
     coilLinks.count=coilAura.count=ncl;up(coilLinks);up(coilAura);
     coilSeals.count=nse;up(coilSeals);
     links.count=linkAura.count=nl;up(links);up(linkAura);spears.count=nsp;up(spears);
