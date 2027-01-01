@@ -86,6 +86,7 @@ import {
   HERC,
   HERC_HERO,
   HEROES,
+  KING_HERO,
   MOVE_SPEED,
   SWITCH_CD,
   VOID_E,
@@ -3277,6 +3278,8 @@ function gilBreakUpdate(g: Game, dt: number) {
       sfx(g, "ea_charge_t");
       g.shake = Math.max(g.shake, 0.45);
     }
+    // REVISI v92: garis merah MENYATU jadi bola emas — bunyi sendiri
+    if (cr(TP.P4)) sfx(g, "ea_t_merge");
     if (cr(TP.P5)) {
       // REVISI v91: bola emas mekar jadi portal — bunyi sendiri (segel Enuma Elish khusus Q)
       sfx(g, "ea_t_form");
@@ -4546,7 +4549,21 @@ function gilArsUpdate(g: Game, dt: number) {
   }
   let end = last + GIL_ARS.close;
   if (A.gates) for (const q of A.gates) end = Math.max(end, arsGateEnd(q));
-  if (A.t > end + 0.25) g.gilArs = null;
+  if (A.t > end + 0.25) {
+    g.gilArs = null;
+    return;
+  }
+  // REVISI v92 ANTI-CRASH: formasi Gudang Harta yang dipakai BERUNTUN (tiap formasi punya CD sendiri) membuat gilArs tidak
+  //  pernah kosong → daftar tembakan & portal yang sudah selesai terus menumpuk (di-loop tiap frame oleh mesin & renderer)
+  //  sampai HP kehabisan memori setelah beberapa menit. Kini entri yang sudah selesai dibuang di tempat (tanpa alokasi).
+  let n = 0;
+  for (const s of A.shots) if (!s.fired || A.t - s.at < 2) A.shots[n++] = s;
+  A.shots.length = n;
+  if (A.gates) {
+    n = 0;
+    for (const q of A.gates) if (arsGateEnd(q) + 0.25 > A.t) A.gates[n++] = q;
+    A.gates.length = n;
+  }
 }
 /** skala portal formasi berdurasi: buka (easeOutBack) → tahan → tutup (easeInCubic) */
 function portalScale(t: number, dur: number) {
@@ -4659,11 +4676,14 @@ function gilUpdate(g: Game, dt: number, real: number) {
         if (b.kup) {
           // tombak semburan tanah: retakan & debu di kaki, tanpa dentum Ig-Alima
           addFx(g, FX.RING, b.x, 0.1, b.z, 0.6, (b.hr ?? 2) * 1.4, 0, 1);
-        } else if (b.slam && (b.s ?? 1) <= 2) {
+        } else if (b.slam) {
           // REVISI v87: hujaman Lorong Langit — cincin emas + debu di tanah tiap senjata menancap
-          addFx(g, FX.RING, b.x, 0.1, b.z, 0.55, (b.hr ?? 2) * 1.3, 0, 1);
-          puff(g, 7, b.x, 0.25, b.z, 5, 4);
-          gobHitSfx(g);
+          // REVISI v92: senjata Lorong Langit berskala 2,1 dulu jatuh ke cabang "senjata besar" → cincin MERAH (warna 4)
+          //  di tanah & bunyi "SHANK" yang beda dari GoB lain. Kini SELALU cincin EMAS + debu emas + denting GoB.
+          addFx(g, FX.RING, b.x, 0.1, b.z, 0.6, (b.hr ?? 2) * 1.4, 0, 1);
+          puff(g, 1, b.x, 0.3, b.z, 6, 4);
+          puff(g, 7, b.x, 0.25, b.z, 4, 3);
+          gobSkySfx(g);
         } else if ((b.s ?? 1) > 2) {
           addFx(g, FX.RING, b.x, 0.1, b.z, 0.9, (b.hr ?? 4) * 1.6, 0, 4);
           // REVISI v91: senjata besar GoB dari langit kini berbunyi "SHANK" menancap khas GoB (dulu dentuman Enuma Elish)
@@ -4803,7 +4823,11 @@ function gilUpdate(g: Game, dt: number, real: number) {
       p.y = 0;
       p.castT = 0;
       const h = g.heroes[4];
-      if (h) h.qT = 0;
+      // REVISI v92: selesai Ultimate Ea (Enuma Elish) → Raungan Ea (T) masuk COOLDOWN PANJANG, tidak bisa langsung dilepas lagi
+      if (h) {
+        h.qT = 0;
+        h.tCd = Math.max(h.tCd ?? 0, GIL_T.afterQ);
+      }
     }
   }
 }
@@ -11209,7 +11233,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
 }
 function stepInner(g: Game, inp: Input, dtRaw: number) {
   const real = Math.min(dtRaw, 0.05);
-  if (g.practice?.auto && g.phase === "playing") gilAutopilot(g, inp, real);
+  // REVISI v92: AI untuk semua hero — Gilgamesh memakai autopilot raja, hero lain autopilot umum
+  if (g.practice?.auto && g.phase === "playing") (g.active === KING_HERO ? gilAutopilot : heroAutopilot)(g, inp, real);
   g.impactCd = max0(g.impactCd - real);
   if (g.phase === "playing" && g.hitstop > 0) {
     g.hitstop = max0(g.hitstop - real);
@@ -15226,6 +15251,8 @@ export interface Practice {
   gStagT: number;
   /** Gilgamesh dikendalikan AI melawan Enkidu (penonton) */
   auto: boolean;
+  /** REVISI v92: hero yang dikendalikan AI melawan Enkidu (indeks HEROES; bawaan Gilgamesh) */
+  autoHero?: number;
   /** HP maks Gilgamesh normal (dipulihkan saat mode AI dimatikan) */
   hp0: number;
   autoS: {
@@ -15297,6 +15324,7 @@ function newPractice(mode: "dummy" | "duel", prev?: Practice | null, foe = ENKID
     gStag: 0,
     gStagT: 0,
     auto: prev?.auto ?? false,
+    autoHero: prev?.autoHero ?? KING_HERO,
     hp0: prev?.hp0 ?? 0,
     autoS: {
       strafe: 1,
@@ -15470,6 +15498,7 @@ export function practiceStats(g: Game) {
     gStag: pr.gStagT > 0 ? 1 : pr.gStag,
     canClash: g.active === 4 && !!e && pr.foe === ENKIDU_BOSS && !pr.clash && !g.explore,
     auto: pr.auto,
+    autoHero: pr.autoHero ?? KING_HERO,
     explore: g.explore
       ? {
           zone: exploreZone(g.p.x, g.p.z),
@@ -15608,7 +15637,7 @@ function practiceWin(g: Game, e: Enemy) {
   g.tele = g.tele.filter((t) => t.owner !== e.id);
   g.banner = {
     text: pr.auto
-      ? "AI DUEL: GILGAMESH MENANG — ENKIDU TUMBANG!"
+      ? `AI DUEL: ${(HEROES[g.active]?.name ?? "HERO").toUpperCase()} MENANG — ENKIDU TUMBANG!`
       : `${bossDef(e.boss).name.toUpperCase()} TUMBANG — DUEL DIMENANGKAN!`,
     t: 3.5,
   };
@@ -15661,7 +15690,7 @@ function practiceDefeat(g: Game) {
   }
   g.banner = {
     text: pr.auto
-      ? "AI DUEL: ENKIDU MENANG — GILGAMESH TUMBANG. DUEL DIULANG"
+      ? `AI DUEL: ENKIDU MENANG — ${(HEROES[g.active]?.name ?? "HERO").toUpperCase()} TUMBANG. DUEL DIULANG`
       : `KAMU TUMBANG — ${bossDef(pr.foe).name.toUpperCase()} MENANG. DUEL DIULANG`,
     t: 3,
   };
@@ -15906,26 +15935,31 @@ export function practiceTeleportTo(g: Game, spotId: string) {
   return true;
 }
 /** Nyalakan/matikan mode AI Gilgamesh vs Enkidu (Gilgamesh harus ada di party). */
-export function setPracticeAuto(g: Game, on: boolean) {
+export function setPracticeAuto(g: Game, on: boolean, hero?: number) {
   const pr = g.practice;
   if (!pr) return false;
-  if (on && g.active !== 4) {
-    // REVISI v87: Gilgamesh belum di party → otomatis menggantikan hero yang sedang aktif (tombol AI tidak hilang lagi)
-    if (!g.party.includes(4)) {
+  // REVISI v92: SEMUA hero bisa jadi AI melawan Enkidu (dulu khusus Gilgamesh). Bawaan = pilihan terakhir / Gilgamesh.
+  const H = hero !== undefined && hero >= 0 && hero < HEROES.length ? hero : (pr.autoHero ?? KING_HERO);
+  pr.autoHero = H;
+  if (on && g.active !== H) {
+    // hero belum di party → otomatis menggantikan hero yang sedang aktif (tombol AI tidak hilang lagi)
+    if (!g.party.includes(H)) {
       const slot = g.party.indexOf(g.active);
-      if (slot >= 0) g.party[slot] = 4;
-      else if (g.party.length < 3) g.party.push(4);
-      else g.party[0] = 4;
+      if (slot >= 0) g.party[slot] = H;
+      else if (g.party.length < 3) g.party.push(H);
+      else g.party[0] = H;
     }
-    g.active = 4;
+    g.active = H;
   }
   pr.auto = on;
+  const name = (HEROES[H]?.name ?? "Gilgamesh").toUpperCase();
   if (on) {
     setPracticeMode(g, "duel");
     const p2 = g.practice!;
     p2.ai = "rival";
     p2.enk.cd = 2;
-    g.banner = { text: "MODE AI — GILGAMESH vs ENKIDU! SIAPA YANG MENANG?", t: 2.6 };
+    p2.autoHero = H;
+    g.banner = { text: `MODE AI — ${name} vs ENKIDU! SIAPA YANG MENANG?`, t: 2.6 };
   } else {
     // HP Enkidu kembali normal (duel diulang dengan HP penuh)
     setPracticeMode(g, "duel");
@@ -15933,24 +15967,14 @@ export function setPracticeAuto(g: Game, on: boolean) {
   }
   return true;
 }
-/** Gilgamesh AI: menjaga jarak & berputar, dash menghindari telegraph/rantai, memakai semua jurus saat siap + keistimewaan raja. */
-function gilAutopilot(g: Game, inp: Input, dt: number) {
+/** REVISI v92: jarak ideal AI per hero (jarak dekat untuk petarung, jauh untuk penyerang jarak jauh) */
+const AI_KEEP: Record<number, number> = { 1: 14, 3: 11, 8: 12 };
+/** REVISI v92: gerak AI bersama (semua hero) — berputar menjaga jarak, kabur dari telegraph/rantai & dash di detik terakhir.
+ *  Mengisi inp.mx/my/dash, mengembalikan jarak ke Enkidu. */
+function autoSteer(g: Game, inp: Input, dt: number, e: Enemy, keep: () => number) {
   const pr = g.practice!,
     A = pr.autoS,
-    p = g.p,
-    h = g.heroes[4];
-  inp.attack = false;
-  inp.mx = inp.my = 0;
-  if (g.active !== 4 || !h) return;
-  const e = g.enemies.find((x) => x.boss === ENKIDU_BOSS && !x.dead);
-  if (!e || e.spawnT > 0) return;
-  const c = pr.clash;
-  if (c) {
-    if ((c.ph === 0 || c.ph === 2) && c.t > 0.7 + rnd() * 0.6) practiceClashPress(g);
-    return;
-  }
-  // Gilgamesh sedang BREAK → tidak bisa bertindak
-  if (pr.gStagT > 0) return;
+    p = g.p;
   const dx = e.x - p.x,
     dz = e.z - p.z,
     d = Math.hypot(dx, dz) || 1,
@@ -15960,13 +15984,10 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
   if (A.flip <= 0) {
     A.flip = 2.5 + rnd() * 3.5;
     if (rnd() < 0.6) A.strafe = -A.strafe;
-    // gaya bertarung bervariasi — kadang merangsek dekat, kadang menjaga jarak jauh
-    const r0 = rnd();
-    A.keep =
-      r0 < 0.25 ? 8 + rnd() * 4 : r0 < 0.7 ? ENKIDU.auto.keep + (rnd() - 0.5) * 6 : 24 + rnd() * 6;
+    A.keep = keep();
   }
-  const K = A.keep ?? ENKIDU.auto.keep,
-    radial = d > K + 4 ? 1 : d < K - 4 ? -1 : 0;
+  const K = A.keep ?? keep(),
+    radial = d > K + 3 ? 1 : d < K - 3 ? -1 : 0;
   let wx = ux * radial - uz * A.strafe * 0.85,
     wz = uz * radial + ux * A.strafe * 0.85;
   // bahaya: telegraph Enkidu di bawah kaki / rantai mendekat → lari menjauh & dash
@@ -16015,6 +16036,107 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
   wz /= wl;
   inp.my = fX * wx + fZ * wz;
   inp.mx = -fZ * wx + fX * wz;
+  return d;
+}
+/** REVISI v92: AI untuk hero SELAIN Gilgamesh — gerak bersama (autoSteer) + memakai SEMUA tombol jurus hero itu
+ *  (E, R, T, F, C dan Ultimate Q) secara berbobot sesuai jarak & saat Enkidu rentan; jurus yang sama tidak diulang beruntun. */
+function heroAutopilot(g: Game, inp: Input, dt: number) {
+  const pr = g.practice!,
+    A = pr.autoS,
+    p = g.p,
+    hi = g.active,
+    h = g.heroes[hi];
+  inp.attack = false;
+  inp.mx = inp.my = 0;
+  if (!h) return;
+  const e = g.enemies.find((x) => x.boss === ENKIDU_BOSS && !x.dead);
+  if (!e || e.spawnT > 0) return;
+  const base = AI_KEEP[hi] ?? 3.5;
+  const d = autoSteer(g, inp, dt, e, () => Math.max(2.5, base + (rnd() - 0.4) * (base > 6 ? 6 : 2.5)));
+  const reach = Math.max(6, base + 5);
+  inp.attack = d < reach;
+  A.gap = max0((A.gap ?? 0) - dt);
+  if (p.castT > 0 || p.dashT > 0 || A.gap > 0) return;
+  const k = pr.enk,
+    punish = e.staggerT > 0 || k.vulnT > 0,
+    near = d < reach;
+  const def = HEROES[hi];
+  const opts: [string, number][] = [];
+  const push = (st: string, w: number, ready: boolean) => {
+    if (ready && w > 0) opts.push([st, st === A.last ? w * 0.25 : w]);
+  };
+  push("e", 1.2 + (punish ? 0.5 : 0), h.eCd <= 0);
+  if (def?.rName) push("r", near ? 1.3 : 0.7, h.rCd <= 0);
+  if (def?.tName) push("t", 1 + (punish ? 0.6 : 0), h.tCd <= 0);
+  if (def?.fName) push("f", 1, (h.fCd ?? 0) <= 0);
+  if (hi === FIRMAN_HERO) push("c", 0.6, true);
+  push("q", 1.1 + (punish ? 2 : 0), h.qCd <= 0);
+  push("atk", near ? 1 : 0.3, true);
+  let tot = 0;
+  for (const o of opts) tot += o[1];
+  let r = rnd() * tot,
+    st = "atk";
+  for (const o of opts) {
+    r -= o[1];
+    if (r <= 0) {
+      st = o[0];
+      break;
+    }
+  }
+  if (st === "e") inp.skill = true;
+  else if (st === "r") inp.skill2 = true;
+  else if (st === "t") inp.skill3 = true;
+  else if (st === "f") inp.skill4 = true;
+  else if (st === "c") inp.skill5 = true;
+  else if (st === "q") inp.burst = true;
+  A.last = st;
+  const [g0, g1] = ENKIDU.auto.gap;
+  A.gap = (st === "atk" ? 0.8 + rnd() * 1.2 : 0) + g0 + rnd() * (g1 - g0);
+  if (st !== "atk" && p.dashCd <= 0 && rnd() < 0.12) inp.dash = true;
+}
+/** REVISI v92: formasi Gate of Babylon yang cocok untuk jarak sekarang (hanya yang CD-nya siap), −1 bila tidak ada */
+function autoPickGob(g: Game, d: number) {
+  const cds = g.gilArsCd ?? [];
+  const near = ["erupt", "aegis", "sphere", "orbit", "legion", "wings"],
+    far = ["corridor", "canopy", "focus", "halo", "wings", "legion", "orbit"];
+  const pref = d < 14 ? near : far;
+  const ready: [number, number][] = [];
+  GIL_ARS.list.forEach((f, i) => {
+    if ((cds[i] ?? 0) > 0) return;
+    ready.push([i, pref.includes(f.id) ? 2 : 0.6]);
+  });
+  let tot = 0;
+  for (const o of ready) tot += o[1];
+  let r = rnd() * tot;
+  for (const o of ready) {
+    r -= o[1];
+    if (r <= 0) return o[0];
+  }
+  return -1;
+}
+/** Gilgamesh AI: menjaga jarak & berputar, dash menghindari telegraph/rantai, memakai semua jurus saat siap + keistimewaan raja. */
+function gilAutopilot(g: Game, inp: Input, dt: number) {
+  const pr = g.practice!,
+    A = pr.autoS,
+    p = g.p,
+    h = g.heroes[4];
+  inp.attack = false;
+  inp.mx = inp.my = 0;
+  if (g.active !== 4 || !h) return;
+  const e = g.enemies.find((x) => x.boss === ENKIDU_BOSS && !x.dead);
+  if (!e || e.spawnT > 0) return;
+  const c = pr.clash;
+  if (c) {
+    if ((c.ph === 0 || c.ph === 2) && c.t > 0.7 + rnd() * 0.6) practiceClashPress(g);
+    return;
+  }
+  // Gilgamesh sedang BREAK → tidak bisa bertindak
+  if (pr.gStagT > 0) return;
+  // gaya bertarung bervariasi — kadang merangsek dekat, kadang menjaga jarak jauh
+  const d = autoSteer(g, inp, dt, e, () => {
+    const r0 = rnd();
+    return r0 < 0.25 ? 8 + rnd() * 4 : r0 < 0.7 ? ENKIDU.auto.keep + (rnd() - 0.5) * 6 : 24 + rnd() * 6;
+  });
   inp.attack = d < 42;
   // PEMILIHAN JURUS BERVARIASI (berbobot & membaca situasi, bukan rotasi tetap):
   //  · Enkidu BREAK / rentan → jurus besar (Enuma Elish Q, Pilar F, Gate) diutamakan untuk menghukum
@@ -16052,12 +16174,15 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
       push("r", near ? 1.5 : d < 30 ? 0.9 : 0.2, h.rCd <= 0);
       push("f", 0.8 + (enkBusy ? 0.7 : 0) + (punish ? 0.5 : 0), (h.fCd ?? 0) <= 0);
       push("t", 0.25 + Math.min(2.2, (A.noT ?? 0) * 0.12) + (punish ? 0.8 : 0), h.tCd <= 0);
+      // REVISI v92: 10 formasi Gudang Harta Gate of Babylon kini DIPAKAI AI (dulu tidak pernah)
+      push("gob", 1.7 + (punish ? 0.6 : 0), !gilAirborne(g) && GIL_ARS.list.some((_, i) => ((g.gilArsCd ?? [])[i] ?? 0) <= 0));
       push("atk", near ? 1.1 : 0.4, true);
     } else {
       push("e", 0.9 + (far ? 0.5 : 0), h.eCd <= 0);
       push("r", near ? 1.4 : d < 30 ? 0.9 : 0.3, h.rCd <= 0);
       push("f", 1 + (punish ? 0.8 : 0) + (far ? 0.4 : 0), (h.fCd ?? 0) <= 0);
       push("q", 0.9 + (punish ? 2.4 : 0) + (enkBusy ? 0.4 : 0), h.qCd <= 0);
+      push("gob", 0.9, !gilAirborne(g) && GIL_ARS.list.some((_, i) => ((g.gilArsCd ?? [])[i] ?? 0) <= 0));
       push("atk", near ? 0.9 : 0.35, true);
     }
     let tot = 0;
@@ -16078,9 +16203,10 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
     } else if (st === "f") inp.skill4 = true;
     else if (st === "t") inp.skill3 = true;
     else if (st === "q") inp.burst = true;
+    else if (st === "gob") inp.gob = autoPickGob(g, d);
     A.last = st;
     const [g0, g1] = ENKIDU.auto.gap;
-    A.gap = (st === "atk" ? 1 + rnd() * 1.4 : 0) + g0 + rnd() * (g1 - g0);
+    A.gap = (st === "atk" ? 1 + rnd() * 1.4 : st === "gob" ? -g0 * 0.4 : 0) + g0 + rnd() * (g1 - g0);
     // sesekali dash menyamping untuk reposisi setelah jurus
     if (st !== "atk" && p.dashCd <= 0 && rnd() < 0.15) inp.dash = true;
   }
