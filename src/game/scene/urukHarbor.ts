@@ -537,6 +537,12 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
     // jalur lazuardi bertepi emas: dari gudang ke dermaga utama
     box(uc, 2.1, top + 0.03, 1.2, 0.03, du - 1, 0x3a5a8a);
   }
+  const S = W.HARBOR_STAIRS;
+  /** rentang u render anak tangga k: bersambung rapat tanpa tumpang; jenjang 0 menempel tembok */
+  const stepSpan = (k: number): [number, number] => {
+    const c = q.u1 + S.start + k * S.run;
+    return [k === 0 ? q.u1 - 0.02 : c - S.run / 2, k === S.count - 1 ? c + S.depth / 2 : c + S.run / 2];
+  };
   // REVISI v76: dinding penahan tebing & lis batu dipotong RAPI di kedua tangga air (t = −14 & 13.6) → tanpa glitch tembus!
   {
     const STAIR_T = W.HARBOR_STAIRS.centers,
@@ -588,23 +594,22 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
       const landing = W.harborStairLandings().find((p) => Math.abs((p.t0 + p.t1) / 2 - tc) < 0.01)!;
       box((landing.u0 + landing.u1) / 2, tc, landing.top - 0.12, landing.t1 - landing.t0, 0.24, landing.u1 - landing.u0, STONE);
       for (const sd of [-1, 1]) {
-        // pipi tangga berjenjang rapi + pilar batu penanda tangga
-        for (let k = 0; k < 6; k++)
-          box(
-            q.u1 + 0.4 + k * 0.5,
-            tc + sd * 1.32,
-            top - 0.12 - k * 0.42,
-            0.28,
-            0.72,
-            0.58,
-            0xb89a6e,
-          );
+        // REVISI v82 (GLITCH DI BAWAH TANGGA TURUN KE SUNGAI): pipi tangga dulu 6 balok kecil melayang
+        //  yang saling tumpang & menonjol ke anak tangga (gerigi berkedip). Kini pipi batu PEJAL per
+        //  jenjang: rata di luar anak tangga, turun sampai dasar tembok, bertutup lis krem.
+        for (let k = 0; k < S.count; k++) {
+          const [c0, c1] = stepSpan(k),
+            ty = top + S.firstTop - k * S.rise + 0.32,
+            bot = top - 3.4;
+          box((c0 + c1) / 2, tc + sd * 1.36, (ty + bot) / 2, 0.3, ty - bot, c1 - c0, 0xb89a6e);
+          box((c0 + c1) / 2, tc + sd * 1.36, ty + 0.04, 0.36, 0.08, c1 - c0, 0xe4d0a6);
+        }
         box(q.u1 - 0.2, tc + sd * 1.38, top + 0.45, 0.42, 0.9, 0.42, 0xe4d0a6);
         box(q.u1 - 0.2, tc + sd * 1.38, top + 0.95, 0.48, 0.14, 0.48, 0xd8a848);
         P(
           new THREE.TorusGeometry(0.16, 0.03, 4, 12),
           0xc8b088,
-          Q(q.u1 + 0.18, tc + sd * 1.48, top - 0.42),
+          Q(q.u1 + 0.18, tc + sd * 1.53, top - 0.42),
           [0, YAW + PI / 2, 0],
         );
       }
@@ -615,8 +620,16 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
     box((q.u0 + q.u1) / 2, t, top + 0.1, 1.0, 0.2, du + 0.2, 0xe0caa0);
   }
   // tangga batu turun ke air di antara dermaga
-  for (const [k, step] of W.harborStairSteps().entries())
-    box((step.u0 + step.u1) / 2, (step.t0 + step.t1) / 2, step.top - W.HARBOR_STAIRS.rise / 2, step.t1 - step.t0, W.HARBOR_STAIRS.rise, step.u1 - step.u0, k % 2 ? STONE : STONE2);
+  //  REVISI v82: tiap anak tangga kini balok PEJAL sampai dasar tembok & tidak saling tumpang (dulu
+  //  tumpang 5 cm dengan permukaan sejajar → berkedip, dan kolong bawah tangga bolong ke sungai).
+  for (const [i, step] of W.harborStairSteps().entries()) {
+    const k = i % S.count,
+      [c0, c1] = stepSpan(k),
+      bot = top - 3.4;
+    box((c0 + c1) / 2, (step.t0 + step.t1) / 2, (step.top + bot) / 2, step.t1 - step.t0, step.top - bot, c1 - c0, k % 2 ? STONE : STONE2);
+    // bibir anak tangga (nosing) sedikit menonjol & lebih terang
+    box(c1 - 0.04, (step.t0 + step.t1) / 2, step.top - 0.03, step.t1 - step.t0 - 0.02, 0.06, 0.1, 0xd8c8a4);
+  }
   // tiang tambat batu
   for (let t = q.t0 + 2; t <= q.t1 - 2; t += 4.6) {
     if (W.HARBOR_STAIRS.centers.some((tc) => Math.abs(t - tc) < 1.7)) continue;
@@ -636,7 +649,7 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
     P(new THREE.BoxGeometry(0.5, 0.05, 0.08), WOOD2, Q(u, t, y0 + h - 0.05), [0, YAW, 0]);
     P(cyl(0.16, 0.13, 0.36, 8), 0xd89a3a, Q(u, t, y0 + h + 0.15));
     P(cone(0.2, 0.18, 8), 0x5a3a1e, Q(u, t, y0 + h + 0.42));
-    const g = glowSprite(0xffb050, 2.6, 0.55);
+    const g = glowSprite(0xffb050, 1.3, 0.4); // REVISI v82: cahaya lentera lebih kecil, tidak menghalangi pandangan
     const [x, y, z] = Q(u, t, y0 + h + 0.15);
     g.position.set(x, y, z);
     group.add(g);
