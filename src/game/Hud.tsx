@@ -1,6 +1,6 @@
 // FILE: src/game/Hud.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Hud.tsx)
 import { ARS_PAD, GIL_ARS } from "./gilArsenal";
-import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
 import { createPortal } from "react-dom";
 import {
   Heart,
@@ -209,16 +209,93 @@ function RealmsBackdrop() {
     </>
   );
 }
-/** REVISI v90: logo loading = logo lobby yang SAMA (lambang + "TALES OF / BABYLONIA" dua baris + tagline) */
-function LogoLockup({ size = 72, title = "lobby-title" }: { size?: number; title?: string }) {
-  const { t } = useT();
+/** REVISI v91: LOGO HD BARU — wordmark vektor (SVG) yang tajam di layar apa pun (tidak pernah pecah/burik):
+ *  huruf emas berlapis (garis luar gelap, bingkai emas, isi logam, garis kilau), "TALES OF" kecil berhias,
+ *  "BABYLONIA" besar, ornamen Bintang Ishtar di bawah. textLength mengunci lebar huruf sehingga tata letak
+ *  selalu rapi walau font belum termuat. Kilau menyapu ada di lapisan SVG terpisah tanpa filter → lapisan
+ *  logo statis cukup digambar SEKALI (ringan di HP). */
+const STAR8 = Array.from({ length: 16 }, (_, i) => {
+  const a = (i / 16) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 5.2 : 14;
+  return `${(300 + Math.cos(a) * r).toFixed(2)},${(196 + Math.sin(a) * r).toFixed(2)}`;
+}).join(" ");
+function TitleMark({ className = "", shine = true }: { className?: string; shine?: boolean }) {
+  const id = "tm" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  const font = "'Cinzel Decorative', 'Cinzel', ui-serif, Georgia, serif";
+  // "TALES OF" memakai Cinzel biasa (lebih mudah dibaca di ukuran kecil), "BABYLONIA" memakai Cinzel Decorative
+  const t1 = { x: 300, y: 63, textAnchor: "middle" as const, fontSize: 34, textLength: 244, lengthAdjust: "spacing" as const, fontFamily: "'Cinzel', ui-serif, Georgia, serif", fontWeight: 900 };
+  const t2 = { x: 300, y: 160, textAnchor: "middle" as const, fontSize: 104, textLength: 540, lengthAdjust: "spacingAndGlyphs" as const, fontFamily: font, fontWeight: 900 };
   return (
-    <div className="flex items-center gap-3" dir="ltr">
-      <span className="shrink-0"><Emblem size={size} /></span>
-      <div className="min-w-0 text-start">
-        <p className="text-[9px] font-bold tracking-[0.35em] text-holy/90 uppercase">{t("tagline")}</p>
-        <h1 className={`${title} tob-title font-display font-black`}>TALES OF<br />BABYLONIA</h1>
+    <div className={`tob-mark relative ${className}`} dir="ltr">
+      <svg viewBox="0 0 600 224" className="block h-auto w-full overflow-visible" role="img" aria-label="Tales of Babylonia">
+        <defs>
+          <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fffbe8" /><stop offset=".28" stopColor="#ffe08a" /><stop offset=".5" stopColor="#f2b342" />
+            <stop offset=".53" stopColor="#a8661a" /><stop offset=".74" stopColor="#e9a63a" /><stop offset="1" stopColor="#fff0b8" />
+          </linearGradient>
+          <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff4cc" /><stop offset=".55" stopColor="#c88a2c" /><stop offset="1" stopColor="#6a3a0c" /></linearGradient>
+          <linearGradient id={`${id}l`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffd56b" stopOpacity="0" /><stop offset=".5" stopColor="#ffe9a8" /><stop offset="1" stopColor="#ffd56b" stopOpacity="0" /></linearGradient>
+          <filter id={`${id}g`} x="-15%" y="-40%" width="130%" height="180%"><feGaussianBlur stdDeviation="9" /></filter>
+        </defs>
+        {/* cahaya emas di belakang huruf */}
+        <text {...t2} fill="#ff9a2a" opacity=".5" filter={`url(#${id}g)`}>BABYLONIA</text>
+        {/* garis luar gelap */}
+        <g fill="none" stroke="#1a0a02" strokeWidth="11" strokeLinejoin="round"><text {...t1}>TALES OF</text><text {...t2}>BABYLONIA</text></g>
+        {/* bingkai emas (bevel) */}
+        <g fill="none" stroke={`url(#${id}s)`} strokeWidth="4.5" strokeLinejoin="round"><text {...t1}>TALES OF</text><text {...t2}>BABYLONIA</text></g>
+        {/* isi logam emas */}
+        <g fill={`url(#${id}f)`}><text {...t1}>TALES OF</text><text {...t2}>BABYLONIA</text></g>
+        {/* garis kilau halus di tepi huruf */}
+        <text {...t2} fill="none" stroke="#fffbe6" strokeOpacity=".55" strokeWidth=".9">BABYLONIA</text>
+        {/* hiasan "TALES OF": garis + belah ketupat */}
+        <g fill="#ffd56b">
+          <rect x="26" y="49.8" width="122" height="1.6" fill={`url(#${id}l)`} />
+          <rect x="452" y="49.8" width="122" height="1.6" fill={`url(#${id}l)`} />
+          <path d="M152 50.6 l6 -6 l6 6 l-6 6 Z M436 50.6 l6 -6 l6 6 l-6 6 Z" stroke="#3a2208" strokeWidth="1" />
+        </g>
+        {/* ornamen bawah: garis berkilau + Bintang Ishtar + permata */}
+        <rect x="70" y="195" width="460" height="2" fill={`url(#${id}l)`} />
+        <path d="M190 196 l5 -5 l5 5 l-5 5 Z M400 196 l5 -5 l5 5 l-5 5 Z" fill="#ffd56b" stroke="#3a2208" strokeWidth="1" />
+        <circle cx="300" cy="196" r="17" fill="#1a0a02" opacity=".75" />
+        <polygon points={STAR8} fill={`url(#${id}f)`} stroke="#3a2208" strokeWidth="1.2" />
+        <circle cx="300" cy="196" r="3.2" fill="#e0283c" stroke="#3a2208" strokeWidth=".8" />
+      </svg>
+      {shine && (
+        <svg aria-hidden viewBox="0 0 600 224" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+          <defs>
+            <linearGradient id={`${id}w`} x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".85" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+            <mask id={`${id}m`}>
+              <g fill="#fff" stroke="#fff" strokeWidth="3"><text {...t1}>TALES OF</text><text {...t2}>BABYLONIA</text></g>
+              <polygon points={STAR8} fill="#fff" />
+            </mask>
+          </defs>
+          <g mask={`url(#${id}m)`}><rect className="tob-mark-sweep" x="-220" y="0" width="200" height="224" fill={`url(#${id}w)`} /></g>
+        </svg>
+      )}
+    </div>
+  );
+}
+/** REVISI v91: logo lobby & loading = lambang + wordmark HD yang SAMA. stack = tengah (loading), row = kolom kiri lobby. */
+function LogoLockup({ size = 72, title = "lobby-title", layout = "stack" }: { size?: number; title?: string; layout?: "stack" | "row" }) {
+  const { t } = useT();
+  if (layout === "row")
+    return (
+      <div className="flex flex-col items-start" dir="ltr">
+        <div className="flex items-center gap-2.5">
+          <span className="lobby-emblem tob-emblem-glow shrink-0"><Emblem size={size} /></span>
+          <p className="lobby-tagline tob-tagline text-[9px] font-bold tracking-[0.35em] uppercase">{t("tagline")}</p>
+        </div>
+        <h1 className="sr-only">Tales of Babylonia</h1>
+        <TitleMark className={`${title} -mt-1`} />
       </div>
+    );
+  return (
+    <div className="flex flex-col items-center" dir="ltr">
+      <span className="tob-emblem-glow shrink-0"><Emblem size={size} /></span>
+      <h1 className="sr-only">Tales of Babylonia</h1>
+      <TitleMark className={`${title} mt-1`} />
+      <p className="tob-tagline mt-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.4em] uppercase">
+        <span className="tob-dot" />{t("tagline")}<span className="tob-dot" />
+      </p>
     </div>
   );
 }
@@ -243,6 +320,9 @@ function Emblem({ size = 92 }: { size?: number }) {
         ))}
       </g>
       <g className="tob-ring-rev"><circle cx="60" cy="60" r="43" fill="none" stroke="url(#tobGold)" strokeWidth="2" strokeDasharray="22 4 3 4" /></g>
+      {/* REVISI v91: Bintang Ishtar (bintang 8 sudut Babilonia) di belakang bola dunia */}
+      <polygon fill="url(#tobGold)" opacity=".85" stroke="#3a2208" strokeWidth=".6"
+        points={Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 31 : 41; return `${(60 + Math.cos(a) * r).toFixed(2)},${(60 + Math.sin(a) * r).toFixed(2)}`; }).join(" ")} />
       {/* bola dunia */}
       <circle cx="60" cy="60" r="30" fill="url(#tobGlobe)" stroke="url(#tobGold)" strokeWidth="2" />
       <g fill="none" stroke="#f6d27a" strokeOpacity=".55" strokeWidth=".9">
@@ -265,6 +345,16 @@ function Emblem({ size = 92 }: { size?: number }) {
     </svg>
   );
 }
+/** REVISI v91: bara emas melayang naik (CSS murni: hanya transform & opacity → dikerjakan GPU, ringan). */
+function Embers({ n = 12 }: { n?: number }) {
+  return (
+    <div aria-hidden className="tob-embers pointer-events-none absolute inset-0 overflow-hidden">
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} style={{ left: `${(i * 61.8) % 100}%`, animationDelay: `${-((i * 1.37) % 9)}s`, animationDuration: `${7 + (i % 5) * 1.3}s`, ["--s" as string]: `${0.6 + (i % 4) * 0.25}` }} />
+      ))}
+    </div>
+  );
+}
 /** Tips berganti tiap 3.2 dtk selama loading. */
 function useRotatingTip(active: boolean) {
   const [tip, setTip] = useState(() => Math.floor(Math.random() * LOADING_TIPS.length));
@@ -284,11 +374,19 @@ function TipBox({ tip }: { tip: string }) {
     </div>
   );
 }
+/** REVISI v91: bilah progres berhias — ujung belah ketupat emas, isi emas berkilau, "kepala" cahaya di ujung progres.
+ *  Lebar diisi lewat transform scaleX (tanpa layout ulang tiap tik → lebih mulus). */
 function GoldBar({ p, pulse = false }: { p: number; pulse?: boolean }) {
+  const k = Math.max(0, Math.min(1, p));
   return (
-    <div className="relative h-2 w-full overflow-hidden rounded-full border border-holy/30 bg-black/50">
-      <div className={`tob-bar absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ${pulse ? "animate-pulse" : ""}`} style={{ width: `${Math.round(p * 100)}%` }} />
-      <div className="tob-bar-glint absolute inset-y-0 left-0 w-1/3" />
+    <div className="tob-barwrap relative flex w-full items-center gap-1.5" dir="ltr">
+      <i className="tob-cap" />
+      <div className="relative h-2.5 flex-1 overflow-hidden rounded-full border border-holy/40 bg-black/60 shadow-[inset_0_1px_3px_rgba(0,0,0,.8)]">
+        <div className={`tob-bar absolute inset-0 origin-left rounded-full transition-transform duration-300 ease-out ${pulse ? "animate-pulse" : ""}`} style={{ transform: `scaleX(${k})` }} />
+        <div className="tob-bar-glint absolute inset-y-0 left-0 w-1/3" />
+      </div>
+      <i className="tob-cap" />
+      <span aria-hidden className="tob-bar-head pointer-events-none absolute top-1/2 transition-[left] duration-300 ease-out" style={{ left: `calc(12px + (100% - 24px) * ${k})` }} />
     </div>
   );
 }
@@ -307,13 +405,15 @@ export function LoadingCover() {
   return (
     <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-hidden bg-[#05060f] px-6 text-center text-primary-foreground">
       <RealmsBackdrop />
-      <div className="relative flex w-full max-w-lg flex-col items-center gap-2">
-        <LogoLockup size={54} title="tob-load-title" />
+      <Embers n={10} />
+      <div className="tob-rise relative flex w-full max-w-lg flex-col items-center gap-2">
+        <LogoLockup size={50} title="tob-load-title" />
         <div className="tob-rule my-1 w-3/4" />
         <p className="text-[10px] font-bold tracking-[0.4em] text-holy uppercase">{t("loadingArena")}</p>
-        <h2 className="font-display text-xl font-black tracking-[0.12em] text-primary-foreground drop-shadow-[0_2px_0_rgba(0,0,0,.8)] sm:text-2xl">{text}</h2>
+        <h2 className="tob-load-name font-display text-xl font-black tracking-[0.12em] sm:text-2xl">{text}</h2>
         {sub && <p className="text-xs text-primary-foreground/75">{sub}</p>}
-        <div className="mt-1 w-72 max-w-full"><GoldBar p={p} /></div>
+        <div className="mt-1 w-80 max-w-full"><GoldBar p={p} /></div>
+        <p className="w-80 max-w-full text-end font-mono text-[10px] text-holy/80">{Math.round(p * 100)}%</p>
         <TipBox tip={tip} />
       </div>
     </div>
@@ -332,8 +432,9 @@ export function BootCover() {
   return (
     <div className={`pointer-events-auto fixed inset-0 z-[90] flex flex-col items-center justify-center overflow-hidden bg-[#05060f] px-6 text-center text-primary-foreground transition-opacity duration-600 ${done ? "opacity-0" : "opacity-100"}`}>
       <RealmsBackdrop />
-      <div className="relative flex w-full max-w-lg flex-col items-center gap-1.5">
-        <LogoLockup size={92} title="tob-boot-title" />
+      <Embers n={12} />
+      <div className="tob-rise relative flex w-full max-w-lg flex-col items-center gap-1.5">
+        <LogoLockup size={84} title="tob-boot-title" />
         <div className="tob-rule my-2 w-3/4" />
         <div className="mt-1 w-full max-w-sm"><GoldBar p={progress} /></div>
         <p className="flex w-full max-w-sm justify-between font-mono text-[10px] text-primary-foreground/65"><span>{step}…</span><span>{Math.round(progress * 100)}%</span></p>
@@ -518,7 +619,7 @@ function Btn({
       onPointerLeave={() => onRelease?.()}
       onPointerCancel={() => onRelease?.()}
       onContextMenu={(e) => e.preventDefault()}
-      className={`pointer-events-auto absolute ${pos} ${size} ${ring} flex touch-none items-center justify-center overflow-hidden rounded-full border-2 bg-ink/55 text-primary-foreground shadow-lg backdrop-blur-sm transition-transform active:scale-90 ${
+      className={`pointer-events-auto absolute ${pos} ${size} ${ring} flex touch-none items-center justify-center overflow-hidden rounded-full border-2 bg-ink/55 text-primary-foreground shadow-lg transition-transform active:scale-90 ${
         lit ? "ring-4 ring-primary-foreground/70" : ""
       }`}
     >
@@ -603,7 +704,7 @@ function Joystick() {
     >
       <div
         ref={base}
-        className="pointer-events-none absolute bottom-7 left-7 flex size-32 items-center justify-center rounded-full border-2 border-primary-foreground/35 bg-ink/25 opacity-60 backdrop-blur-[2px]"
+        className="pointer-events-none absolute bottom-7 left-7 flex size-32 items-center justify-center rounded-full border-2 border-primary-foreground/35 bg-ink/25 opacity-60"
       >
         <div
           ref={knob}
@@ -839,7 +940,7 @@ function CreditsButton() {
         <Sparkles className="size-3" /> {t("credits")}
       </button>
       {open && createPortal(
-        <div className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm" role="dialog" aria-label={t("credits")} onClick={() => setOpen(false)}>
+        <div className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-6" role="dialog" aria-label={t("credits")} onClick={() => setOpen(false)}>
           <div className="tob-glass relative w-full max-w-xs rounded-2xl border border-holy/50 px-6 py-6 text-center" onClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={() => setOpen(false)} aria-label={t("close")} className="absolute top-2 end-2 flex size-7 items-center justify-center rounded-full border border-primary-foreground/25 text-primary-foreground/80 active:scale-90"><X className="size-3.5" /></button>
             <p className="font-display text-[10px] font-black tracking-[0.35em] text-holy/80">{t("credits")}</p>
@@ -912,7 +1013,7 @@ function MainMenu() {
   const open = (id: MenuPanel) => { initAudio(); setPanel(panel === id ? "home" : id); };
   const tile = (id: MenuPanel, icon: ReactNode, label: string, sub?: string) => (
     <button type="button" onClick={() => open(id)} data-on={panel === id}
-      className="tob-tile lobby-tile group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start active:scale-[0.98]">
+      className="tob-tile lobby-tile group relative flex w-full items-center gap-3 overflow-hidden rounded-xl px-2.5 py-2 text-start active:scale-[0.98]">
       <span className="tob-icon lobby-tile-icon flex size-9 shrink-0 items-center justify-center rounded-lg text-holy">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-[13px] font-black tracking-[0.16em] text-primary-foreground">{label}</span>
@@ -942,24 +1043,21 @@ function MainMenu() {
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-[#05060f]/80 to-transparent" />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-linear-to-b from-[#05060f]/60 to-transparent" />
 
+      <Embers n={9} />
       <aside className="lobby-side relative z-10 flex h-full flex-col justify-center gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="lobby-emblem shrink-0"><Emblem size={58} /></span>
-          <div className="min-w-0">
-            <p className="lobby-tagline text-[9px] font-bold tracking-[0.35em] text-holy/90 uppercase">{t("tagline")}</p>
-            <h1 className="lobby-title tob-title font-display font-black" dir="ltr">TALES OF<br />BABYLONIA</h1>
-          </div>
-        </div>
-        <div className="tob-rule" />
-        <button type="button" onClick={() => open("chapter")}
-          className="tob-play lobby-play mt-1 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#fff2c4]/60 py-3 font-display text-ink active:scale-[0.98]">
-          <Play className="size-5 fill-ink" />
-          <span className="flex flex-col items-start leading-none">
-            <span className="text-base font-black tracking-[0.25em]">{t("play")}</span>
+        {/* REVISI v91: logo HD baru (wordmark vektor + lambang), muncul dengan animasi naik */}
+        <div className="tob-rise" style={{ animationDelay: "40ms" }}><LogoLockup size={46} title="lobby-mark" layout="row" /></div>
+        <div className="tob-rule tob-rise" style={{ animationDelay: "120ms" }} />
+        <button type="button" onClick={() => open("chapter")} style={{ animationDelay: "180ms" }}
+          className="tob-play tob-rise lobby-play relative mt-1 flex w-full items-center justify-center gap-3 overflow-hidden rounded-xl border border-[#fff2c4]/70 py-3 font-display text-ink active:scale-[0.98]">
+          <span aria-hidden className="tob-play-sheen" />
+          <span className="tob-play-orb relative flex size-9 items-center justify-center rounded-full"><Play className="size-4 translate-x-px fill-[#fff4cc] text-[#fff4cc]" /></span>
+          <span className="relative flex flex-col items-start leading-none">
+            <span className="text-lg font-black tracking-[0.3em]">{t("play")}</span>
             <span className="mt-0.5 text-[9px] font-bold tracking-wider opacity-80">{t("playSub")}</span>
           </span>
         </button>
-        <nav className="flex flex-col gap-1.5">
+        <nav className="tob-rise flex flex-col gap-1.5" style={{ animationDelay: "260ms" }}>
           {tile("party", <Users className="size-4" />, t("heroParty"), partyNames)}
           {tile("practice", <Target className="size-4" />, t("training"), t("trainingSub"))}
           {/* tombol JELAJAH URUK dihapus — eksplorasi kini lewat MAIN → Chapter Babylonia */}
@@ -967,6 +1065,7 @@ function MainMenu() {
           {/* TES WORLD BOSS dipindah ke GYM (Latihan) bersama Enkidu */}
         </nav>
         <p className="lobby-hint hidden text-[9px] leading-snug text-primary-foreground/50 pointer-fine:block">{t("controls")}</p>
+        <p className="lobby-hint tob-rise text-[8px] tracking-[0.3em] text-primary-foreground/35" style={{ animationDelay: "340ms" }}>{t("version")}</p>
       </aside>
 
       {/* tombol cepat kanan atas */}
@@ -1095,7 +1194,7 @@ export function Hud() {
 
   if (isPaused) {
     return (
-      <div dir={rtl ? "rtl" : "ltr"} className="pause-shell pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-y-auto overscroll-contain bg-ink/85 px-4 py-4 text-center text-primary-foreground backdrop-blur-md">
+      <div dir={rtl ? "rtl" : "ltr"} className="pause-shell pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-y-auto overscroll-contain bg-ink/85 px-4 py-4 text-center text-primary-foreground">
         <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-xs font-bold tracking-widest text-holy uppercase">
           <Pause className="size-3.5 fill-holy" />
           <span>{t("paused")}</span>
@@ -1182,7 +1281,7 @@ export function Hud() {
       <div className="combat-top pointer-events-auto absolute z-20 flex items-center gap-1.5">
         {/* REVISI v24: badge STAGE · musuh disembunyikan saat Jelajah Uruk (tidak ada pertempuran) */}
         {!s.practice?.explore && (
-          <div className="rounded-xl border border-primary-foreground/15 bg-ink/55 px-2 py-1 backdrop-blur-sm">
+          <div className="rounded-xl border border-primary-foreground/15 bg-ink/55 px-2 py-1">
             <span className="font-display text-xs font-black tracking-wider">STAGE {s.wave}</span>
             <span className="ml-1.5 text-[9px] text-primary-foreground/65">{s.left} musuh</span>
           </div>
@@ -1192,14 +1291,14 @@ export function Hud() {
           onClick={() => setShowBuffs((v) => !v)}
           aria-label={LG("Lihat buff aktif")}
           aria-expanded={showBuffs}
-          className={`relative flex size-8 items-center justify-center rounded-xl border bg-ink/55 backdrop-blur-sm transition-transform active:scale-90 ${showBuffs ? "border-holy text-holy" : "border-primary-foreground/25 text-primary-foreground"}`}
+          className={`relative flex size-8 items-center justify-center rounded-xl border bg-ink/55 transition-transform active:scale-90 ${showBuffs ? "border-holy text-holy" : "border-primary-foreground/25 text-primary-foreground"}`}
         >
           <Sparkles className="size-4" />
           {hasBuff && <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-holy" />}
         </button>
       </div>
       {showBuffs && (
-        <div className="combat-practice pointer-events-auto absolute z-30 mt-8 w-56 rounded-xl border border-holy/30 bg-ink/85 p-2.5 text-left text-[10px] shadow-xl backdrop-blur-md">
+        <div className="combat-practice pointer-events-auto absolute z-30 mt-8 w-56 rounded-xl border border-holy/30 bg-ink/85 p-2.5 text-left text-[10px] shadow-xl">
           <p className="mb-1 font-display text-[10px] font-black tracking-[0.2em] text-holy">{LG("BUFF AKTIF")}</p>
           {s.envLabel && <p className="truncate text-primary-foreground/70">{LG(s.envLabel)}</p>}
           <p className="text-primary-foreground/70">{s.kills} {LG("musuh dikalahkan")}</p>
@@ -1219,7 +1318,7 @@ export function Hud() {
           type="button"
           aria-label={LG("Jeda Permainan")}
           onClick={handlePause}
-          className="flex size-9 items-center justify-center rounded-xl border border-primary-foreground/30 bg-ink/55 p-0 text-primary-foreground shadow-md backdrop-blur-sm transition-transform hover:border-holy hover:bg-ink active:scale-90"
+          className="flex size-9 items-center justify-center rounded-xl border border-primary-foreground/30 bg-ink/55 p-0 text-primary-foreground shadow-md transition-transform hover:border-holy hover:bg-ink active:scale-90"
         >
           <Pause className="size-4" />
         </Button>
@@ -1251,7 +1350,7 @@ export function Hud() {
               }}
               className={`relative flex size-10 touch-none items-center justify-center overflow-hidden rounded-xl border-2 p-0 ${H.ring} ${
                 on ? `${H.bg} scale-105 text-ink shadow-[0_0_12px_rgba(255,255,255,0.35)]` : "bg-ink/55 text-primary-foreground"
-              } shadow-md backdrop-blur-sm transition-transform active:scale-90`}
+              } shadow-md transition-transform active:scale-90`}
             >
               {lockedHero ? <Lock className="size-4 opacity-70" /> : <H.icon className="size-4.5" />}
               <span className="absolute top-0.5 left-1 text-[8px] font-black">{slot + 1}</span>
@@ -1325,7 +1424,7 @@ export function Hud() {
       {/* Dialog Gilgamesh saat break fase (lebih kecil) */}
       {s.bossLine && !s.boss && (
         <div key={s.bossLine.sub} className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center px-4 animate-in duration-300 fade-in slide-in-from-top-2">
-          <div className="relative max-w-sm rounded-xl border border-holy/70 bg-ink/75 px-4 pt-4 pb-2 shadow-[0_0_20px_rgba(255,60,40,0.35)] backdrop-blur-sm">
+          <div className="relative max-w-sm rounded-xl border border-holy/70 bg-ink/75 px-4 pt-4 pb-2 shadow-[0_0_20px_rgba(255,60,40,0.35)]">
             <span className="absolute -top-2.5 left-3 rounded-md border border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 px-2 py-0.5 font-display text-[9px] font-black tracking-[0.3em] text-ink">GILGAMESH</span>
             <p className="text-center font-display text-xl font-black tracking-widest text-red-500 drop-shadow-[0_2px_8px_rgba(255,0,0,0.6)] sm:text-2xl">{LG(s.bossLine.text)}</p>
             <p className="mt-0.5 text-center text-[10px] font-bold italic text-holy sm:text-xs">“{LG(s.bossLine.sub)}”</p>
@@ -1591,7 +1690,7 @@ function FirmanNote({ text }: { text: string }) {
   return (
     <div
       title={text}
-      className={`combat-party pointer-events-none absolute z-10 flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/50 text-[9px] leading-tight font-bold text-primary-foreground/80 shadow backdrop-blur-sm transition-all duration-700 ${full ? "max-w-[11rem] px-2 py-1" : "max-w-[2rem] px-1.5 py-1 opacity-70"}`}
+      className={`combat-party pointer-events-none absolute z-10 flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/50 text-[9px] leading-tight font-bold text-primary-foreground/80 shadow transition-all duration-700 ${full ? "max-w-[11rem] px-2 py-1" : "max-w-[2rem] px-1.5 py-1 opacity-70"}`}
     >
       {F ? <F.icon className="size-3.5 shrink-0 text-holy" /> : null}
       {full && <span>{text}</span>}
