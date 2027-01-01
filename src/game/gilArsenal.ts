@@ -93,13 +93,13 @@ export const GIL_ARS = {
    *  di atas kepala ke bahu kanan. `rows` = jumlah portal, jari-jari & setengah sudut busur; `cy` tinggi pusat busur,
    *  `squash` pipih vertikal, `curl` ujung busur melengkung ke belakang. 3 gelombang tombak PENETRASI; tiap gelombang
    *  beriak dari tengah ke ujung busur (`ripple`). */
-  halo: { n: 16, rows: [{ n: 9, r: 4.3, a: 1.85 }, { n: 7, r: 6.1, a: 1.6 }], back: 1.3, cy: 3.2, squash: 0.78, curl: 0.35, shots: 3, wave: 0.5, ripple: 0.22, dmg: 1400, hr: 1.5, sp: 76, pierce: 16, s: 1.35 },
+  halo: { n: 13, rows: [{ n: 7, r: 5.6, a: 1.62, bk: 0 }, { n: 6, r: 8.2, a: 1.42, bk: 1.8 }], back: 1.3, cy: 2.2, squash: 0.8, curl: 0.3, gs: 1.0, shots: 3, wave: 0.5, ripple: 0.22, dmg: 1400, hr: 1.5, sp: 76, pierce: 16, s: 1.35 },
   /** 10 portal acak kiri-kanan punggung, tiap portal 2 senjata besar (tombak/pedang) */
   /** REVISI v87: portal ACAK di SEMUA sudut (kiri/kanan/atas/bawah/belakang) mengelilingi Gilgamesh; `front` = kerucut depan
    *  yang dikosongkan (rad) agar pandangan ke musuh tidak tertutup; jarak antarportal ≥ gap */
   /** REVISI v88: GERBANG PEMBURU — tiap `iv` dtk satu portal baru muncul MENGEPUNG posisi musuh SAAT ITU (kiri, kanan,
    *  atas, di tanah bawahnya, belakang, serong depan) sejauh apa pun musuh berada (`range`), tiap portal 2 senjata besar */
-  wings: { n: 20, iv: 0.11, r0: 4.2, r1: 7, op: 0.28, shots: 2, gap2: 0.3, range: 90, dmg: 2600, hr: 2.2, sp: 64, s: 1.55, hold: 0.2 },
+  wings: { n: 36, iv: 0.028, r: 8.6, el0: 0.14, el1: 1.2, op: 0.34, shots: 2, gap2: 0.42, range: 90, dmg: 1400, hr: 2.2, sp: 64, s: 1.55, gs: 0.92, hold: 0.25 },
   canopy: { n: 36, r: 10, h: 16, dur: 3, shots: 84, track: 0.3, dmg: 950, hr: 2.6 },
   sphere: {
     r: 11.5,
@@ -144,7 +144,7 @@ export const GIL_ARS = {
   /** REVISI v88: TARING ENKIDU — 4 portal di punggung; tiap portal melepas rantai Enkidu bertombak yang MENGEJAR musuh
    *  sangat jauh (`range`) sambil meliuk (kecepatan sp0 → sp1, belok `turn`), MENUSUK (`dmg`) & melilit sasaran `hold` dtk,
    *  ditarik kembali (`back` m/dtk) lalu berburu lagi (`rounds` kali per portal). `fly` = batas lama mengejar. */
-  orbit: { n: 4, rounds: 2, dur: 11, open: 0.45, sp0: 26, sp1: 66, acc: 55, turn: 6.5, wig: 0.9, range: 90, fly: 3.4, hold: 1.35, back: 90, dmg: 6500, hitR: 0.9, gap: 0.16 },
+  orbit: { n: 8, rounds: 2, dur: 11, open: 0.45, sp0: 26, sp1: 66, acc: 55, turn: 6.5, wig: 0.9, range: 90, fly: 3.4, hold: 1.35, back: 90, dmg: 3600, hitR: 0.9, gap: 0.12, ps: 0.8 },
   /** Semburan Tanah: portal tanah berjejer mengejar musuh, tombak melesat ke atas lalu hilang */
   /** REVISI v87: tombak melesat TINGGI ke langit (`top` m) lalu lenyap; damage + knock-up terjadi saat tombak keluar dari tanah */
   /** REVISI v88: portal tanah berjejer MENGEJAR; tiap portal menyemburkan KIPAS 3 tombak (tengah tegak + 2 miring `fan` rad).
@@ -210,6 +210,8 @@ export interface ArsShot {
   /** REVISI v88: pusat damage senjata `launch` (bawaan: posisi portal) — lingkar tombak menyilang Semburan Tanah */
   lx?: number;
   lz?: number;
+  /** REVISI v89: skala PORTAL (bawaan = s) — portal boleh lebih kecil dari senjatanya agar tidak berdempetan */
+  gs?: number;
   fired?: boolean;
 }
 /** Satu portal formasi (gabungan semua tembakan dari posisi yang sama). Waktu dalam dtk sejak jurus. */
@@ -322,7 +324,7 @@ export function arsGates(shots: ArsShot[]): ArsGate[] {
         fx: q.fx ?? q.tx,
         fy: q.fy ?? q.ty,
         fz: q.fz ?? q.tz,
-        s: q.s,
+        s: q.gs ?? q.s,
         open: q.at - op,
         fire: q.at,
         last: q.at,
@@ -336,7 +338,7 @@ export function arsGates(shots: ArsShot[]): ArsGate[] {
     gt.open = Math.min(gt.open, q.at - op);
     gt.fire = Math.min(gt.fire, q.at);
     gt.last = Math.max(gt.last, q.at);
-    gt.s = Math.max(gt.s, q.s);
+    gt.s = Math.max(gt.s, q.gs ?? q.s);
     gt.hold = Math.max(gt.hold, q.hold ?? 0);
     if (q.cl !== undefined) gt.cl = gt.cl === undefined ? q.cl : Math.min(gt.cl, q.cl);
   }
@@ -469,12 +471,14 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
       const H = K.halo,
         cx0 = c.x - ax * H.back,
         cz0 = c.z - az * H.back;
+      // REVISI v89: portal DIRENGGANGKAN — lapis dalam 7 portal (jarak ±2,8 m), lapis luar 6 portal lebih lebar & lebih
+      //  ke belakang (jarak ±4,5 m), tanpa acak posisi → rapi & simetris, tidak ada portal yang berdempetan/bertumpuk.
       H.rows.forEach((R, ri) => {
         for (let k = 0; k < R.n; k++) {
-          const th = -R.a + (2 * R.a * k) / Math.max(1, R.n - 1) + (c.rnd() - 0.5) * 0.04,
-            rr = R.r * (1 + (c.rnd() - 0.5) * 0.03),
+          const th = -R.a + (2 * R.a * k) / Math.max(1, R.n - 1),
+            rr = R.r,
             side = Math.sin(th) * rr,
-            bk = (1 - Math.cos(th)) * rr * H.curl;
+            bk = (1 - Math.cos(th)) * rr * H.curl + R.bk;
           const q = { x: cx0 + bx * side - ax * bk, y: y0 + H.cy + Math.cos(th) * rr * H.squash, z: cz0 + bz * side - az * bk };
           const rip = Math.abs(th) / R.a,
             o = 0.1 + rip * 0.25 + ri * 0.08;
@@ -497,6 +501,7 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
               hr: H.hr,
               v: [1, 7, 8][(k + w) % 3]!,
               s: H.s,
+              gs: H.gs,
               sp: H.sp,
               pierce: H.pierce,
             });
@@ -811,8 +816,6 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
   };
 }
 
-/** REVISI v88: urutan sisi portal Gerbang Pemburu: 0 kiri · 1 kanan · 2 atas · 3 tanah di bawah · 4 belakang musuh · 5 serong depan */
-export const HUNT_SEQ = [0, 1, 2, 3, 4, 5, 1, 0, 3, 2, 5, 4];
 export interface HuntPortal {
   x: number;
   y: number;
@@ -820,65 +823,51 @@ export interface HuntPortal {
   fx: number;
   fy: number;
   fz: number;
-  /** sisi (lihat HUNT_SEQ) */
-  side: number;
 }
-/** REVISI v88: satu portal Gerbang Pemburu ke-`i` mengepung musuh `T`. (ax,az) = arah Gilgamesh → musuh (ternormalisasi).
- *  Portal di tanah rebah rata menghadap langit; sisanya menghadap badan musuh. */
+/** REVISI v89: GERBANG PEMBURU = KUBAH PORTAL — portal ke-`i` dari kubah setengah bola yang MENGURUNG musuh `T`
+ *  (spiral emas: dari bawah dekat tanah memutar naik ke puncak), semuanya menghadap badan musuh sehingga tombak
+ *  menghujam dari segala arah dan BERTEMU di satu titik (seperti berkas cahaya yang memusat ke tengah kubah).
+ *  (ax,az) = arah Gilgamesh → musuh; kubah diputar mengikutinya agar sisi depan/belakang/kiri/kanan selalu terisi. */
 export function huntPortal(i: number, T: ArsFoe, ax: number, az: number, y0: number, rnd: () => number): HuntPortal {
   const W = GIL_ARS.wings,
-    bx = az,
-    bz = -ax,
-    r = W.r0 + rnd() * (W.r1 - W.r0),
-    side = HUNT_SEQ[i % HUNT_SEQ.length]!,
-    ty = T.y;
-  let x: number, y: number, z: number;
-  let flat = false;
-  if (side === 0 || side === 1) {
-    const sd = side === 0 ? -1 : 1,
-      f = (rnd() - 0.5) * 3;
-    x = T.x + bx * sd * r + ax * f;
-    z = T.z + bz * sd * r + az * f;
-    y = ty + 0.3 + rnd() * 2.6;
-  } else if (side === 2) {
-    const a = rnd() * TAU,
-      h = rnd() * 2.2;
-    x = T.x + Math.cos(a) * h;
-    z = T.z + Math.sin(a) * h;
-    y = ty + r * 1.05;
-  } else if (side === 3) {
-    const a = rnd() * TAU,
-      h = 2.2 + rnd() * 1.4;
-    x = T.x + Math.cos(a) * h;
-    z = T.z + Math.sin(a) * h;
-    y = y0 + GROUND_PORTAL_Y;
-    flat = true;
-  } else if (side === 4) {
-    const u = (rnd() - 0.5) * 4;
-    x = T.x + ax * r + bx * u;
-    z = T.z + az * r + bz * u;
-    y = ty + 0.8 + rnd() * 3.2;
-  } else {
-    const sd = rnd() < 0.5 ? -1 : 1;
-    x = T.x - ax * r * 0.8 + bx * sd * r * 0.6;
-    z = T.z - az * r * 0.8 + bz * sd * r * 0.6;
-    y = ty + 2.5 + rnd() * 2.5;
-  }
-  if (!flat) y = Math.max(y0 + 1.2, y);
-  return flat ? { x, y, z, fx: x + 0.001, fy: y + 10, fz: z, side } : { x, y, z, fx: T.x, fy: ty, fz: T.z, side };
+    n = W.n,
+    u = (i % n + 0.5) / n,
+    el = W.el0 + (W.el1 - W.el0) * Math.pow(u, 0.8),
+    az0 = Math.atan2(ax, az),
+    a = az0 + i * 2.39996323 + (rnd() - 0.5) * 0.06,
+    R = W.r + T.r * 1.2,
+    cx = T.x,
+    cz = T.z;
+  const x = cx + Math.sin(a) * Math.cos(el) * R,
+    z = cz + Math.cos(a) * Math.cos(el) * R,
+    y = Math.max(y0 + 1.1, y0 + 0.4 + Math.sin(el) * R);
+  return { x, y, z, fx: T.x, fy: T.y, fz: T.z };
 }
-/** REVISI v88: 4 portal Taring Enkidu di punggung Gilgamesh (atas-kiri, atas-kanan, bawah-kiri, bawah-kanan) */
+/** REVISI v89: 8 portal Taring Enkidu tersusun seperti SAYAP di punggung Gilgamesh (4 kiri, 4 kanan, simetris,
+ *  berjarak ≥ 2,2 m) — posisi & arah hadap TETAP sejak jurus dilepas (tidak bergerak-gerak). */
 export function fangPortals(x: number, y0: number, z: number, yaw: number) {
   const fx = Math.sin(yaw),
     fz = Math.cos(yaw),
     rx = Math.cos(yaw),
     rz = -Math.sin(yaw);
   return [
-    [-1.9, 4.0, -1.0],
-    [1.9, 4.0, -1.0],
-    [-2.8, 1.9, -0.6],
-    [2.8, 1.9, -0.6],
-  ].map(([u, h, b]) => ({ x: x + rx * u! + fx * b!, y: y0 + h!, z: z + rz * u! + fz * b! }));
+    [-1.8, 4.8, -1.2],
+    [1.8, 4.8, -1.2],
+    [-4.0, 4.2, -1.5],
+    [4.0, 4.2, -1.5],
+    [-5.6, 2.6, -1.3],
+    [5.6, 2.6, -1.3],
+    [-3.2, 2.0, -0.9],
+    [3.2, 2.0, -0.9],
+  ].map(([u, h, b]) => ({
+    x: x + rx * u! + fx * b!,
+    y: y0 + h!,
+    z: z + rz * u! + fz * b!,
+    // arah hadap tetap: ke depan Gilgamesh, sedikit melebar ke sisinya sendiri
+    tx: x + fx * 20 + rx * u! * 1.4,
+    ty: y0 + h! * 0.6 + 0.6,
+    tz: z + fz * 20 + rz * u! * 1.4,
+  }));
 }
 /** REVISI v88: 2 tombak samping KIPAS Semburan Tanah dari portal yang sama (hanya visual) — miring ke kiri & kanan jalur */
 export function eruptFan(q: ArsShot, yaw: number): ArsShot[] {
