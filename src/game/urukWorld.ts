@@ -1162,6 +1162,10 @@ export const TAVERN_TABLES: [number, number][] = [
   [-11, 17.4],
   [-4.5, 17.4],
 ];
+/** REVISI v84: MEJA KEHORMATAN khusus Firman (MC) — meja no. 7 (antara meja bar & panggung penari), tanpa warga,
+ *  1 kursi singgasana di sisi yang menghadap panggung (indeks bangku 1 → sudut 135°), permadani & hidangan pembuka
+ *  yang sudah tersaji di meja. */
+export const TAVERN_VIP = { table: 7, seat: 1 };
 /** tong bir perunggu di belakang rak bar */
 export const TAVERN_KEGS: [number, number][] = [
   [-7.6, 33.4],
