@@ -53,6 +53,7 @@ export function createEaStrikeFx() {
     const c = new THREE.Mesh(coreGeo, add(0xb00810)); spin.add(a, b, c); g.visible = false; root.add(g); return { g, spin, a, b, c };
   });
   // pusaran tanah
+  const REMOVED_DONUT = false as boolean;
   const ringGeo = new THREE.RingGeometry(0.7, 1, 40, 1); ringGeo.rotateX(-PI / 2);
   const vort = Array.from({ length: 2 }, () => { const g = new THREE.Group(); const a = new THREE.Mesh(ringGeo, add(0xff2a1a)), b = new THREE.Mesh(ringGeo, add(0xffd257)); b.scale.setScalar(0.6); g.add(a, b); g.visible = false; root.add(g); return { g, a, b }; });
   // petir tipis (merah) + petir hitam (energi penuh)
@@ -103,7 +104,7 @@ export function createEaStrikeFx() {
           D.spin.rotation.z = t * 28;
           (D.a.material as THREE.MeshBasicMaterial).opacity = 0.8 * f; (D.b.material as THREE.MeshBasicMaterial).opacity = 0.45 * f; (D.c.material as THREE.MeshBasicMaterial).opacity = 0.35 * f;
           for (let b = 0; b < 4; b++) { const u = Math.random(); push(red, h.x + sn * (0.8 + u * L), h.y + 1.25, h.z + cs * (0.8 + u * L), h.x + sn * (0.8 + u * L) + (Math.random() - 0.5) * 1.6, h.y + 1.25 + (Math.random() - 0.5) * 1.4, h.z + cs * (0.8 + u * L) + (Math.random() - 0.5) * 1.6, 0.3 * f, 4); }
-        } else if (h.k === 3 && vi < vort.length) {
+        } else if (h.k === 3 && vi < vort.length && REMOVED_DONUT) { // REVISI v83: pusaran cincin merah di tanah dihapus
           const V = vort[vi++]!, R = (h.len + 3) * (0.4 + (1 - f) * 0.8);
           V.g.visible = true; V.g.position.set(h.x + sn * 2.2, 0.12, h.z + cs * 2.2); V.g.rotation.y = t * 6; V.g.scale.setScalar(R);
           (V.a.material as THREE.MeshBasicMaterial).opacity = 0.7 * f; (V.b.material as THREE.MeshBasicMaterial).opacity = 0.4 * f;
