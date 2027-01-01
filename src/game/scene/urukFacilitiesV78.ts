@@ -119,11 +119,20 @@ function walls(
     facSign(F, C.extra, -15.78, g.t, sy, sw, 1.25, g.name, g.sub, g.bg);
   }
 }
-/** jalan masuk berpaving dari tepi jalan lingkar luar ke gerbang (u −15.5 … −21.6) */
+/** REVISI v83: jalan masuk DIBUAT ULANG — dulu pelat paving 4.5 cm melayang di atas tanah yang diturunkan (CY−0.12)
+ *  sehingga sisi & ujungnya tampak berongga, dan bilah tepinya bertumpuk dengan pelat. Kini satu BLOK PEJAL
+ *  (puncak CY+0.045, kaki CY−0.45) dari jalan lingkar sampai ambang gerbang, tepi batu berbevel yang MENEMPEL di
+ *  sisi luar (tidak bertumpuk), dan lantai gerbang tidak lagi tumpang tindih dengan paving halaman. */
 function approach(C: Ctx, t: number, w: number) {
-  C.B.pbox("pave", -18.6, t, CY + 0.0225, w, 0.045, 6.2, 0xe6d6b8);
+  const top = CY + 0.045,
+    bot = CY - 0.45,
+    u0 = -21.7,
+    u1 = -15.5;
+  // badan pejal (batu) + pelat paving tipis di atasnya: pelat ikut aturan anti-tumpang (lift) bila bertemu paving halaman
+  C.B.pbox("stone", (u0 + u1) / 2, t, (top - 0.04 + bot) / 2, w, top - 0.04 - bot, u1 - u0, 0xcdb894);
+  C.B.pbox("pave", (u0 + u1) / 2, t, top - 0.0225, w, 0.045, u1 - u0, 0xe6d6b8);
   for (const e of [-1, 1])
-    C.B.box(-18.6, t + e * (w / 2 - 0.12), CY + 0.05, 0.24, 0.04, 6.2, 0xd8c8a4);
+    C.B.pbox("stone", (u0 + u1) / 2, t + e * (w / 2 + 0.14), (top - 0.03 + bot) / 2, 0.28, top - 0.03 - bot, u1 - u0, 0xd8c8a4);
 }
 const solid = (F: W.Facility, kind: string) => F.solids.filter((b) => b.kind === kind);
 
