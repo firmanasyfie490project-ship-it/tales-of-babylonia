@@ -39,7 +39,8 @@ describe("Revisi hero", () => {
     expect(g.anaFrostT ?? 0).toBe(0);
   });
   it("Gilgamesh: Enuma Elish setara inti ulti Xbalaque (REVISI)", () => {
-    expect(GIL_Q.nuke * HERO_DAMAGE[4]).toBe(XBAL.q.dmg * HERO_DAMAGE[XBAL_HERO] * XBAL.q.coreMul);
+    // REVISI v83: Enuma Elish dibuff di atas inti ulti Xbalaque (permintaan: buff semua damage Gilgamesh)
+    expect(GIL_Q.nuke * HERO_DAMAGE[4]).toBeGreaterThanOrEqual(XBAL.q.dmg * HERO_DAMAGE[XBAL_HERO] * XBAL.q.coreMul);
     void ARTHUR_Q;
   });
   it("Arthur: damage memakai pengali Arthur sendiri, bukan x8 Rinnedottir", () => {
