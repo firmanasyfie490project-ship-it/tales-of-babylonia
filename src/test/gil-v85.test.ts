@@ -2,7 +2,7 @@
 // Bola 360° bergiliran + ledakan, tanpa getaran kamera dari Gate of Babylon & Enuma Elish.
 import { describe, expect, it } from "vitest";
 import { createGame, startGame, spawnTargets, step, type Game, type Input } from "../game/engine";
-import { GIL_ARS, arsGateScale, arsGates, arsPlan, type ArsKind } from "../game/gilArsenal";
+import { GIL_ARS, arsGateEnd, arsGateScale, arsGates, arsPlan, type ArsKind } from "../game/gilArsenal";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number, each?: () => void) {
@@ -48,53 +48,87 @@ describe("REVISI v85 Gilgamesh — Gate of Babylon dirombak", () => {
       expect(keys.size, d.id).toBe(gates.length);
       for (const q of gates) {
         expect(q.open).toBeLessThan(q.fire);
-        // tidak pernah menutup di antara tembakan pertama & terakhir
-        for (let t = q.fire; t <= q.last; t += 0.05) expect(arsGateScale(q, t), d.id).toBeGreaterThan(0.9);
-        expect(arsGateScale(q, q.last + GIL_ARS.close + 0.01)).toBe(0);
+        for (let t = q.fire; t <= q.last + q.hold; t += 0.05) expect(arsGateScale(q, t), d.id).toBeGreaterThan(0.9);
+        expect(arsGateScale(q, arsGateEnd(q) + 0.01)).toBe(0);
       }
     }
   });
-  it("rantai Enkidu muncul di formasi yang dirombak, portal berselang-seling atas & bawah", () => {
-    for (const id of ["sphere", "corridor", "erupt", "focus", "legion"] as ArsKind[]) {
-      const { chains } = arsPlan(id, ctx());
-      expect(chains.length, id).toBeGreaterThanOrEqual(4);
-      chains.forEach((c, i) => {
-        if (i % 2 === 0) expect(c.py, id).toBeGreaterThanOrEqual(GIL_ARS.chain.hi0);
-        else expect(c.py, id).toBeLessThanOrEqual(GIL_ARS.chain.lo1);
-      });
+  it("REVISI v86: hanya Rantai Enkidu yang memakai rantai (Bola, Tanah, Fokus tanpa rantai)", () => {
+    for (const d of GIL_ARS.list) {
+      const { chains } = arsPlan(d.id, ctx());
+      if (d.id === "legion") expect(chains.length).toBe(GIL_ARS.legion.chains);
+      else expect(chains.length, d.id).toBe(0);
     }
   });
-  it("Busur, Sayap, Fokus menembak bergelombang (tidak serentak); Fokus tiba bersamaan", () => {
-    for (const id of ["halo", "wings", "focus"] as ArsKind[]) {
-      const at = new Set(arsPlan(id, ctx()).shots.map((s) => s.at.toFixed(3)));
-      expect(at.size, id).toBeGreaterThan(8);
-    }
+  it("REVISI v86: Busur — portal acak di BELAKANG, tidak menumpuk, tombak penetrasi", () => {
+    const c = ctx();
+    const { shots } = arsPlan("halo", c);
+    const gates = arsGates(shots);
+    const ax = foes[1]!.x - c.x,
+      az = foes[1]!.z - c.z,
+      al = Math.hypot(ax, az);
+    for (const q of gates) expect(((q.x - c.x) * ax + (q.z - c.z) * az) / al).toBeLessThan(0);
+    let dmin = Infinity;
+    for (let i = 0; i < gates.length; i++)
+      for (let j = i + 1; j < gates.length; j++) dmin = Math.min(dmin, Math.hypot(gates[i]!.x - gates[j]!.x, gates[i]!.y - gates[j]!.y, gates[i]!.z - gates[j]!.z));
+    expect(dmin).toBeGreaterThan(1);
+    expect(shots.every((s) => (s.pierce ?? 0) > 0)).toBe(true);
+  });
+  it("REVISI v86: Sayap senjata besar (tombak & pedang); Fokus portal tinggi keluar BERSAMAAN", () => {
+    const w = arsPlan("wings", ctx()).shots;
+    expect(w.every((s) => s.s >= 1.5)).toBe(true);
     const f = arsPlan("focus", ctx()).shots;
+    expect(new Set(f.map((s) => s.at.toFixed(3))).size).toBe(1);
+    expect(Math.min(...f.map((s) => s.py))).toBeGreaterThan(4);
     const arrive = f.map((s) => s.at + Math.hypot(s.tx - s.px, s.ty - s.py, s.tz - s.pz) / s.sp);
     expect(Math.max(...arrive) - Math.min(...arrive)).toBeLessThan(0.02);
+    expect(f.filter((s) => s.boom).length).toBe(1);
   });
-  it("Bola 360° & Legiun ditutup ledakan sesudah tembakan lain", () => {
-    for (const id of ["sphere", "legion"] as ArsKind[]) {
-      const { shots } = arsPlan(id, ctx());
-      const b = shots.find((s) => s.boom)!;
-      expect(b, id).toBeTruthy();
-      expect(b.at, id).toBeGreaterThanOrEqual(Math.max(...shots.map((s) => s.at)));
-    }
+  it("REVISI v86: Bola 360° bergiliran → serentak → ledakan, portal bertahan lalu menutup pelan", () => {
+    const { shots } = arsPlan("sphere", ctx());
+    const gates = arsGates(shots);
+    const allAt = Math.max(...shots.map((s) => s.at));
+    const together = shots.filter((s) => Math.abs(s.at - allAt) < 1e-6);
+    expect(together.length).toBe(gates.length);
+    expect(shots.filter((s) => s.at < allAt - 0.3).length).toBe(gates.length);
+    expect(together.filter((s) => s.boom).length).toBe(1);
+    expect(shots.some((s) => s.s > 1.5)).toBe(false);
+    for (const q of gates) expect(q.hold).toBeGreaterThanOrEqual(1);
   });
-  it("rantai formasi menjerat musuh lalu hilang", () => {
+  it("REVISI v86 Rantai Enkidu: rantai acak seperti Firman, langsung mengikat musuh yang terkena lalu hilang", () => {
     const { g, input, e } = arena();
     input.gob = idx("legion");
-    let bound = false,
+    let bound = 0,
       linked = 0;
-    run(g, input, 2.4, () => {
+    run(g, input, 2.0, () => {
       input.gob = -1;
-      if (e.bindT > 0) bound = true;
+      bound = Math.max(bound, e.bindT);
       linked = Math.max(linked, g.gilArsChains?.length ?? 0);
     });
     expect(linked).toBe(GIL_ARS.legion.chains);
-    expect(bound).toBe(true);
+    expect(bound).toBeGreaterThan(GIL_ARS.legion.hold);
     run(g, input, 6);
     expect(g.gilArsChains ?? null).toBeNull();
+  });
+  it("REVISI v86: Semburan Tanah & Lorong Langit — portal berjejer MENGEJAR musuh", () => {
+    for (const id of ["erupt", "corridor"] as ArsKind[]) {
+      const { g, input, e } = arena();
+      e.z = g.p.z + 16;
+      input.gob = idx(id);
+      const xs: { x: number; z: number; y: number }[] = [];
+      run(g, input, 2.6, () => {
+        input.gob = -1;
+        for (const q of g.gilArs?.gates ?? []) if (!xs.some((o) => o.x === q.x && o.z === q.z)) xs.push({ x: q.x, z: q.z, y: q.y });
+        e.x += 0.05;
+      });
+      const K = id === "erupt" ? GIL_ARS.erupt : GIL_ARS.corridor;
+      expect(xs.length, id).toBe(K.n);
+      const d0 = Math.hypot(xs[0]!.x - e.x, xs[0]!.z - e.z),
+        d1 = Math.hypot(xs[xs.length - 1]!.x - e.x, xs[xs.length - 1]!.z - e.z);
+      expect(d1, id).toBeLessThan(d0);
+      if (id === "corridor") expect(Math.min(...xs.map((q) => q.y))).toBeGreaterThan(6);
+      else expect(Math.max(...xs.map((q) => q.y))).toBeLessThan(0.5);
+    }
   });
   it("Gate of Babylon & semua formasi tidak menggetarkan kamera", () => {
     const { g, input } = arena();
