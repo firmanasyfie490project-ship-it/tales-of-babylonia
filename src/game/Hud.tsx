@@ -1,4 +1,5 @@
 // FILE: src/game/Hud.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Hud.tsx)
+import { ARS_PAD, GIL_ARS, SHIELD_PAD } from "./gilArsenal";
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -1499,8 +1500,61 @@ export function Hud() {
         <Btn label="Dash" hint="SPASI" size="size-14" pos="right-4 bottom-[7.4rem]" ring="border-primary-foreground/60" cd={s.dashCd} max={DASH.cd} onPress={() => (input.dash = true)}>
           <Wind className="size-6" />
         </Btn>
+        {s.active === 4 && (
+          <GilArsPad cds={s.gilArsCd} shield={s.gilShield} shieldCd={s.gilShieldCd} onCast={(i) => (input.gob = i)} />
+        )}
       </div>
     </div>
+  );
+}
+/** REVISI v83: 6 tombol kecil Gudang Harta Gate of Babylon + indikator pasif Perisai Babylon.
+ *  Posisi dari ARS_PAD (diuji tidak bertabrakan dengan E/Q/R/T/F/Dash/Serang) — satu lengkung di atas kluster skill. */
+function GilArsPad({ cds, shield, shieldCd, onCast }: { cds: number[]; shield: number; shieldCd: number; onCast: (i: number) => void }) {
+  return (
+    <>
+      {ARS_PAD.map((r, i) => {
+        const def = GIL_ARS.list[i]!,
+          cd = cds[i] ?? 0,
+          frac = Math.min(1, cd / def.cd);
+        return (
+          <button
+            key={r.id}
+            type="button"
+            aria-label={`Gate of Babylon: ${def.name}`}
+            title={`${def.name} (${def.key})`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              initAudio();
+              onCast(i);
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+            style={{ right: `${r.right}rem`, bottom: `${r.bottom}rem`, width: `${r.size}rem`, height: `${r.size}rem` }}
+            className="pointer-events-auto absolute flex touch-none flex-col items-center justify-center overflow-hidden rounded-full border-2 border-[#f4c95d]/85 bg-ink/55 text-[#ffe9a8] shadow-lg backdrop-blur-sm transition-transform active:scale-90"
+          >
+            <span className="text-[13px] leading-none font-black">{def.key}</span>
+            <span className="mt-0.5 text-[6.5px] leading-none font-bold tracking-tight">{def.short}</span>
+            {cd > 0.05 && (
+              <span
+                className="absolute inset-0 flex items-center justify-center text-xs font-bold text-primary-foreground"
+                style={{ background: `conic-gradient(transparent ${(1 - frac) * 360}deg, oklch(0.2 0.04 265 / 0.8) 0)` }}
+              >
+                {cd >= 1 ? Math.ceil(cd) : cd.toFixed(1)}
+              </span>
+            )}
+          </button>
+        );
+      })}
+      <div
+        aria-label="Pasif: Perisai Babylon"
+        title="Pasif: Perisai Babylon — keluar otomatis saat diserang"
+        style={{ right: `${SHIELD_PAD.right}rem`, bottom: `${SHIELD_PAD.bottom}rem`, width: `${SHIELD_PAD.size}rem`, height: `${SHIELD_PAD.size}rem` }}
+        className={`pointer-events-none absolute flex flex-col items-center justify-center rounded-full border border-dashed text-[7px] leading-none font-bold ${shield > 0 ? "border-[#ffe08a] bg-[#f4c95d]/35 text-[#fff3c4]" : "border-[#f4c95d]/50 bg-ink/40 text-[#ffe9a8]/75"}`}
+      >
+        <span className="text-[11px] font-black">{shield > 0 ? shield : shieldCd > 0.05 ? Math.ceil(shieldCd) : "✓"}</span>
+        <span>PERISAI</span>
+      </div>
+    </>
   );
 }
 /** REVISI v34: catatan "hanya sebagai Firman" — sekilas lalu jadi ikon (tidak terus-terusan menyorot layar) */
