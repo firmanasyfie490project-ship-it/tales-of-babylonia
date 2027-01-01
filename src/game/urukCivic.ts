@@ -76,6 +76,19 @@ import {
   type RomAct,
   type RomanceState,
 } from "./urukRomance";
+import {
+  DINE,
+  dineCanStand,
+  dineOptions,
+  dineOrder,
+  dinePay,
+  dineSeatNear,
+  dineSeats,
+  dineStep,
+  dineView,
+  type DineState,
+  type DineView,
+} from "./urukTavernDine";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -303,6 +316,8 @@ export interface CivicState extends CivicSave {
   rom: RomanceState;
   /** reaksi sosial terakhir (animasi sapaan penghuni): id target, suasana hati, detik berjalan */
   romFx: { id: string; mood: Mood; t: number } | null;
+  /** REVISI v83: sedang makan di Kedai Ninkasi (duduk di bangku, dilayani pelayan) */
+  dine: DineState | null;
 }
 export interface CivicInput {
   x: number;
@@ -1028,6 +1043,8 @@ export type HeroPose =
   /** REVISI v36: duduk mendayung di perahu kerja malam & duduk menebar jala (bukan berjalan / memancing) */
   | "row"
   | "net"
+  /** REVISI v83: duduk di bangku kedai — tangan di meja / menyuap makanan */
+  | "dine"
   | null;
 export const civicView: {
   /** semua penjaga/prajurit pengejar & penahan (run < 0 = berdiri menahan) */
@@ -1040,6 +1057,8 @@ export const civicView: {
   seller: [number, number] | null;
   /** pose & barang bawaan karakter pemain */
   hero: { pose: HeroPose; carry: CarryKind | null; k: number; t: number };
+  /** REVISI v83: pelayan & hidangan kedai saat Firman makan (null = tidak makan) */
+  dine: DineView | null;
   /** penanda tujuan quest (pilar cahaya) & posisi pemain (panah penunjuk di tanah) */
   target: [number, number] | null;
   me: [number, number];
@@ -1080,6 +1099,7 @@ export const civicView: {
   givers: [],
   seller: null,
   hero: { pose: null, carry: null, k: 0, t: 0 },
+  dine: null,
   target: null,
   me: [0, 0],
   siduri: null,
@@ -1240,6 +1260,7 @@ export function newCivic(save: CivicSave = loadCivic()): CivicState {
     tpFrom: null,
     rom: loadRomance(),
     romFx: null,
+    dine: null,
   };
   c.summon = kingSummons(c);
   return c;
@@ -1599,6 +1620,7 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
       c.heat--;
     }
   }
+  if (c.dine && c.mode !== "sit") c.dine = null; // REVISI v83: dipindah paksa (hukuman dsb.) → batal makan
   // tidur / duduk
   if (c.mode === "sleep") {
     c.modeT += dt;
@@ -1619,6 +1641,10 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   } else if (c.mode === "sit") {
     c.modeT += dt;
     out.lock = true;
+    if (c.dine) {
+      const b = dineStep(c.dine, dt);
+      if (b) out.banner = b;
+    }
   }
   // pelanggaran dari input (hanya di dalam tembok kota)
   const rising = inp.attack && !c.atkPrev;
@@ -1817,6 +1843,14 @@ const nearThrone = (x: number, z: number) =>
 
 /** tombol aksi yang tersedia di dekat pemain */
 export function civicOptions(c: CivicState, x: number, z: number): CivicOption[] {
+  // REVISI v83: makan di kedai — menu/tagihan menggantikan tombol BERDIRI biasa
+  if (c.mode === "sit" && c.dine) return c.punish || c.trans ? [] : dineOptions(c.dine, c.gold);
+  const o = civicOptionsBase(c, x, z);
+  if (c.mode === "walk" && !c.home && !c.punish && !c.work && !c.trans && !c.wanted && dineSeatNear(x, z) >= 0)
+    o.unshift({ id: "dine:sit", label: "DUDUK DI MEJA KEDAI" });
+  return o;
+}
+function civicOptionsBase(c: CivicState, x: number, z: number): CivicOption[] {
   const o: CivicOption[] = [];
   if (c.punish || c.work || c.trans) return o;
   if (c.mode === "sit") return [{ id: "stand", label: "BERDIRI" }];
@@ -2040,6 +2074,7 @@ function doorYaw(door: [number, number]) {
 export function civicAct(c: CivicState, id: string, x: number, z: number): string | null {
   const ok = civicOptions(c, x, z).some((o) => o.id === id);
   if (!ok || id === "none") return null;
+  if (id.startsWith("dine:")) return dineAct(c, id, x, z);
   if (id.startsWith("rom:")) {
     const [, tid, act] = id.split(":") as [string, string, RomAct];
     const r = romanceAct(c.rom, tid, act, Date.now(), c.gold);
@@ -2273,6 +2308,45 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
     };
     civicOffense(c, "theft", x, z, out);
     return `+${got} SHEKEL CURIAN — ${out.banner ?? ""}`;
+  }
+  return null;
+}
+
+/** REVISI v83: aksi makan di kedai (duduk → pesan → makan → bayar → berdiri) */
+function dineAct(c: CivicState, id: string, x: number, z: number): string | null {
+  if (id === "dine:sit") {
+    const i = dineSeatNear(x, z);
+    const S = dineSeats()[i];
+    if (!S) return null;
+    c.mode = "sit";
+    c.modeT = 0;
+    c.tpFrom = null;
+    c.tp = { x: S.x, z: S.z, y: DINE.seatY, yaw: S.yaw };
+    c.dine = { seat: i, phase: "call", t: 0, dish: 0 };
+    return "FIRMAN DUDUK DI KEDAI — PELAYAN SEGERA DATANG";
+  }
+  const d = c.dine;
+  if (!d) return null;
+  if (id.startsWith("dine:order:")) return dineOrder(d, Number(id.slice(11)), c.gold);
+  if (id === "dine:pay") {
+    const p = dinePay(d);
+    if (!p) return null;
+    c.gold = Math.max(0, c.gold - p);
+    c.dirty = true;
+    return `−${p} SHEKEL — PELAYAN: "Terima kasih, semoga Ninkasi memberkatimu!"`;
+  }
+  if (id === "dine:again") {
+    d.phase = "call";
+    d.t = 0;
+    return "MEMANGGIL PELAYAN…";
+  }
+  if (id === "dine:stand" && dineCanStand(d)) {
+    const S = dineSeats()[d.seat]!;
+    c.dine = null;
+    c.mode = "walk";
+    c.modeT = 0;
+    c.tp = { x: S.sx, z: S.sz, y: null, yaw: Math.atan2(S.sx - S.x, S.sz - S.z) };
+    return null;
   }
   return null;
 }
@@ -2642,6 +2716,7 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
     V.home = 0;
     V.rom = null;
     V.dating = [];
+    V.dine = null;
     return;
   }
   const P = civicPlaces();
@@ -2700,7 +2775,7 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   if (pn?.by === "enkidu") pose = pn.t > 1.2 ? "bound" : null;
   else if (pn?.by === "gilgamesh") pose = pn.t > 2.6 ? "bound" : null;
   else if (pn) pose = "kneel";
-  else if (c.mode === "sit") pose = "sit";
+  else if (c.mode === "sit") pose = c.dine ? "dine" : "sit";
   else if (c.mode === "sleep") pose = "sleep";
   else if (c.work) {
     pose = c.work.kind;
@@ -2713,6 +2788,8 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   if (!pose && carry === "tray") pose = "tray";
   if (!pose && carry === "sheaf") pose = "carry";
   V.hero = { pose, carry, k, t };
+  V.dine = c.dine ? dineView(c.dine, V.dine ?? ({} as DineView)) : null;
+  if (V.dine) V.hero.k = V.dine.eating ? V.dine.eat : -1;
   // penanda tujuan quest
   if (c.quest && !c.work) {
     const q = questDef(c.quest.id);
@@ -2730,7 +2807,7 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   if (V.dating.length) V.dating.length = 0;
   for (const id in c.rom.e) if (c.rom.e[id]!.dating) V.dating.push(id);
   // REVISI v28: tidur & duduk kini di kasur / kursi dalam rumah → tikar luar tidak dipakai lagi
-  V.rest = c.mode !== "walk" && !c.home ? { x, z, yaw, sleep: c.mode === "sleep" } : null;
+  V.rest = c.mode !== "walk" && !c.home && !c.dine ? { x, z, yaw, sleep: c.mode === "sleep" } : null;
   V.cast = c.work?.kind === "fish" ? fishCast(x, z) : null;
 }
 
@@ -2762,7 +2839,7 @@ export const TELEPORT_SPOTS: readonly TeleportSpot[] = [
 ];
 /** Teleportasi aman ke tempat tujuan (memakai transisi halus, menaruh pemain di titik tanah yang bisa dipijak). */
 export function civicTeleport(c: CivicState, id: string): string | null {
-  if (c.trans || c.punish) return null;
+  if (c.trans || c.punish || c.dine) return null;
   const P = civicPlaces();
   const facFront = (fid: string, u: number, t: number): [number, number] | null => {
     const F = facilities().find((q) => q.id === fid);
