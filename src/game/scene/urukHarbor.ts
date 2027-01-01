@@ -520,115 +520,127 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
     uc = (q.u0 + q.u1) / 2,
     du = q.u1 - q.u0,
     wt = q.t1 - q.t0;
-  // ---- dermaga batu: lempeng dasar tebal (menutup lereng tebing) + ubin paving bervariasi warna (pola bata susun)
-  box(uc, 0, top - 0.66, wt, 1.2, du, STONE2);
+  // ---- REVISI v83: DERMAGA BATU DIROMBAK TOTAL (lantai + tembok bawah) — BEBAS GLITCH
+  //  Dulu: lempeng dasar 1.2 m + ratusan ubin paving tipis di atasnya (permukaan hampir sebidang → berkedip dari jauh),
+  //  tembok depan turun 3.4 m tapi tembok samping hanya 2.1 m → di sudut depan ada LUBANG di bawah tembok samping dan
+  //  kolong di antara lempeng dan lereng tebing terlihat dari sungai. Kini dermaga = SATU BLOK FONDASI PEJAL dari
+  //  lantai sampai di bawah dasar sungai (FOOT) di seluruh sisinya; lantai atas = beberapa petak bertekstur HD yang
+  //  BERSEBELAHAN (tidak bertumpuk) dengan puncak PERSIS di `top` (sama dengan tabrakan). Tidak ada dua permukaan
+  //  sejajar yang berdekatan → tidak ada z-fighting, tidak ada celah tembus pandang.
+  const FOOT = -3.2; // di bawah dasar sungai (−2.6) → kaki fondasi tak pernah menggantung
+  /** kotak bertekstur jenis tertentu (dipaksa, tanpa tebakan warna) */
+  const kbox = (
+    k: Parameters<PBRKit["add"]>[0],
+    u: number,
+    t: number,
+    y: number,
+    wt2: number,
+    h: number,
+    du2: number,
+    tint: number,
+  ) => {
+    const g = new THREE.BoxGeometry(wt2, h, du2);
+    g.rotateY(YAW);
+    kit.add(k, g, tint, Q(u, t, y));
+  };
+  const COPE = 0.7; // lebar lis batu tepi depan (rata dengan lantai)
+  const LANE0 = 1.5,
+    LANE1 = 2.7; // jalur lazuardi gudang → dermaga utama (rata dengan lantai)
   {
-    const nt = Math.round(wt / 2.4),
-      nu = Math.round(du / 2.4);
-    for (let j = 0; j < nu; j++)
-      for (let i = 0; i < nt; i++) {
-        const off = j % 2 ? 0.5 : 0;
-        const tc = q.t0 + (((i + off) % nt) + 0.5) * (wt / nt),
-          ucj = q.u0 + (j + 0.5) * (du / nu);
-        const v = 0.9 + r() * 0.14;
-        const c = new THREE.Color(STONE).multiplyScalar(v).getHex();
-        box(ucj, tc, top - 0.005, wt / nt - 0.1, 0.05, du / nu - 0.1, c);
-      }
-    // jalur lazuardi bertepi emas: dari gudang ke dermaga utama
-    box(uc, 2.1, top + 0.03, 1.2, 0.03, du - 1, 0x3a5a8a);
+    const fH = top - FOOT,
+      fy = (top + FOOT) / 2;
+    // badan fondasi: lantai utama (pave) dibagi 3 lajur tangensial + jalur lazuardi + lis depan — semua rata di `top`
+    const fieldU0 = q.u0,
+      fieldU1 = q.u1 - COPE,
+      fu = (fieldU0 + fieldU1) / 2,
+      fd = fieldU1 - fieldU0;
+    for (const [a, b, k, c] of [
+      [q.t0, LANE0, "pave", 0xe8dcc4],
+      [LANE0, LANE1, "lapis", 0xc4d0e8],
+      [LANE1, q.t1, "pave", 0xe8dcc4],
+    ] as const)
+      kbox(k, fu, (a + b) / 2, fy, b - a, fH, fd, c);
+    // lis depan: balok batu kapur lebar, rata dengan lantai, muka depan = tembok penahan sampai FOOT
+    kbox("stone", q.u1 - COPE / 2, (q.t0 + q.t1) / 2, fy, wt, fH, COPE, 0xd8c29a);
+    // pita emas-lazuardi tipis MENONJOL 5 cm di muka tembok depan (bukan sebidang), dipotong di tangga & jembatan
+    const bandCuts: [number, number][] = [
+      ...W.HARBOR_STAIRS.centers.map((c) => [c - 1.5, c + 1.5] as [number, number]),
+      ...H.piers.map((p) => [p.t0 - 0.15, p.t1 + 0.15] as [number, number]),
+    ];
+    let segs: [number, number][] = [[q.t0 + 0.05, q.t1 - 0.05]];
+    for (const [c0, c1] of bandCuts)
+      segs = segs.flatMap(([s0, s1]) => {
+        if (c1 <= s0 || c0 >= s1) return [[s0, s1]] as [number, number][];
+        const o: [number, number][] = [];
+        if (c0 - s0 > 0.3) o.push([s0, c0]);
+        if (s1 - c1 > 0.3) o.push([c1, s1]);
+        return o;
+      });
+    for (const [s0, s1] of segs) {
+      kbox("lapis", q.u1 + 0.025, (s0 + s1) / 2, top - 0.32, s1 - s0, 0.2, 0.05, 0x9ab0d8);
+      kbox("gold", q.u1 + 0.03, (s0 + s1) / 2, top - 0.5, s1 - s0, 0.06, 0.06, 0xfff4e0);
+      // panel relief batu tua (menonjol 4 cm) di atas garis air
+      for (let tt = s0 + 1.2; tt <= s1 - 1.2; tt += 2.4)
+        kbox("stone", q.u1 + 0.02, tt, top - 1.4, 1.6, 0.4, 0.04, 0xb09470);
+    }
+    // pilaster/buttress batu di kedua sudut depan + tengah sisi samping (pejal sampai FOOT, tidak menggantung)
+    for (const tt of [q.t0 - 0.45, q.t1 + 0.45]) {
+      kbox("stone", q.u1 - 0.6, tt, (top + 0.25 + FOOT) / 2, 0.9, top + 0.25 - FOOT, 1.2, 0xcdb48a);
+      kbox("gold", q.u1 - 0.6, tt, top + 0.29, 1.0, 0.08, 1.3, 0xfff4e0);
+      kbox("stone", q.u0 + 0.6, tt, (top + 0.25 + FOOT) / 2, 0.9, top + 0.25 - FOOT, 1.2, 0xcdb48a);
+      // dinding samping: lapisan bata glasir biru menonjol 5 cm di muka samping (jauh dari lantai)
+      const sd = tt < 0 ? -1 : 1;
+      kbox("lapis", (q.u0 + q.u1) / 2, tt - sd * 0.425, top - 0.45, 0.05, 0.3, du - 2.6, 0x9ab0d8);
+    }
   }
   const S = W.HARBOR_STAIRS;
   /** rentang u render anak tangga k: bersambung rapat tanpa tumpang; jenjang 0 menempel tembok */
   const stepSpan = (k: number): [number, number] => {
     const c = q.u1 + S.start + k * S.run;
-    return [k === 0 ? q.u1 - 0.02 : c - S.run / 2, k === S.count - 1 ? c + S.depth / 2 : c + S.run / 2];
+    return [k === 0 ? q.u1 : c - S.run / 2, k === S.count - 1 ? c + S.depth / 2 : c + S.run / 2];
   };
-  // REVISI v76: dinding penahan tebing & lis batu dipotong RAPI di kedua tangga air (t = −14 & 13.6) → tanpa glitch tembus!
   {
-    const STAIR_T = W.HARBOR_STAIRS.centers,
-      cuts: [number, number][] = [
-        [q.t0 - 0.4, STAIR_T[0]! - 1.35],
-        [STAIR_T[0]! + 1.35, STAIR_T[1]! - 1.35],
-        [STAIR_T[1]! + 1.35, q.t1 + 0.4],
-      ];
-    for (const [a, b] of cuts) {
-      const mid = (a + b) / 2,
-        len = b - a;
-      box(q.u1 - 0.4, mid, top - 1.7, len, 3.4, 0.8, 0xa88a60);
-      // REVISI v81 (GLITCH TEMBOK PENOPANG DI BAWAH JEMBATAN KAYU): lis batu (puncak top+0.19) dulu MENEMBUS papan
-      //  dermaga kayu (geladak top+0.06, pangkalnya menumpang 1.5 m di dermaga batu) → tonjolan krem berkedip di
-      //  pangkal setiap jembatan. Kini lis & pita lazuardi dipotong rapi di tiap jembatan; di bawahnya dipasang
-      //  balok tumpuan kayu yang rata di bawah papan + 2 tiang penopang ke air.
-      let segs: [number, number][] = [[a, b]];
-      for (const pr of H.piers) {
-        const c0 = pr.t0 - 0.12,
-          c1 = pr.t1 + 0.12;
-        segs = segs.flatMap(([s0, s1]) => {
-          if (c1 <= s0 || c0 >= s1) return [[s0, s1]] as [number, number][];
-          const o: [number, number][] = [];
-          if (c0 - s0 > 0.05) o.push([s0, c0]);
-          if (s1 - c1 > 0.05) o.push([c1, s1]);
-          return o;
-        });
-      }
-      for (const [s0, s1] of segs) {
-        box(q.u1 - 0.3, (s0 + s1) / 2, top + 0.08, s1 - s0, 0.22, 1.04, 0xe4d0a6);
-        box(q.u1 + 0.01, (s0 + s1) / 2, top - 0.18, s1 - s0, 0.16, 0.08, LAPIS);
-      }
-    }
+    const STAIR_T = S.centers;
     for (const pr of H.piers) {
       const tc = (pr.t0 + pr.t1) / 2,
         w = pr.t1 - pr.t0;
-      // balok tumpuan melintang tepat di bawah papan (puncak = dasar papan) menutup sambungan batu→kayu
-      box(q.u1 + 0.05, tc, pr.top - 0.17, w + 0.24, 0.14, 0.5, 0x5a3e24);
-      box(q.u1 + 0.05, tc, pr.top - 0.43, w + 0.1, 0.38, 0.4, 0x8a7050);
-      for (const sd of [-1, 1]) box(q.u1 + 0.1, tc + sd * (w / 2 - 0.15), top - 1.5, 0.3, 2.6, 0.3, 0x6a4a2c);
-    }
-    for (let k = 0; k < 24; k++) {
-      const tk = q.t0 + (k + 0.5) * (wt / 24);
-      if (STAIR_T.some((tc) => Math.abs(tk - tc) < 1.55)) continue;
-      box(q.u1 - 0.01, tk, top - 0.7 - (k % 2) * 0.68, wt / 24 - 0.1, 0.5, 0.06, 0x9a7c54);
+      // balok tumpuan kayu di muka tembok tepat di bawah papan + 2 tiang penopang sampai dasar sungai
+      kbox("plank", q.u1 + 0.2, tc, pr.top - 0.24, w + 0.2, 0.28, 0.4, 0x7a5432);
+      for (const sd of [-1, 1])
+        kbox("plank", q.u1 + 0.2, tc + sd * (w / 2 - 0.15), (pr.top - 0.38 + FOOT) / 2, 0.28, pr.top - 0.38 - FOOT, 0.28, 0x6a4a2c);
     }
     for (const tc of STAIR_T) {
-      // lantai atas tangga yang rata & bersih (menutup sambungan dermaga → anak tangga)
+      // bordes atas tangga: pelat batu 4 cm DI ATAS lantai (jelas bukan sebidang), dari lis sampai anak tangga pertama
       const landing = W.harborStairLandings().find((p) => Math.abs((p.t0 + p.t1) / 2 - tc) < 0.01)!;
-      box((landing.u0 + landing.u1) / 2, tc, landing.top - 0.12, landing.t1 - landing.t0, 0.24, landing.u1 - landing.u0, STONE);
+      const lu0 = landing.u0,
+        lu1 = q.u1; // bagian di atas fondasi
+      kbox("stone", (lu0 + lu1) / 2, tc, landing.top - 0.1, landing.t1 - landing.t0, 0.2, lu1 - lu0, 0xe4d0a6);
+      // bagian bordes yang menjorok ke sungai: balok pejal sampai FOOT (tanpa kolong)
+      kbox("stone", (q.u1 + landing.u1) / 2, tc, (landing.top + FOOT) / 2, landing.t1 - landing.t0, landing.top - FOOT, landing.u1 - q.u1, 0xe4d0a6);
       for (const sd of [-1, 1]) {
-        // REVISI v82 (GLITCH DI BAWAH TANGGA TURUN KE SUNGAI): pipi tangga dulu 6 balok kecil melayang
-        //  yang saling tumpang & menonjol ke anak tangga (gerigi berkedip). Kini pipi batu PEJAL per
-        //  jenjang: rata di luar anak tangga, turun sampai dasar tembok, bertutup lis krem.
+        // pipi tangga PEJAL sampai FOOT di luar lebar anak tangga (tidak menyentuh pijakan)
         for (let k = 0; k < S.count; k++) {
           const [c0, c1] = stepSpan(k),
-            ty = top + S.firstTop - k * S.rise + 0.32,
-            bot = top - 3.4;
-          box((c0 + c1) / 2, tc + sd * 1.36, (ty + bot) / 2, 0.3, ty - bot, c1 - c0, 0xb89a6e);
-          box((c0 + c1) / 2, tc + sd * 1.36, ty + 0.04, 0.36, 0.08, c1 - c0, 0xe4d0a6);
+            ty = top + S.firstTop - k * S.rise + 0.32;
+          kbox("stone", (c0 + c1) / 2, tc + sd * 1.36, (ty + FOOT) / 2, 0.3, ty - FOOT, c1 - c0, 0xb89a6e);
         }
-        box(q.u1 - 0.2, tc + sd * 1.38, top + 0.45, 0.42, 0.9, 0.42, 0xe4d0a6);
-        box(q.u1 - 0.2, tc + sd * 1.38, top + 0.95, 0.48, 0.14, 0.48, 0xd8a848);
+        box(q.u1 - 0.2, tc + sd * 1.5, top + 0.45, 0.4, 0.9, 0.4, 0xe4d0a6);
+        box(q.u1 - 0.2, tc + sd * 1.5, top + 0.95, 0.48, 0.12, 0.48, 0xd8a848);
         P(
           new THREE.TorusGeometry(0.16, 0.03, 4, 12),
           0xc8b088,
-          Q(q.u1 + 0.18, tc + sd * 1.53, top - 0.42),
+          Q(q.u1 + 0.18, tc + sd * 1.0, top - 0.42),
           [0, YAW + PI / 2, 0],
         );
       }
     }
   }
-  for (const t of [q.t0 - 0.2, q.t1 + 0.2]) {
-    box((q.u0 + q.u1) / 2, t, top - 1.0, 0.8, 2.2, du, 0xa88a60);
-    box((q.u0 + q.u1) / 2, t, top + 0.1, 1.0, 0.2, du + 0.2, 0xe0caa0);
-  }
-  // tangga batu turun ke air di antara dermaga
-  //  REVISI v82: tiap anak tangga kini balok PEJAL sampai dasar tembok & tidak saling tumpang (dulu
-  //  tumpang 5 cm dengan permukaan sejajar → berkedip, dan kolong bawah tangga bolong ke sungai).
+  // tangga batu turun ke air: tiap anak tangga balok PEJAL sampai FOOT, bersambung tanpa tumpang
   for (const [i, step] of W.harborStairSteps().entries()) {
     const k = i % S.count,
-      [c0, c1] = stepSpan(k),
-      bot = top - 3.4;
-    box((c0 + c1) / 2, (step.t0 + step.t1) / 2, (step.top + bot) / 2, step.t1 - step.t0, step.top - bot, c1 - c0, k % 2 ? STONE : STONE2);
-    // bibir anak tangga (nosing) sedikit menonjol & lebih terang
-    box(c1 - 0.04, (step.t0 + step.t1) / 2, step.top - 0.03, step.t1 - step.t0 - 0.02, 0.06, 0.1, 0xd8c8a4);
+      [c0, c1] = stepSpan(k);
+    if (c1 <= c0 + 0.01) continue;
+    kbox("stone", (c0 + c1) / 2, (step.t0 + step.t1) / 2, (step.top + FOOT) / 2, step.t1 - step.t0, step.top - FOOT, c1 - c0, k % 2 ? 0xd8c4a0 : 0xc8b48c);
   }
   // tiang tambat batu
   for (let t = q.t0 + 2; t <= q.t1 - 2; t += 4.6) {
@@ -681,7 +693,8 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[], d
         WOOD2,
       );
       // REVISI v60: tiang pancang di LUAR tepi papan & menonjol 0.28 m (dulu kepala tiang sebidang papan → z-fighting)
-      for (let u = p.u0 + 0.6; u <= p.u1; u += 2) {
+      for (let u = Math.max(p.u0 + 0.6, H.quay.u1 + 0.6); u <= p.u1; u += 2) {
+        // REVISI v83: tiang pancang hanya di atas air (dulu juga menembus lantai batu)
         P(
           cyl(0.12, 0.14, p.top + 2.88, 8),
           WOOD2,
