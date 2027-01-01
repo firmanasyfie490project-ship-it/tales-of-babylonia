@@ -122,6 +122,7 @@ import {
   ENKIDU_BOSS,
 } from "./rules";
 import { FIRMAN_ONLY_TEXT, urukHero } from "./urukRomance";
+import { GIL_ARS, arsPattern, type ArsShot } from "./gilArsenal";
 import {
   enkEscImpact,
   enkEscOff,
@@ -447,6 +448,8 @@ export interface Input {
   skill4?: boolean;
   /** REVISI v41: Skill ke-5 (tombol C) — Firman wujud bayangan: Abyssal Bloodthorn. */
   skill5?: boolean;
+  /** REVISI v83: jurus Gudang Harta Gate of Babylon (indeks GIL_ARS.list; -1/undefined = tidak ada) — tombol 4–9 */
+  gob?: number;
   /** tombol khusus Firman × Rukkhadevata (tombol G). */
   lovers?: boolean;
   /** REVISI v38: tombol khusus wujud bayangan Firman (tombol V). */
@@ -508,6 +511,8 @@ export interface Blade {
   /** Damage & radius khusus (Tembok Raja F); default GIL_E. */
   d?: number;
   hr?: number;
+  /** REVISI v83: skala senjata (Ig-Alima raksasa) */
+  s?: number;
 }
 /** SKILL BARU Gilgamesh F: dinding portal sejajar di belakang Gilgamesh. `pts` = posisi dunia portal (diperbarui tiap frame). */
 export interface GobWall {
@@ -1068,6 +1073,13 @@ export interface Game {
   /** ARENA LATIHAN (bukan story): samsak / duel Enkidu + papan damage. */
   practice?: Practice | null;
   gilMero?: GilMero | null;
+  /** REVISI v83: tembakan Gudang Harta yang sedang berjalan (jurus Gate of Babylon tambahan) */
+  gilArs?: { t: number; shots: ArsShot[] } | null;
+  /** cooldown tiap jurus Gudang Harta (indeks GIL_ARS.list) */
+  gilArsCd?: number[];
+  /** REVISI v83: PASIF Perisai Babylon — lapis perisai aktif, arah hadap, waktu tiap lapis pecah */
+  gilShield?: { t: number; layers: number; yaw: number; broke: number[] } | null;
+  gilShieldCd?: number;
   /** jurus Ea aktif (E/F versi Ea). */
   gilEaSk?: GilEaSk | null;
   /** Bekas parit topan Hempasan Aura Ea (T) di tanah — efek visual sendiri, memudar. */
@@ -1536,6 +1548,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   // setelah Meteor mendarat semua serangannya auto kritikal selama XBAL.q.critDur dtk
   if (source === XBAL_HERO && (g.xbal.critT ?? 0) > 0) o = { ...o, crit: true };
   const fullPower = g.practice && source === 4 ? PRACTICE.gilDmg : 1; // ARENA LATIHAN: Gilgamesh FULL POWER
+  // REVISI v83: Restu Merodach membuff SEMUA serangan & skill Gilgamesh (Ea mendapat tambahan sendiri lewat gilEaMul)
+  const meroMul = source === 4 ? gilMeroMul(g) : 1;
   const hit = criticalHit(
     base *
       (HERO_DAMAGE[source] ?? 1) *
@@ -1544,6 +1558,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       arthurMul *
       akashaMul *
       fullPower *
+      meroMul *
       (source === HERC_HERO && g.herc.rageT > 0 ? 1 + HERC.t.atk : 1) * // buff ATK raungan Frenzied Rampage
       (source === HERC_HERO ? hercPow(g) : 1) * // kekuatan Heracles naik BERTAHAP per nyawa hilang
       (0.9 + rnd() * 0.2),
@@ -2092,7 +2107,7 @@ function kill(g: Game, e: Enemy) {
     if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, wbColour(e.boss));
   }
 }
-function hurt(g: Game, amt: number, ground: boolean) {
+export function hurt(g: Game, amt: number, ground: boolean) {
   const p = g.p;
   if (p.iframe > 0 || g.phase !== "playing") return;
   if (g.practice?.clash && g.practice.clash.ph > 0) return; // adu kekuatan: tidak ada damage luar
@@ -2110,6 +2125,8 @@ function hurt(g: Game, amt: number, ground: boolean) {
   }
   // Heracles R: kuda-kuda Eye of the Mind menangkis serangan → counter
   if (hercCatch(g)) return;
+  // REVISI v83 PASIF Gilgamesh "Perisai Babylon": lapis perisai harta keluar dari portal di depan dan menahan serangan
+  if (gilShieldBlock(g)) return;
   // Heracles: Super Armor Frenzied Rampage & resistansi God Hand terhadap elemen yang pernah membunuhnya
   g.herc.lastZ = hercZone(g);
   if (g.active === HERC_HERO) dmg *= hercTakenMul(g);
@@ -2823,6 +2840,7 @@ function doBurst(g: Game) {
     p.castT = h.qT;
     g.ea = { t: 0, x: p.x, z: p.z, boom: false };
     g.gilEaSk = null;
+    g.gilArs = null;
     g.slowmo = GIL_Q.slow;
     sfx(g, "gil_gate");
   } else if (g.active === 5) {
@@ -3403,12 +3421,13 @@ export function gilEaMul(g: Game) {
   const m = g.gilMero;
   return m && m.stackT > 0 ? 1 + m.stacks * GIL_M.eaBuff : 1;
 }
-function gilEaConsume(g: Game) {
-  if (g.gilMero) {
-    g.gilMero.stacks = 0;
-    g.gilMero.stackT = 0;
-  }
+/** REVISI v83: pengali SEMUA skill Gilgamesh dari Restu Merodach */
+export function gilMeroMul(g: Game) {
+  const m = g.gilMero;
+  return m && m.stackT > 0 ? 1 + m.stacks * GIL_M.allBuff : 1;
 }
+/** REVISI v83: Restu Merodach TIDAK lagi habis saat Ea dilepas — bertahan penuh selama buffDur (membuff semua skill) */
+function gilEaConsume(_g: Game) {}
 // JURUS EA (setelah Raungan Ea) — E "Sumbu Badai Dunia", F "Pilar Pemisah Langit" (R = Bor Dimensi di gilMerodach).
 function gilEaSkE(g: Game, h: Game["heroes"][number]) {
   const p = g.p,
@@ -3784,7 +3803,7 @@ function gilMeroUpdate(g: Game, dt: number) {
       m.stacks = Math.min(M.charges, m.stacks + 1);
       m.stackT = M.buffDur;
       g.banner = {
-        text: `RESTU MERODACH — DAMAGE EA +${Math.round(m.stacks * M.eaBuff * 100)}%`,
+        text: `RESTU MERODACH — SEMUA SKILL +${Math.round(m.stacks * M.allBuff * 100)}% · EA +${Math.round(m.stacks * (M.allBuff + M.eaBuff) * 100)}%`,
         t: 1.3,
       };
     }
@@ -3812,6 +3831,96 @@ function gilMeroUpdate(g: Game, dt: number) {
     puff(g, 1, p.x, 1.2, p.z, 26, 8);
     m.dash = null;
   }
+}
+// ===== REVISI v83: GUDANG HARTA GATE OF BABYLON (6 jurus tambahan) & PASIF PERISAI BABYLON =====
+function gilArsCast(g: Game, i: number) {
+  const def = GIL_ARS.list[i];
+  const cds = (g.gilArsCd ??= GIL_ARS.list.map(() => 0));
+  if (!def || (cds[i] ?? 0) > 0 || g.ea || g.gilBreak) return false;
+  const p = g.p,
+    f = gilFocus(g);
+  const alive = g.enemies.filter((e) => !e.dead && e.spawnT <= 0);
+  const foe = (e: Enemy) => ({ id: e.id, x: e.x, y: enemyAimY(e), z: e.z, r: e.r });
+  // hadap Gilgamesh ke target agar pola yang "di belakang Gilgamesh" tersusun rapi
+  if (f.e) p.yaw = Math.atan2(f.e.x - p.x, f.e.z - p.z);
+  const shots = arsPattern(def.id, {
+    x: p.x,
+    z: p.z,
+    yaw: p.yaw,
+    tgt: f.e ? foe(f.e) : null,
+    foes: alive.map(foe),
+    rnd,
+  });
+  const A = (g.gilArs ??= { t: 0, shots: [] });
+  // beberapa jurus boleh berjalan bersamaan: tembakan baru digeser ke waktu sekarang
+  for (const s of shots) s.at += A.t;
+  A.shots.push(...shots);
+  cds[i] = def.cd;
+  g.banner = { text: `GATE OF BABYLON — ${def.name.toUpperCase()}`, t: 1.1 };
+  sfx(g, "king_portal");
+  if (def.id === "igalima") sfx(g, "gil_q");
+  return true;
+}
+function gilArsUpdate(g: Game, dt: number) {
+  const cds = g.gilArsCd;
+  if (cds) for (let i = 0; i < cds.length; i++) if ((cds[i] ?? 0) > 0) cds[i] = Math.max(0, cds[i]! - dt);
+  if ((g.gilShieldCd ?? 0) > 0) g.gilShieldCd = Math.max(0, g.gilShieldCd! - dt);
+  const S = g.gilShield;
+  if (S) {
+    S.t += dt;
+    // perisai menghadap musuh terdekat (berputar halus)
+    const n = nearest(g, g.p.x, g.p.z, 60);
+    const want = n ? Math.atan2(n.x - g.p.x, n.z - g.p.z) : g.p.yaw;
+    S.yaw += angDiff(want, S.yaw) * (1 - Math.exp(-8 * dt));
+    const lastBreak = S.broke.length ? Math.max(...S.broke) : -1;
+    if (S.t > GIL_ARS.shield.dur || (S.layers <= 0 && S.t - lastBreak > 0.6)) {
+      g.gilShield = null;
+      g.gilShieldCd = GIL_ARS.shield.cd;
+    }
+  }
+  const A = g.gilArs;
+  if (!A) return;
+  A.t += dt;
+  let last = 0,
+    shots = 0;
+  for (const s of A.shots) {
+    last = Math.max(last, s.at);
+    if (s.fired || A.t < s.at) continue;
+    s.fired = true;
+    const e = s.tid >= 0 ? g.enemies.find((q) => q.id === s.tid && !q.dead) : undefined;
+    const tx = e ? e.x + (rnd() - 0.5) * e.r : s.tx,
+      ty = e ? enemyAimY(e) + (rnd() - 0.5) * 0.6 : s.ty,
+      tz = e ? e.z + (rnd() - 0.5) * e.r : s.tz;
+    const dx = tx - s.px,
+      dy = ty - s.py,
+      dz = tz - s.pz,
+      l = Math.hypot(dx, dy, dz) || 1;
+    g.blades.push({ x: s.px, y: s.py, z: s.pz, vx: (dx / l) * s.sp, vy: (dy / l) * s.sp, vz: (dz / l) * s.sp, t: l / s.sp, v: s.v, d: s.d, hr: s.hr, s: s.s });
+    if (++shots % 3 === 1) sfx(g, "gil_shot");
+  }
+  if (A.t > last + GIL_ARS.open + 0.2) g.gilArs = null;
+}
+/** PASIF Perisai Babylon — dipanggil dari hurt(). true = serangan ditahan perisai. */
+function gilShieldBlock(g: Game) {
+  if (g.active !== 4) return false;
+  const K = GIL_ARS.shield,
+    p = g.p;
+  let S = g.gilShield;
+  if (!S) {
+    if ((g.gilShieldCd ?? 0) > 0) return false;
+    const n = nearest(g, p.x, p.z, 60);
+    S = g.gilShield = { t: 0, layers: K.layers, yaw: n ? Math.atan2(n.x - p.x, n.z - p.z) : p.yaw, broke: [] };
+    sfx(g, "gil_gate");
+    g.banner = { text: "PERISAI BABYLON", t: 0.9 };
+  }
+  if (S.layers <= 0) return false;
+  S.layers--;
+  S.broke.push(S.t);
+  p.iframe = Math.max(p.iframe, 0.25);
+  g.shake = Math.max(g.shake, 0.2);
+  sfx(g, "gil_sword");
+  if (S.layers <= 0) sfx(g, "gil_hit");
+  return true;
 }
 function gilUpdate(g: Game, dt: number, real: number) {
   const gate = g.gate;
@@ -3860,6 +3969,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
     }
     if (gate.t <= 1e-8) g.gate = null;
   }
+  gilArsUpdate(g, dt);
   for (const b of g.blades) {
     if (b.t > 0) {
       const travel = Math.min(dt, b.t);
@@ -3870,9 +3980,12 @@ function gilUpdate(g: Game, dt: number, real: number) {
       if (b.t <= 0) {
         if (b.y < 0.8) b.y = 0;
         areaDamage(g, b.x, b.z, b.hr ?? GIL_E.hitR, b.d ?? GIL_E.dmg, { c: 1, source: 4 });
-        puff(g, 1, b.x, Math.max(0.3, b.y), b.z, 7, 6);
-        g.shake = Math.max(g.shake, 0.12);
-        sfx(g, "gil_hit");
+        puff(g, 1, b.x, Math.max(0.3, b.y), b.z, (b.s ?? 1) > 2 ? 60 : 7, (b.s ?? 1) > 2 ? 14 : 6);
+        g.shake = Math.max(g.shake, (b.s ?? 1) > 2 ? 1 : 0.12);
+        if ((b.s ?? 1) > 2) {
+          addFx(g, FX.RING, b.x, 0.1, b.z, 0.9, (b.hr ?? 4) * 1.6, 0, 4);
+          sfx(g, "ea_boom");
+        } else if (rnd() < 0.5) sfx(g, "gil_hit");
       }
     } else b.t -= dt;
   }
@@ -10433,11 +10546,12 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   const skill3 = !!inp.skill3 && !stunnedByQin;
   const skill4 = !!inp.skill4 && !stunnedByQin;
   const skill5 = !!inp.skill5 && !stunnedByQin;
+  const gobIn = !stunnedByQin && inp.gob !== undefined && inp.gob >= 0 ? inp.gob : -1;
   const loversIn = !!inp.lovers && !stunnedByQin;
   const shadowIn = !!inp.shadow && !stunnedByQin;
   const dash = inp.dash && !stunnedByQin;
   if (stunnedByQin) inp.attack = false;
-  g.exSkill = !!g.explore && (skill || burst || skill2 || skill3 || skill4 || skill5);
+  g.exSkill = !!g.explore && (skill || burst || skill2 || skill3 || skill4 || skill5 || gobIn >= 0);
   g.civicAtk = !!g.explore && inp.attack;
   let sw = inp.switchTo;
   inp.skill = inp.burst = inp.dash = false;
@@ -10445,6 +10559,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   inp.skill3 = false;
   inp.skill4 = false;
   inp.skill5 = false;
+  inp.gob = -1;
   inp.lovers = false;
   inp.shadow = false;
   inp.switchTo = -1;
@@ -10803,6 +10918,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === 1 && skill2 && h.rCd <= 0) rinJudgment(g, h);
     else if (g.active === 2 && skill2 && h.rCd <= 0) capGlacier(g, h);
     else if (g.active === 3 && skill2 && h.rCd <= 0) pierroPrison(g, h);
+    else if (g.active === 4 && gobIn >= 0 && !g.ea && !g.gilBreak) gilArsCast(g, gobIn);
     else if (g.active === 4 && skill2 && h.rCd <= 0) gilMerodach(g, h);
     else if (g.active === 4 && skill3 && h.tCd <= 0 && !g.gilBreak && !g.gilEaSk)
       gilBreakCast(g, h);
@@ -15850,6 +15966,7 @@ function gilStagger(g: Game, dealt: number, armor: boolean) {
   g.gate = null;
   g.gobWall = null;
   g.gilEaSk = null;
+  g.gilArs = null;
   if (g.gilMero) g.gilMero.dash = null;
   p.castT = 0;
   p.y = 0;
