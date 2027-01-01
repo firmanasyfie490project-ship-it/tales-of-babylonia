@@ -64,7 +64,7 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     for (const d of GIL_ARS.list) {
       const { shots } = arsPlan(d.id, ctx());
       // REVISI v86: Gatling, Orbit, Lorong Langit & Semburan Tanah dijalankan mesin tiap frame; Rantai Enkidu hanya rantai
-      if (d.id === "aegis" || d.id === "orbit" || d.id === "corridor" || d.id === "erupt" || d.id === "legion") {
+      if (d.id === "aegis" || d.id === "orbit" || d.id === "wings" || d.id === "corridor" || d.id === "erupt" || d.id === "legion") {
         expect(shots.length).toBe(0);
         continue;
       }
@@ -87,7 +87,8 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     // REVISI v86: Busur lebih banyak dari sebelumnya (dulu 11), Sayap beberapa portal, Fokus 10 portal tinggi
     expect(uniq("halo")).toBe(GIL_ARS.halo.n);
     expect(GIL_ARS.halo.n).toBeGreaterThan(11);
-    expect(uniq("wings")).toBe(GIL_ARS.wings.n);
+    // REVISI v88: Gerbang Pemburu dijalankan mesin tiap frame (portal mengepung musuh saat itu)
+    expect(uniq("wings")).toBe(0);
     expect(uniq("canopy")).toBeGreaterThanOrEqual(30);
     expect(uniq("sphere")).toBeGreaterThanOrEqual(60);
     expect(uniq("focus")).toBe(GIL_ARS.focus.n);
@@ -182,15 +183,13 @@ describe("REVISI v84 Gilgamesh — 10 formasi Gate of Babylon", () => {
     run(g, input, 1.5);
     expect(g.gilAegis ?? null).toBeNull();
   });
-  it("Cincin Mengorbit: 6 portal mengikuti tubuh & menembak otomatis selama 6 dtk", () => {
+  it("REVISI v88 Taring Enkidu: 4 portal di punggung, rantai mengejar lalu selesai", () => {
     const { g, input } = arena();
     input.gob = GIL_ARS.list.findIndex((d) => d.id === "orbit");
-    run(g, input, 1.2);
-    expect(g.gilArsPortals!.length).toBe(6);
-    const p = g.gilArsPortals![0]!;
-    expect(Math.hypot(p.x - g.p.x, p.z - g.p.z)).toBeCloseTo(GIL_ARS.orbit.r, 0);
-    run(g, input, 5.5);
-    expect(g.gilOrbit ?? null).toBeNull();
+    run(g, input, 1.2, () => (input.gob = -1));
+    expect(g.gilArsPortals!.length).toBe(GIL_ARS.orbit.n);
+    run(g, input, GIL_ARS.orbit.dur + 3);
+    expect(g.gilFang ?? null).toBeNull();
   });
   it("Semburan Tanah melambungkan musuh biasa (knock-up)", () => {
     const { g, input } = arena();
