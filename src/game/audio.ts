@@ -592,6 +592,55 @@ function orchHit(f: number, vol: number, delay = 0, len = 1.8) {
   braam(f, len, vol * 0.55, delay);
   nz({ dur: len * 1.2, vol: vol * 0.16, type: "highpass", f: 5200, f2: 3800, q: 0.5, att: 0.004, rel: len, delay });
 }
+// ================================================================
+// REVISI v89: SUARA EA DIROMBAK LAGI — bukan orkestra/paduan suara. Isinya badai sungguhan:
+//  PETIR menyambar (letupan + retakan bercabang + robekan + gelegar + gemuruh bergulung),
+//  DENTUMAN ledakan berat yang BERUNTUN, dan ANGIN TOPAN yang melolong & menderu (hembusan naik-turun).
+// ================================================================
+/** DENTUMAN besar "DHUAAR": pukulan sub turun + badan ledakan berdistorsi + serpihan + gema bergulung */
+function blast(vol: number, delay = 0, len = 2.4, f = 70) {
+  voice({ f: f * 1.7, f2: 24, dur: len * 0.7, type: "sine", vol: vol * 1.25, drive: 2.4, ff: 320, att: 0.003, rel: len * 0.6, delay });
+  voice({ f: 38, f2: 21, dur: len, type: "sine", vol: vol * 0.95, ff: 170, att: 0.01, rel: len * 0.85, delay });
+  nz({ dur: len * 0.55, vol: vol * 0.95, type: "lowpass", f: 2800, f2: 130, q: 0.6, att: 0.004, rel: len * 0.5, delay });
+  noise(0.14, vol * 0.75, "bandpass", 950, 240, 0.7, delay);
+  for (let i = 0; i < 9; i++) noise(0.02 + Math.random() * 0.04, vol * (0.1 + Math.random() * 0.2), "bandpass", 1200 + Math.random() * 3200, 900, 2, delay + 0.06 + Math.random() * len * 0.45);
+  nz({ dur: len, vol: vol * 0.5, type: "lowpass", f: 520, f2: 50, q: 0.7, att: 0.08, rel: len * 0.8, trem: 5, trem2: 1.4, depth: 0.45, delay: delay + 0.08 });
+}
+/** rentetan dentuman beruntun (makin jauh makin pelan) */
+function blasts(n: number, span: number, vol: number, delay = 0, len = 1.8) {
+  for (let i = 0; i < n; i++) {
+    const d = delay + (i * span) / n + (Math.random() * span) / n * 0.5;
+    blast(vol * (0.6 + Math.random() * 0.4) * (1 - (i / n) * 0.35), d, len * (0.8 + Math.random() * 0.4), 52 + Math.random() * 40);
+  }
+}
+/** PETIR menyambar dekat: letupan tajam → retakan bercabang rapat → robekan udara → gelegar → gemuruh bergulung panjang */
+function thunderStrike(vol: number, delay = 0, len = 3) {
+  noise(0.03, vol * 1.3, "highpass", 700, 1100, 0.5, delay);
+  for (let i = 0; i < 24; i++) {
+    const d = delay + 0.004 + Math.pow(Math.random(), 1.7) * 0.45;
+    noise(0.008 + Math.random() * 0.03, vol * (0.3 + Math.random() * 0.6), "bandpass", 1400 + Math.random() * 4600, 900 + Math.random() * 1800, 1.2, d);
+  }
+  nz({ dur: 0.55, vol: vol * 0.85, type: "bandpass", f: 3000, f2: 520, q: 0.8, att: 0.005, rel: 0.45, trem: 38, trem2: 12, depth: 0.7, delay });
+  voice({ f: 95, f2: 30, dur: Math.min(1.3, len * 0.5), type: "sine", vol: vol * 1.05, drive: 1.8, ff: 260, att: 0.005, rel: Math.min(1.1, len * 0.4), delay: delay + 0.02 });
+  nz({ dur: len, vol: vol * 0.95, type: "lowpass", f: 1500, f2: 80, q: 0.6, att: 0.02, rel: len * 0.8, trem: 9, trem2: 2.2, depth: 0.6, delay: delay + 0.04 });
+  nz({ dur: len * 0.9, vol: vol * 0.6, type: "lowpass", f: 400, f2: 60, q: 0.9, att: len * 0.08, rel: len * 0.6, trem: 3.3, trem2: 1.1, depth: 0.7, delay: delay + 0.25 });
+  voice({ f: 46, f2: 26, dur: len * 0.8, type: "sine", vol: vol * 0.7, ff: 200, att: 0.15, rel: len * 0.6, delay: delay + 0.15 });
+}
+/** ANGIN TOPAN: pita lolongan beresonansi yang bergeser + deru lebar; hembusan (g0→g1 per dtk) naik-turun */
+function gale(dur: number, vol: number, delay = 0, f0 = 320, f1 = 700, g0 = 0.6, g1 = 1.4) {
+  for (const [m, q, v] of [[1, 5, 1], [1.62, 6, 0.55], [0.55, 3, 0.8]] as const)
+    nz({ dur, vol: vol * v, type: "bandpass", f: f0 * m, f2: f1 * m, q, att: dur * 0.35, rel: dur * 0.4, trem: g0 * (0.8 + Math.random() * 0.5), trem2: g1, depth: 0.65, delay: delay + Math.random() * 0.08 });
+  nz({ dur, vol: vol * 0.6, type: "bandpass", f: f1 * 0.9, f2: f0 * 1.1, q: 7, att: dur * 0.4, rel: dur * 0.4, trem: g0 * 1.3, trem2: g1 * 1.2, depth: 0.7, delay: delay + 0.05 });
+  nz({ dur, vol: vol * 0.95, type: "lowpass", f: 480, f2: 1100, q: 0.5, att: dur * 0.3, rel: dur * 0.4, trem: g0 * 0.7, trem2: g1 * 0.8, depth: 0.5, delay });
+  nz({ dur: dur * 0.9, vol: vol * 0.1, type: "highpass", f: 2400, f2: 3400, q: 0.5, att: dur * 0.4, rel: dur * 0.4, trem: g0 * 1.8, depth: 0.6, delay: delay + 0.1 });
+}
+/** satu hembusan angin kencang lewat "WHOOOSH" */
+function gust(vol: number, delay = 0, dur = 1.2, f0 = 250, f1 = 1400) {
+  nz({ dur, vol, type: "bandpass", f: f0, f2: f1, q: 1.2, att: dur * 0.45, rel: dur * 0.5, delay });
+  nz({ dur: dur * 0.9, vol: vol * 0.7, type: "lowpass", f: 300, f2: 900, q: 0.7, att: dur * 0.45, rel: dur * 0.5, delay });
+}
+/** badai dalam satu bungkus gema terbuka (gema lembah, bukan aula) */
+const storm = (len: number, fn: () => void, k = 1) => hall(0.22 * k, len, fn, k);
 // nada kerajaan (D minor → D mayor)
 const N = { D1: 36.7, D2: 73.4, A1: 55, A2: 110, Bb1: 58.3, Bb2: 116.5, C3: 130.8, D3: 146.8, F3: 174.6, Fs3: 185, A3: 220, Bb3: 233.1, D4: 293.7, F4: 349.2, Fs4: 370, A4: 440 };
 const SOUNDS: Record<string, () => void> = {
@@ -752,28 +801,28 @@ const SOUNDS: Record<string, () => void> = {
     voice({ f: 110, f2: 70, dur: 0.5, type: "sawtooth", vol: 0.08, ff: 700, drive: 2 });
   },
   // ===== REVISI v88: ENUMA ELISH & RAUNGAN EA — orkestra epik di aula bergema =====
-  gil_q: () => hall(0.42, 3.2, () => { /* Enuma Elish dimulai: BRAAAM + taiko + paduan suara membengkak */ braam(N.D2, 2.6, 0.34); taiko(0.5, 0.0); taiko(0.36, 0.42); choir([N.D3, N.A3, N.D4, N.F4], 3.0, 0.16, 0.2, 1.2); thunderFar(0.14, 0.9); }),
-  ea_q_gate: () => hall(0.45, 2.6, () => { /* gerbang Ea terbuka di antara kaki — dentum dalam + paduan suara "ooh" lembut */ taiko(0.36, 0, 70); nz({ dur: 1.8, vol: 0.12, type: "lowpass", f: 300, f2: 1200, q: 0.8, att: 0.6, rel: 0.9 }); choir([N.D3, N.A3, N.D4], 2.2, 0.11, 0.1, 0.9, "o"); goldShimmer(0.012, 0.3, 4); }),
-  ea_q_rise: () => hall(0.4, 2.8, () => { /* Ea naik keluar gerbang — tiup logam rendah membengkak + gemuruh */ brass([N.D2, N.A2], 2.4, 0.2, 0, 1.4, 1100); eaRumble(2.4, 0.22, 40, 52, 0, 1.0); }),
-  ea_q_grip: () => hall(0.42, 2.4, () => { /* Ea digenggam — taiko ganda + hentakan tiup logam */ taiko(0.5, 0); taiko(0.4, 0.2, 76); brass([N.D3, N.F3, N.A3], 1.2, 0.22, 0.02, 0.12, 2600); clang(660, 0.03, 0.02, 0.5); }),
-  ea_gather: () => hall(0.45, 3.4, () => { /* badai langit mengalir ke Ea — paduan suara membengkak + angin badai + petir jauh */ choir([N.D3, N.A3, N.D4, N.F4], 3.6, 0.17, 0, 2.2); brass([N.D2, N.A2], 3.4, 0.12, 0.3, 2.6, 900); eaWind(3.4, 0.14, 200, 520, 0, 2.0); eaRumble(3.4, 0.24, 36, 46, 0, 2.0); thunderFar(0.14, 0.9); thunderFar(0.18, 2.1); }),
-  ea_seal: () => hall(0.45, 3.0, () => { /* segel Ea terlepas — BRAAAM Bb + petir + paduan suara pindah akor */ braam(N.Bb1, 2.4, 0.36); taiko(0.46, 0); thunderClap(0.26, 0.05); choir([N.Bb2, N.F3, N.Bb3, N.D4], 2.6, 0.15, 0.08, 0.5); }),
-  ea_thunder_big: () => hall(0.4, 3.2, () => { /* PETIR MENGGELEGAR — dua sambaran + taiko + gemuruh bergulung */ thunderClap(0.42, 0); taiko(0.42, 0.02, 70); thunderClap(0.3, 0.45); brass([N.C3, N.A2 * 1.5], 2.0, 0.12, 0.1, 0.5, 1400); }),
-  ea_spinup: () => hall(0.4, 2.8, () => { /* Ea berputar makin cepat — pusaran badai dalam + paduan suara naik + simbal tersedot (tanpa "srrnggg") */ vortex(2.6, 0.2, 0, 1.5, 11); choirVoice(N.D3, 2.6, 0.08, 0, 1.8, "a", N.A3); choirVoice(N.A3, 2.6, 0.07, 0.02, 1.8, "a", N.D4 * 1.5); brass([N.D2], 2.6, 0.12, 0, 2.2, 1600); swell(2.5, 0.07, 0.1); }),
-  ea_fire: () => hall(0.5, 4.4, () => { /* ENUMA ELISH DILEPAS — BRAAAM raksasa + hantaman orkestra + paduan suara D MAYOR penuh + petir beruntun */ orchHit(N.D2, 0.5, 0, 2.6); braam(N.D1, 3.4, 0.3, 0.02); choir([N.D3, N.Fs3, N.A3, N.D4, N.Fs4, N.A4], 3.8, 0.22, 0.04, 0.15); thunderClap(0.32, 0.1); thunderClap(0.24, 0.9); thunderClap(0.18, 1.8); nz({ dur: 3.6, vol: 0.18, type: "lowpass", f: 800, f2: 60, q: 0.7, att: 0.05, rel: 2.8 }); }),
-  ea_boom: () => hall(0.5, 4.2, () => { /* hantaman Enuma Elish — DOOM dunia + taiko + braam + ekor paduan suara + petir */ doom(0.62, 0, 3.4); taiko(0.55, 0, 66); braam(N.D2, 2.8, 0.26, 0.03); thunderClap(0.34, 0.05); thunderClap(0.22, 0.9); choir([N.D3, N.A3, N.D4], 3.6, 0.12, 0.2, 0.6, "o"); nz({ dur: 3.4, vol: 0.2, type: "lowpass", f: 1000, f2: 60, q: 0.7, att: 0.02, rel: 2.8 }); }),
+  gil_q: () => storm(3.2, () => { /* REVISI v89: Enuma Elish dimulai — angin topan bangkit + petir + dentuman */ gale(3.4, 0.2, 0, 220, 480, 0.5, 1.2); thunderStrike(0.32, 0.12, 2.4); blast(0.36, 0.15, 2.2); eaRumble(3.2, 0.22, 40, 30, 0, 0.4); thunderStrike(0.22, 1.6, 1.9); }, 0.85),
+  ea_q_gate: () => storm(2.6, () => { /* gerbang Ea terbuka — dentuman dalam + hembusan + petir */ blast(0.4, 0, 2.2, 60); gust(0.24, 0.05, 1.6, 180, 900); thunderStrike(0.22, 0.7, 2.0); }),
+  ea_q_rise: () => storm(2.8, () => { /* Ea naik — angin menderu + gemuruh + petir + dentuman */ gale(2.9, 0.22, 0, 200, 560, 0.6, 1.4); eaRumble(2.8, 0.26, 36, 50, 0, 0.6); thunderStrike(0.26, 0.5, 2.3); blast(0.32, 1.5, 1.4); }),
+  ea_q_grip: () => storm(2.4, () => { /* Ea digenggam — dentuman ganda + petir + hembusan */ blast(0.48, 0, 2.2, 80); blast(0.32, 0.22, 1.8, 60); thunderStrike(0.32, 0.02, 2.2); gust(0.22, 0, 1.0, 300, 1200); }, 0.8),
+  ea_gather: () => storm(3.4, () => { /* badai langit mengalir ke Ea — angin topan + petir beruntun + dentuman */ gale(4.5, 0.26, 0, 240, 640, 0.5, 1.6); eaRumble(4.4, 0.26, 34, 46, 0, 1.5); [0.2, 1.1, 1.9, 2.7, 3.3].forEach((d, i) => thunderStrike(0.3 - i * 0.02, d, Math.min(2.6, 4.5 - d))); blast(0.32, 1.1, 1.8); blast(0.36, 2.7, 1.7); }),
+  ea_seal: () => storm(3.0, () => { /* segel Ea terlepas — petir menggelegar + dentuman besar + hembusan */ thunderStrike(0.44, 0, 2.8); blast(0.52, 0.02, 2.6, 70); blast(0.32, 0.5, 2.0, 55); gust(0.26, 0, 1.4, 200, 1500); }, 0.72),
+  ea_thunder_big: () => storm(3.2, () => { /* PETIR MENGGELEGAR — tiga sambaran + dentuman */ thunderStrike(0.46, 0, 3.0); thunderStrike(0.36, 0.45, 2.6); thunderStrike(0.3, 1.1, 2.3); blast(0.42, 0.02, 2.6); }, 0.8),
+  ea_spinup: () => storm(2.8, () => { /* Ea berputar makin cepat — TORNADO (hembusan makin rapat) + gemuruh naik + petir + dentuman */ gale(3.1, 0.3, 0, 260, 900, 1.2, 9); eaRumble(3.0, 0.28, 38, 62, 0, 1.5); thunderStrike(0.26, 0.6, 2.0); thunderStrike(0.3, 1.5, 1.6); blast(0.32, 2.2, 0.9); }),
+  ea_fire: () => storm(4.4, () => { /* ENUMA ELISH DILEPAS — DHUAAR raksasa + petir + rentetan dentuman + topan menderu */ blast(0.72, 0, 3.6, 70); thunderStrike(0.46, 0.03, 3.2); blasts(6, 2.6, 0.42, 0.35); thunderStrike(0.36, 0.9, 2.8); thunderStrike(0.3, 1.9, 2.6); gale(5.2, 0.3, 0.05, 300, 160, 1.4, 0.5); eaRumble(5.2, 0.3, 40, 24, 0, 0.02); }, 0.5),
+  ea_boom: () => storm(4.2, () => { /* hantaman Enuma Elish — dentuman dunia + rentetan 8 ledakan + petir + angin sisa */ blast(0.78, 0, 3.8, 60); blasts(8, 3.0, 0.44, 0.25); thunderStrike(0.42, 0.05, 3.0); thunderStrike(0.32, 1.4, 2.6); gale(4.8, 0.24, 0.2, 260, 140, 1, 0.4); }, 0.5),
   // Raungan Ea (T)
-  ea_t_gate: () => hall(0.45, 2.4, () => { /* gerbang samping terbuka — dentum dalam + "ooh" rendah + hembusan */ taiko(0.34, 0, 66); choir([N.D3, N.A3], 1.9, 0.1, 0.05, 0.6, "o"); nz({ dur: 1.4, vol: 0.1, type: "lowpass", f: 240, f2: 900, q: 0.8, att: 0.5, rel: 0.7 }); }),
-  ea_t_grip: () => hall(0.42, 2.2, () => { /* Ea dicabut dari gerbang — hentakan tiup logam + taiko */ taiko(0.48, 0); brass([N.D2, N.A2, N.D3], 1.3, 0.24, 0.01, 0.1, 2200); clang(587, 0.028, 0.01, 0.5); }),
-  ea_charge_t: () => hall(0.45, 3.6, () => { /* Ea diangkat & mengumpulkan badai — tiup logam dan paduan suara naik perlahan + pusaran */ brass([N.D2, N.A2], 3.6, 0.16, 0, 3.0, 1300); choir([N.D3, N.A3, N.D4], 3.8, 0.14, 0.2, 2.6); vortex(3.6, 0.13, 0.1, 1.0, 7); eaRumble(3.6, 0.22, 34, 46, 0, 2.2); thunderFar(0.14, 1.2); swell(3.4, 0.05, 0.3); }),
-  ea_roar: () => hall(0.48, 3.8, () => { /* RAUNGAN EA — BRAAAM + raungan topan (formant berat) + taiko + petir */ braam(N.D2, 2.8, 0.38); taiko(0.55, 0, 70); taiko(0.4, 0.28, 60); beastRoar(2.2, 0.11, 88, 52, 0.02); eaWind(2.8, 0.18, 220, 640, 0.05, 0.08); thunderClap(0.3, 0.08); choir([N.D3, N.F3, N.A3, N.D4], 2.8, 0.13, 0.06, 0.2); }),
+  ea_t_gate: () => storm(2.4, () => { /* gerbang samping terbuka — dentuman + hembusan + petir */ blast(0.38, 0, 2.0, 60); gust(0.26, 0.05, 1.5, 200, 1000); thunderStrike(0.2, 0.8, 1.7); }),
+  ea_t_grip: () => storm(2.2, () => { /* Ea dicabut — dentuman + petir + hembusan */ blast(0.48, 0, 2.1, 80); thunderStrike(0.34, 0.02, 2.2); gust(0.22, 0, 1.0, 300, 1400); }, 0.72),
+  ea_charge_t: () => storm(3.6, () => { /* Ea diangkat & mengumpulkan badai — topan makin kencang + petir beruntun + dentuman */ gale(4.5, 0.28, 0, 220, 700, 0.6, 5); eaRumble(4.4, 0.28, 34, 52, 0, 1.6); [0.4, 1.5, 2.5, 3.3].forEach((d) => thunderStrike(0.28, d, Math.min(2.4, 4.5 - d))); blast(0.32, 2.0, 1.6); }),
+  ea_roar: () => storm(3.8, () => { /* RAUNGAN EA — dentuman + TOPAN MENGAUM (angin berat) + petir + rentetan ledakan */ blast(0.62, 0, 3.2, 70); gale(4.2, 0.36, 0, 380, 200, 2, 0.6); gale(3.6, 0.24, 0.05, 140, 110, 1.2, 0.5); thunderStrike(0.46, 0.02, 3.0); blasts(5, 2.2, 0.38, 0.3); thunderStrike(0.32, 1.2, 2.4); }, 0.6),
   // Jurus Ea lain (E/F/R sesudah kunci terlepas) — kini juga di aula bergema dengan lapisan orkestra
-  ea_spin: () => hall(0.35, 1.4, () => { /* Ea berputar — pusaran dalam "wuum" + dentum (tanpa desing tinggi) */ vortex(0.9, 0.16, 0, 3, 7); taiko(0.22, 0.02, 80); }),
-  ea_beam: () => hall(0.42, 3.4, () => { /* Sumbu Badai — braam + berkas badai rendah + paduan suara + petir */ braam(N.D2, 2.6, 0.3); taiko(0.42, 0); voice({ f: 46, f2: 52, dur: 3.0, type: "sine", vol: 0.24, ff: 180, att: 0.15, rel: 0.7 }); nz({ dur: 3.0, vol: 0.18, type: "lowpass", f: 600, f2: 900, q: 0.6, att: 0.1, rel: 0.7 }); choir([N.D3, N.A3, N.D4], 3.0, 0.12, 0.1, 0.4); thunderClap(0.22, 0.2); }),
-  ea_sky: () => hall(0.42, 2.6, () => { /* langit terbelah — petir + taiko + hentakan tiup logam */ thunderClap(0.32, 0); taiko(0.42, 0.01, 72); brass([N.D2, N.A2], 1.6, 0.18, 0, 0.15, 1800); eaRumble(1.6, 0.24, 44, 30); }),
-  ea_pillar: () => hall(0.42, 2.6, () => { /* pilar badai menghantam — hantaman orkestra + petir */ orchHit(N.D2, 0.36, 0, 1.4); thunderClap(0.22, 0.02); }),
-  ea_drill: () => hall(0.35, 1.6, () => { /* terjangan Ea — pusaran + taiko + hentakan tiup logam */ vortex(0.8, 0.16, 0, 4, 10); taiko(0.42, 0.02); brass([N.D2, N.A2], 0.7, 0.18, 0.02, 0.08, 2000); }),
-  ea_crack: () => hall(0.3, 1.0, () => { /* retakan petir merah — dalam, tanpa bip */ noise(0.05, 0.16, "highpass", 2600, 6000, 0.8); zapE(5, 0.22, 0.06); nz({ dur: 0.6, vol: 0.14, type: "lowpass", f: 800, f2: 90, q: 0.7, delay: 0.02 }); }),
+  ea_spin: () => storm(1.4, () => { /* Ea berputar — pusaran angin + dentum */ gale(1.4, 0.22, 0, 300, 700, 3, 8); blast(0.22, 0.02, 0.9, 90); }),
+  ea_beam: () => storm(3.4, () => { /* Sumbu Badai — dentuman + angin topan + petir beruntun */ blast(0.46, 0, 2.6); gale(4.0, 0.26, 0, 260, 420, 1.5, 3); eaRumble(4.0, 0.3, 46, 52); thunderStrike(0.32, 0.02, 2.4); thunderStrike(0.3, 1.3, 2.4); thunderStrike(0.26, 2.4, 1.7); }, 0.78),
+  ea_sky: () => storm(2.6, () => { /* langit terbelah — petir + dentuman + hembusan */ thunderStrike(0.46, 0, 2.6); blast(0.44, 0.02, 2.2); gust(0.24, 0, 1.2, 200, 1400); }, 0.78),
+  ea_pillar: () => storm(2.6, () => { /* pilar badai menghantam — dentuman + petir + hembusan */ blast(0.52, 0, 2.4); thunderStrike(0.38, 0.02, 2.4); gust(0.2, 0.05, 1.3, 250, 1100); }),
+  ea_drill: () => storm(1.6, () => { /* terjangan Ea — pusaran angin kencang + dentuman */ gale(1.5, 0.24, 0, 320, 900, 4, 10); blast(0.4, 0.03, 1.4); }),
+  ea_crack: () => storm(1.0, () => { /* retakan petir merah */ thunderStrike(0.32, 0, 1.0); }),
   // Secret Final Boss Gilgamesh
   /** Dentingan rantai emas Enkidu: gemerincing logam berlapis + tarikan berat */
   king_chain: () => { for (let i = 0; i < 16; i++) { const f = 1500 + Math.random() * 2400, d = i * 0.03 + Math.random() * 0.015; noise(0.035, 0.12, "bandpass", f, f * 0.8, 6, d); tone(f * 1.2, 0.09, "triangle", 0.02, f * 0.8, d); } nz({ dur: 0.75, vol: 0.16, type: "bandpass", f: 600, f2: 3000, q: 1.4, att: 0.04 }); voice({ f: 98, f2: 55, dur: 0.7, type: "sawtooth", vol: 0.1, ff: 600, drive: 3 }); },
