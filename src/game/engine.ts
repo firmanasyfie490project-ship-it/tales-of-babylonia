@@ -122,7 +122,7 @@ import {
   ENKIDU_BOSS,
 } from "./rules";
 import { FIRMAN_ONLY_TEXT, urukHero } from "./urukRomance";
-import { GIL_ARS, aegisPortals, arsPlan, orbitPortals, portalCloseEase, portalOpenEase, type ArsPortal, type ArsShot } from "./gilArsenal";
+import { GIL_ARS, aegisPortals, arsChainPoint, arsGates, arsPlan, orbitPortals, portalCloseEase, portalOpenEase, type ArsChain, type ArsGate, type ArsPortal, type ArsShot } from "./gilArsenal";
 import {
   enkEscImpact,
   enkEscOff,
@@ -517,6 +517,23 @@ export interface Blade {
   kup?: number;
   /** REVISI v84: ledakan area di titik jatuh — Fokus Bintang */
   boom?: { r: number; d: number };
+}
+/** REVISI v85: rantai Enkidu formasi Gudang Harta yang sedang hidup. `t` = dtk sejak melesat (negatif = portal membuka). */
+export interface ArsChainLive extends ArsChain {
+  t: number;
+  /** kepala rantai (diperbarui tiap frame) */
+  hx: number;
+  hy: number;
+  hz: number;
+  /** titik kendali lengkung saat ini */
+  cx: number;
+  cy: number;
+  cz: number;
+  /** 0 terbang · 1 menjerat · 2 ditarik kembali · 3 portal menutup */
+  ph: number;
+  hit: boolean;
+  /** kekencangan rantai 0..1 (untuk render) */
+  k: number;
 }
 /** SKILL BARU Gilgamesh F: dinding portal sejajar di belakang Gilgamesh. `pts` = posisi dunia portal (diperbarui tiap frame). */
 export interface GobWall {
@@ -1078,11 +1095,13 @@ export interface Game {
   practice?: Practice | null;
   gilMero?: GilMero | null;
   /** REVISI v83: tembakan Gudang Harta yang sedang berjalan (jurus Gate of Babylon tambahan) */
-  gilArs?: { t: number; shots: ArsShot[] } | null;
+  gilArs?: { t: number; shots: ArsShot[]; gates?: ArsGate[] } | null;
+  /** REVISI v85: rantai Enkidu dari portal acak (atas/bawah berselang-seling) milik formasi Gudang Harta */
+  gilArsChains?: ArsChainLive[] | null;
   /** cooldown tiap jurus Gudang Harta (indeks GIL_ARS.list) */
   gilArsCd?: number[];
   /** REVISI v84: formasi 7 Cincin Mengorbit (6 portal mengikuti tubuh, menembak otomatis tiap 0,5 dtk) */
-  gilOrbit?: { t: number; fire: number; ang: number } | null;
+  gilOrbit?: { t: number; fire: number; ang: number; idx?: number } | null;
   /** REVISI v84: formasi 6 Kubah Pertahanan Depan (memblokir serangan + tembakan balasan) */
   gilAegis?: { t: number; fire: number; idx: number; yaw: number; blocks: number; flash: number } | null;
   /** REVISI v84: formasi 10 Legiun Raja Babylon — Gilgamesh bersedekap selama `t` < GIL_ARS.legion.pose */
@@ -2853,6 +2872,7 @@ function doBurst(g: Game) {
     g.ea = { t: 0, x: p.x, z: p.z, boom: false };
     g.gilEaSk = null;
     g.gilArs = null;
+    g.gilArsChains = null;
     g.gilLegion = null;
     g.slowmo = GIL_Q.slow;
     sfx(g, "gil_gate");
@@ -3063,7 +3083,7 @@ function gilChainsBind(g: Game, c: Chains, x: number, z: number, main: Enemy | n
   addFx(g, FX.RING, x, hy, z, 0.6, (main?.r ?? 1.5) * 1.8, 0, 1);
   addFx(g, FX.SIGIL, x, 0, z, GIL_R.bind, GIL_R.r * 0.8, 0, 1);
   puff(g, 1, x, hy, z, 50, 9);
-  g.shake = Math.max(g.shake, 0.5);
+  // REVISI v85: tanpa getaran kamera
   g.banner = { text: "TERJERAT ENKIDU — TEMBOK BABYLON DIBUKA!", t: 1.6 };
   sfx(g, "chain");
   if (g.gobWall && !g.gobWall.on) gilWallOpen(g, g.gobWall);
@@ -3332,7 +3352,7 @@ function gilWallCast(g: Game, h: Game["heroes"][number]) {
   gilChains(g);
   p.castT = Math.max(p.castT, 0.5);
   g.banner = { text: "RANTAI ENKIDU — PERBURUAN", t: 1.3 };
-  g.shake = Math.max(g.shake, 0.3);
+  // REVISI v85: tanpa getaran kamera
   sfx(g, "gil_gate");
 }
 function gilWallOpen(g: Game, w: GobWall) {
@@ -3340,7 +3360,7 @@ function gilWallOpen(g: Game, w: GobWall) {
   w.on = true;
   w.t = 0;
   w.pts = gobWallPoints(p.x, GIL_F.hover, p.z, w.fx, w.fz);
-  g.shake = Math.max(g.shake, 0.8);
+  // REVISI v85: tanpa getaran kamera
   sfx(g, "king_portal");
   sfx(g, "gil_gate");
 }
@@ -3415,7 +3435,7 @@ function gilWallUpdate(g: Game, dt: number) {
     for (const pt of w.pts) fire(pt);
     sfx(g, "gil_shot");
     sfx(g, "gil_gate");
-    g.shake = Math.max(g.shake, 0.9);
+    // REVISI v85: tanpa getaran kamera
   } else if (sv >= 2 && n && w.t < F.dur - 0.35) {
     w.acc = (w.acc ?? 0) + dt;
     while (w.acc >= F.stream) {
@@ -3903,9 +3923,10 @@ function gilArsCast(g: Game, i: number) {
   if (f.e) p.yaw = Math.atan2(f.e.x - p.x, f.e.z - p.z);
   cds[i] = def.cd;
   g.banner = { text: `GATE OF BABYLON — ${def.name.toUpperCase()}`, t: 1.1 };
+  // REVISI v85: "sst" halus + denting kecil saat gerbang terbuka (tanpa getaran kamera)
   sfx(g, "gil_gate");
   if (def.id === "orbit") {
-    g.gilOrbit = { t: 0, fire: 0.4, ang: -p.yaw };
+    g.gilOrbit = { t: 0, fire: 0.4, ang: -p.yaw, idx: 0 };
     return true;
   }
   if (def.id === "aegis") {
@@ -3922,10 +3943,19 @@ function gilArsCast(g: Game, i: number) {
     foes: alive.map(foe),
     rnd,
   });
-  const A = (g.gilArs ??= { t: 0, shots: [] });
+  const A = (g.gilArs ??= { t: 0, shots: [], gates: [] });
   // beberapa formasi boleh berjalan bersamaan: tembakan baru digeser ke waktu sekarang
   for (const s of plan.shots) s.at += A.t;
   A.shots.push(...plan.shots);
+  // satu portal per posisi (buka sekali → tahan → tutup) — tidak lagi bergetar/berkedip
+  (A.gates ??= []).push(...arsGates(plan.shots));
+  // rantai Enkidu dari portal acak berselang-seling atas/bawah
+  if (plan.chains.length) {
+    const L = (g.gilArsChains ??= []);
+    for (const c of plan.chains)
+      L.push({ ...c, t: -(c.at), hx: c.px, hy: c.py, hz: c.pz, cx: (c.px + c.tx) / 2 + c.bx, cy: (c.py + c.ty) / 2 + c.by, cz: (c.pz + c.tz) / 2 + c.bz, ph: 0, hit: false, k: 0 });
+    sched(g, Math.max(0, plan.chains[0]!.at - 0.05), () => sfx(g, "king_chain"));
+  }
   // zona bahaya emas di tanah (segel berputar). Banyak zona kecil → satu segel yang menaunginya (hemat efek)
   let zs = plan.zones;
   if (zs.length > 3) {
@@ -3937,12 +3967,71 @@ function gilArsCast(g: Game, i: number) {
   for (const z of zs) addFx(g, FX.SIGIL, z.x, 0.08, z.z, z.dur, z.r, 0, 1, 1);
   if (def.id === "legion") {
     g.gilLegion = { t: 0 };
-    g.shake = Math.max(g.shake, 0.6);
     sfx(g, "gob_legion");
   } else if (def.id === "sphere" || def.id === "erupt" || def.id === "focus") sfx(g, "gob_tele");
   else sfx(g, "king_portal");
   return true;
 }
+/** REVISI v85: rantai Enkidu formasi — melesat melengkung halus dari portal → menjerat → ditarik kembali → portal menutup */
+function gilArsChainsUpdate(g: Game, dt: number) {
+  const L = g.gilArsChains;
+  if (!L?.length) return;
+  const C = GIL_ARS.chain;
+  let hits = 0;
+  for (const c of L) {
+    c.t += dt;
+    if (c.t < 0) continue;
+    const e = c.tid >= 0 ? g.enemies.find((q) => q.id === c.tid && !q.dead) : undefined;
+    if (e) {
+      c.tx = e.x;
+      c.ty = enemyAimY(e);
+      c.tz = e.z;
+    }
+    // titik kendali: tengah portal–sasaran + lengkung (mengencang saat menjerat)
+    const bend = c.ph === 0 ? 1 : c.ph === 1 ? Math.max(0.18, 1 - (c.t - C.fly) * 2.5) : 0.55;
+    c.cx = (c.px + c.tx) / 2 + c.bx * bend;
+    c.cy = (c.py + c.ty) / 2 + c.by * bend;
+    c.cz = (c.pz + c.tz) / 2 + c.bz * bend;
+    if (c.t < C.fly) {
+      c.ph = 0;
+      const u = c.t / C.fly,
+        e2 = 1 - (1 - u) * (1 - u) * (1 - u); // easeOutCubic — melesat lalu melambat halus
+      arsChainPoint(c.px, c.py, c.pz, c.cx, c.cy, c.cz, c.tx, c.ty, c.tz, e2, _chP);
+      c.hx = _chP.x;
+      c.hy = _chP.y;
+      c.hz = _chP.z;
+      c.k = u;
+    } else if (c.t < C.fly + C.hold) {
+      c.ph = 1;
+      c.hx = c.tx;
+      c.hy = c.ty;
+      c.hz = c.tz;
+      c.k = 1;
+      if (!c.hit) {
+        c.hit = true;
+        hits++;
+        if (e) {
+          e.bindT = Math.max(e.bindT, C.hold + 0.15);
+          damage(g, e, c.d, { c: 1, source: 4 });
+        } else areaDamage(g, c.tx, c.tz, 1.2, c.d, { c: 1, source: 4 });
+        puff(g, 1, c.tx, c.ty, c.tz, 6, 4);
+      }
+    } else if (c.t < C.fly + C.hold + C.back) {
+      c.ph = 2;
+      const u = (c.t - C.fly - C.hold) / C.back,
+        e2 = u * u;
+      arsChainPoint(c.px, c.py, c.pz, c.cx, c.cy, c.cz, c.tx, c.ty, c.tz, 1 - e2, _chP);
+      c.hx = _chP.x;
+      c.hy = _chP.y;
+      c.hz = _chP.z;
+      c.k = 1 - u;
+    } else c.ph = 3;
+  }
+  if (hits) sfx(g, "chain");
+  g.gilArsChains = L.filter((c) => c.t < C.fly + C.hold + C.back + GIL_ARS.close);
+  if (!g.gilArsChains.length || g.active !== 4) g.gilArsChains = null;
+}
+const _chP = { x: 0, y: 0, z: 0 };
 /** Semburan Tanah: musuh biasa terlambung (parabola) & tak bisa bergerak; boss cukup tertahan sejenak */
 function gilKnockUp(g: Game, x: number, z: number, r: number, h: number) {
   const K = GIL_ARS.erupt,
@@ -3964,11 +4053,13 @@ function gilKnockUp(g: Game, x: number, z: number, r: number, h: number) {
 }
 /** Fokus Bintang: semua senjata bertemu → ledakan area besar */
 function gilFocusBoom(g: Game, x: number, y: number, z: number, r: number, d: number) {
+  // REVISI v85: ledakan emas — kubah cahaya + 2 gelombang kejut + debu emas; TANPA getaran kamera
   areaDamage(g, x, z, r, d, { c: 1, source: 4 });
+  addFx(g, FX.DOME, x, 0, z, 0.9, r * 0.9, 0, 1);
   addFx(g, FX.RING, x, 0.1, z, 0.9, r * 1.5, 0, 1);
   addFx(g, FX.RING, x, 0.1, z, 0.6, r * 0.9, 0, 6);
-  puff(g, 1, x, Math.max(0.6, y), z, 70, 16);
-  g.shake = Math.max(g.shake, 0.9);
+  sched(g, 0.12, () => addFx(g, FX.RING, x, 0.12, z, 0.8, r * 2.1, 0, 1));
+  puff(g, 1, x, Math.max(0.6, y), z, 80, 18);
   sfx(g, "gob_burst");
 }
 function gilArsUpdate(g: Game, dt: number) {
@@ -4008,15 +4099,26 @@ function gilArsUpdate(g: Game, dt: number) {
     O.ang += dt * K.spin;
     const k = portalScale(O.t, K.dur);
     orbitPortals(p.x, py0, p.z, O.ang, _arsTmp);
+    // REVISI v85: menembak BERGILIRAN mengikuti putaran cincin (aliran spiral), laju total sama (n tembakan / fire dtk);
+    //  0,5 dtk terakhir semua portal menembak serentak sebagai penutup
     O.fire -= dt;
-    if (O.fire <= 0 && O.t < K.dur - 0.25) {
-      O.fire += K.fire;
+    const step = K.fire / K.n;
+    while (O.fire <= 0 && O.t < K.dur - 0.25) {
+      O.fire += step;
       const e = nearest(g, p.x, p.z, K.range);
       if (e) {
-        const ey = enemyAimY(e);
-        for (const q of _arsTmp) gilBlade(g, q.x, q.y, q.z, e.x + (rnd() - 0.5) * e.r, ey, e.z + (rnd() - 0.5) * e.r, 58, K.dmg, K.hr, Math.floor(rnd() * 4));
-        gobShotSfx(g, _arsTmp.length);
+        const ey = enemyAimY(e),
+          q = _arsTmp[(O.idx = ((O.idx ?? 0) + 1) % _arsTmp.length)]!;
+        gilBlade(g, q.x, q.y, q.z, e.x + (rnd() - 0.5) * e.r, ey, e.z + (rnd() - 0.5) * e.r, 58, K.dmg, K.hr, Math.floor(rnd() * 4));
+        gobShotSfx(g, 1);
       }
+    }
+    if (O.t >= K.dur - 0.5 && O.t - dt < K.dur - 0.5) {
+      const e = nearest(g, p.x, p.z, K.range);
+      if (e)
+        for (const q of _arsTmp)
+          gilBlade(g, q.x, q.y, q.z, e.x + (rnd() - 0.5) * e.r, enemyAimY(e), e.z + (rnd() - 0.5) * e.r, 62, K.dmg * 1.5, K.hr, 1, 1.2);
+      gobShotSfx(g, _arsTmp.length);
     }
     for (const q of _arsTmp) P.push({ ...q, s: q.s * k });
     if (O.t >= K.dur || g.active !== 4) g.gilOrbit = null;
@@ -4029,7 +4131,7 @@ function gilArsUpdate(g: Game, dt: number) {
     AG.flash = Math.max(0, AG.flash - dt * 3);
     const n = nearest(g, p.x, p.z, K.range);
     const want = n ? Math.atan2(n.x - p.x, n.z - p.z) : p.yaw;
-    AG.yaw += angDiff(want, AG.yaw) * (1 - Math.exp(-9 * dt));
+    AG.yaw += angDiff(want, AG.yaw) * (1 - Math.exp(-4.5 * dt)); // REVISI v85: berbelok halus (dulu menyentak)
     const k = portalScale(AG.t, K.dur);
     aegisPortals(p.x, py0, p.z, AG.yaw, _arsTmp);
     AG.fire -= dt;
@@ -4045,6 +4147,7 @@ function gilArsUpdate(g: Game, dt: number) {
     for (const q of _arsTmp) P.push({ ...q, s: q.s * k * (1 + AG.flash * 0.35) });
     if (AG.t >= K.dur || g.active !== 4) g.gilAegis = null;
   }
+  gilArsChainsUpdate(g, dt);
   const A = g.gilArs;
   if (!A) return;
   A.t += dt;
@@ -4086,7 +4189,6 @@ function gilAegisBlock(g: Game) {
   AG.blocks++;
   AG.flash = 1;
   p.iframe = Math.max(p.iframe, 0.2);
-  g.shake = Math.max(g.shake, 0.2);
   sfx(g, "gob_block");
   aegisPortals(p.x, Math.max(0, p.y), p.z, AG.yaw, _arsTmp);
   const e = nearest(g, p.x, p.z, 60);
@@ -4094,8 +4196,11 @@ function gilAegisBlock(g: Game) {
     fz = Math.cos(AG.yaw);
   for (const q of _arsTmp) {
     puff(g, 1, q.x, q.y, q.z, 4, 3);
-    if (e) gilBlade(g, q.x, q.y, q.z, e.x + (rnd() - 0.5) * e.r, enemyAimY(e), e.z + (rnd() - 0.5) * e.r, 66, K.counter, K.hr, 1);
-    else gilBlade(g, q.x, q.y, q.z, p.x + fx * 24, q.y * 0.5, p.z + fz * 24, 66, K.counter, K.hr, 1);
+    // REVISI v85: balasan = KIPAS senjata dari semua portal kubah (menyebar sedikit lalu bertemu di musuh)
+    const sx = (q.x - p.x) * 0.5,
+      sz = (q.z - p.z) * 0.5;
+    if (e) gilBlade(g, q.x, q.y, q.z, e.x + sx * 0.4 + (rnd() - 0.5) * e.r, enemyAimY(e), e.z + sz * 0.4 + (rnd() - 0.5) * e.r, 66, K.counter, K.hr, 1, 1.15);
+    else gilBlade(g, q.x, q.y, q.z, p.x + fx * 24 + sx * 3, q.y * 0.5, p.z + fz * 24 + sz * 3, 66, K.counter, K.hr, 1, 1.15);
   }
   gobShotSfx(g, 5);
   return true;
@@ -4161,7 +4266,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
         if (b.kup) gilKnockUp(g, b.x, b.z, b.hr ?? 2, b.kup);
         if (b.boom) gilFocusBoom(g, b.x, Math.max(0.3, b.y), b.z, b.boom.r, b.boom.d);
         puff(g, 1, b.x, Math.max(0.3, b.y), b.z, (b.s ?? 1) > 2 ? 60 : 7, (b.s ?? 1) > 2 ? 14 : 6);
-        g.shake = Math.max(g.shake, (b.s ?? 1) > 2 ? 1 : 0.12);
+        // REVISI v85: senjata Gate of Babylon tidak lagi menggetarkan kamera (dulu tiap senjata 0,12 → kamera gemetar terus)
         if (b.kup) {
           // tombak semburan tanah: retakan & debu di kaki, tanpa dentum Ig-Alima
           addFx(g, FX.RING, b.x, 0.1, b.z, 0.6, (b.hr ?? 2) * 1.4, 0, 1);
@@ -4208,29 +4313,27 @@ function gilUpdate(g: Game, dt: number, real: number) {
     const cross = (tt: number) => ea.t >= tt && ea.t - real < tt;
     if (cross(QP.A)) {
       sfx(g, "gil_gate");
-      g.shake = Math.max(g.shake, 0.3);
+      // REVISI v85: tanpa getaran kamera
     }
     if (cross(QP.A + GIL_Q.portal * 0.55)) sfx(g, "king_portal");
     if (cross(QP.B)) {
       sfx(g, "gil_grab");
-      g.shake = Math.max(g.shake, 0.35);
+      // REVISI v85: tanpa getaran kamera
     }
     // badai mengalir (ea_gather) → pusaran emas diam = PETIR MENGGELEGAR & langit mendung (ea_thunder_big)
     // → Ea berputar makin cepat (ea_spinup) → TEMBAKAN (ea_fire). Tanpa bunyi pendek yang diulang-ulang (kesan ngelag).
     if (cross(QP.C)) {
       sfx(g, "ea_gather");
-      g.shake = Math.max(g.shake, 0.6);
+      // REVISI v85: tanpa getaran kamera
     }
-    if (ea.t > QP.C && ea.t < QP.D)
-      g.shake = Math.max(g.shake, 0.25 + (0.35 * (ea.t - QP.C)) / GIL_Q.gather);
+    // REVISI v85: getaran kamera saat Ea mengumpulkan/berputar dihapus
     if (cross(QP.D)) {
       sfx(g, "gil_unlock");
       sfx(g, "ea_thunder_big");
-      g.shake = Math.max(g.shake, 0.9);
+      // REVISI v85: tanpa getaran kamera
     }
     if (cross(QP.E)) sfx(g, "ea_spinup");
-    if (ea.t > QP.E && ea.t < QP.F)
-      g.shake = Math.max(g.shake, 0.2 + (0.5 * (ea.t - QP.E)) / GIL_Q.spinUp);
+    // REVISI v85: getaran kamera saat Ea mengumpulkan/berputar dihapus
     // Ea diarahkan → titik hantaman LURUS searah bidikan Ea (target terkunci di depan, jarak dibatasi)
     if (ea.t >= T2 - 0.5 && !ea.aimed) {
       ea.aimed = true;
@@ -4254,7 +4357,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
       rupture.y2 = p.y + 3.8;
       rupture.z2 = p.z;
       ea.rup = rupture;
-      g.shake = Math.max(g.shake, 0.6);
+      // REVISI v85: tanpa getaran kamera
       sfx(g, "ea_fire");
     }
     // sambaran pelepasan selalu menempel ke Ea (tidak tertinggal di udara saat Gilgamesh turun)
@@ -4292,7 +4395,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
       addFx(g, FX.ERUPTION, gx, 0, gz, 1, 14, 0, 4);
       puff(g, 4, gx, 1, gz, 160, 22);
       puff(g, 2, gx, 3, gz, 90, 14);
-      g.shake = 1.6;
+      // REVISI v85: tanpa getaran kamera
       g.banner = { text: "ENUMA ELISH", t: 2 };
       sfx(g, "ea_boom");
     }
@@ -16153,6 +16256,7 @@ function gilStagger(g: Game, dealt: number, armor: boolean) {
   g.gobWall = null;
   g.gilEaSk = null;
   g.gilArs = null;
+  g.gilArsChains = null;
   g.gilOrbit = null;
   g.gilAegis = null;
   g.gilLegion = null;
