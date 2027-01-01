@@ -1,23 +1,29 @@
+// REVISI v88 — 2 Sayap → "Gerbang Pemburu": portal ACAK muncul mengepung musuh (kiri, kanan, atas, bawah tanah, belakang)
+//   dan terus MENGEJAR musuh sejauh apa pun; 1 Busur Punggung kini portal tersusun rapi membentuk BUSUR 2 lapis;
+//   7 Orbit → "Taring Enkidu": 4 portal melepas rantai Enkidu bertombak yang MENGEJAR sangat jauh (meliuk seperti
+//   skill boss Enkidu), MENUSUK, melilit sasaran lalu ditarik dan berburu lagi; 8 Semburan Tanah dirombak: tiap portal
+//   menyemburkan KIPAS 3 tombak, dan di kaki musuh muncul LINGKAR 8 tombak menyilang + TOMBAK RAKSASA yang meledak;
+//   portal di tanah (Rantai Enkidu dll.) kini rebah rata di atas tanah — tidak lagi tenggelam.
 // REVISI v87 — Sayap acak di semua sudut, Bola 360° lebih rapat + ledakan api besar (portal lenyap saat meledak),
 //   Lorong Langit 2 gelombang + pedang raksasa penutup, Semburan Tanah melesat tinggi ke langit, Fokus Bintang ledakan api besar,
 //   Rantai Enkidu LURUS portal-ke-portal (atas→tanah & tanah→atas), tata letak tombol 2 baris rapi.
 // REVISI v86 — GUDANG HARTA GATE OF BABYLON (jurus tambahan Gilgamesh playable), dirombak sesuai permintaan:
 //   1 Busur Punggung   — 16 portal ACAK di belakang Gilgamesh (jarak antarportal dijaga, tidak menumpuk); tombak
 //                        PENETRASI tinggi menembus semua musuh di lintasannya
-//   2 Sayap            — 10 portal acak di kiri-kanan punggung; keluar tombak & pedang BESAR
+//   2 Gerbang Pemburu  — (REVISI v88) portal acak MENGEPUNG musuh dari segala sisi & mengejarnya sejauh apa pun
 //   3 Hujan Langit     — (tidak diubah)
 //   4 Bola 360°        — ±130 portal bola penuh; menembak BERGILIRAN (spiral) → SERENTAK semua → LEDAKAN;
 //                        portal bertahan lama sesudahnya lalu menutup pelan (gaya boss Gilgamesh lama). Tanpa rantai.
 //   5 Lorong Langit    — portal muncul satu per satu di LANGIT, berjejer lurus MENGEJAR musuh, tiap portal
 //                        menghujamkan senjata ke bawah (dijalankan mesin tiap frame: gilChase)
 //   6 Gatling Belati   — 6 portal kecil berputar seperti laras gatling di depan Gilgamesh, memberondong belati 10 dtk
-//   7 Cincin Mengorbit — (tidak diubah)
+//   7 Taring Enkidu    — (REVISI v88) 4 portal, rantai Enkidu bertombak MENGEJAR sangat jauh, menusuk & melilit
 //   8 Semburan Tanah   — portal tanah muncul berjejer lurus MENGEJAR musuh; tombak melesat ke atas lalu hilang. Tanpa rantai.
 //   9 Fokus Bintang    — portal TINGGI di atas, tombak besar keluar BERSAMAAN → ledakan. Tanpa rantai.
 //  10 Rantai Enkidu    — (menggantikan Legiun) rantai dari portal acak seperti rantai Firman; langsung mengikat bila kena
 //  PORTAL: satu portal per posisi (arsGates) — buka sekali, tetap terbuka selama menembak, lalu menutup.
 //  Modul ini MURNI: menghasilkan daftar tembakan + rantai + zona bahaya. Formasi yang bergerak (Gatling, Orbit,
-//  Lorong, Tanah) dihitung mesin tiap frame lewat aegisPortals()/orbitPortals()/chaseShot().
+//  Lorong, Tanah) dihitung mesin tiap frame lewat aegisPortals()/fangPortals()/huntPortal()/chaseShot().
 
 export type ArsKind =
   | "halo"
@@ -45,7 +51,7 @@ export interface ArsDef {
 export const GIL_ARS = {
   list: [
     { id: "halo", name: "Busur Punggung", short: "BUSUR", cd: 6, key: "4", code: "Digit4" },
-    { id: "wings", name: "Sayap Kiri-Kanan", short: "SAYAP", cd: 7, key: "5", code: "Digit5" },
+    { id: "wings", name: "Gerbang Pemburu", short: "PEMBURU", cd: 7, key: "5", code: "Digit5" },
     { id: "canopy", name: "Hujan Langit", short: "LANGIT", cd: 11, key: "6", code: "Digit6" },
     {
       id: "sphere",
@@ -71,7 +77,7 @@ export const GIL_ARS = {
       key: "9",
       code: "Digit9",
     },
-    { id: "orbit", name: "Cincin Mengorbit", short: "ORBIT", cd: 12, key: "0", code: "Digit0" },
+    { id: "orbit", name: "Taring Enkidu", short: "TARING", cd: 12, key: "0", code: "Digit0" },
     { id: "erupt", name: "Semburan Tanah", short: "TANAH", cd: 10, key: "B", code: "KeyB" },
     { id: "focus", name: "Fokus Bintang", short: "FOKUS", cd: 11, key: "N", code: "KeyN" },
     { id: "legion", name: "Rantai Enkidu", short: "ENKIDU", cd: 16, key: "M", code: "KeyM" },
@@ -83,11 +89,17 @@ export const GIL_ARS = {
   /** waktu portal menutup (skala 1 → 0) sesudah tembakan terakhirnya */
   close: 0.35,
   /** 16 portal acak di belakang punggung, jarak antarportal ≥ gap; 3 tembakan tombak penetrasi per portal */
-  halo: { n: 16, w: 12.5, y0: 1.7, y1: 7.6, back0: 0.9, back1: 3.2, gap: 2.1, shots: 3, wave: 0.55, dmg: 1400, hr: 1.5, sp: 72, pierce: 14 },
+  /** REVISI v88: 16 portal tersusun membentuk BUSUR (bulan sabit) 2 lapis di belakang punggung — dari bahu kiri melengkung
+   *  di atas kepala ke bahu kanan. `rows` = jumlah portal, jari-jari & setengah sudut busur; `cy` tinggi pusat busur,
+   *  `squash` pipih vertikal, `curl` ujung busur melengkung ke belakang. 3 gelombang tombak PENETRASI; tiap gelombang
+   *  beriak dari tengah ke ujung busur (`ripple`). */
+  halo: { n: 16, rows: [{ n: 9, r: 4.3, a: 1.85 }, { n: 7, r: 6.1, a: 1.6 }], back: 1.3, cy: 3.2, squash: 0.78, curl: 0.35, shots: 3, wave: 0.5, ripple: 0.22, dmg: 1400, hr: 1.5, sp: 76, pierce: 16, s: 1.35 },
   /** 10 portal acak kiri-kanan punggung, tiap portal 2 senjata besar (tombak/pedang) */
   /** REVISI v87: portal ACAK di SEMUA sudut (kiri/kanan/atas/bawah/belakang) mengelilingi Gilgamesh; `front` = kerucut depan
    *  yang dikosongkan (rad) agar pandangan ke musuh tidak tertutup; jarak antarportal ≥ gap */
-  wings: { n: 12, r0: 2.4, r1: 5.4, y0: 0.9, y1: 7.6, front: 0.5, gap: 2.0, s: 1.6, dmg: 2600, hr: 2.6, sp: 52 },
+  /** REVISI v88: GERBANG PEMBURU — tiap `iv` dtk satu portal baru muncul MENGEPUNG posisi musuh SAAT ITU (kiri, kanan,
+   *  atas, di tanah bawahnya, belakang, serong depan) sejauh apa pun musuh berada (`range`), tiap portal 2 senjata besar */
+  wings: { n: 20, iv: 0.11, r0: 4.2, r1: 7, op: 0.28, shots: 2, gap2: 0.3, range: 90, dmg: 2600, hr: 2.2, sp: 64, s: 1.55, hold: 0.2 },
   canopy: { n: 36, r: 10, h: 16, dur: 3, shots: 84, track: 0.3, dmg: 950, hr: 2.6 },
   sphere: {
     r: 11.5,
@@ -129,10 +141,16 @@ export const GIL_ARS = {
     ps: 0.36,
     stuck: 0.22,
   },
-  orbit: { n: 6, r: 2.3, y: 1.6, tilt: 0.38, dur: 6, fire: 0.5, spin: 1.7, range: 38, dmg: 1050, hr: 1.9 },
+  /** REVISI v88: TARING ENKIDU — 4 portal di punggung; tiap portal melepas rantai Enkidu bertombak yang MENGEJAR musuh
+   *  sangat jauh (`range`) sambil meliuk (kecepatan sp0 → sp1, belok `turn`), MENUSUK (`dmg`) & melilit sasaran `hold` dtk,
+   *  ditarik kembali (`back` m/dtk) lalu berburu lagi (`rounds` kali per portal). `fly` = batas lama mengejar. */
+  orbit: { n: 4, rounds: 2, dur: 11, open: 0.45, sp0: 26, sp1: 66, acc: 55, turn: 6.5, wig: 0.9, range: 90, fly: 3.4, hold: 1.35, back: 90, dmg: 6500, hitR: 0.9, gap: 0.16 },
   /** Semburan Tanah: portal tanah berjejer mengejar musuh, tombak melesat ke atas lalu hilang */
   /** REVISI v87: tombak melesat TINGGI ke langit (`top` m) lalu lenyap; damage + knock-up terjadi saat tombak keluar dari tanah */
-  erupt: { n: 16, iv: 0.075, sp: 21, op: 0.16, top: 30, dmg: 2600, hr: 2.1, spd: 58, s: 1.9, kup: 4.5, kupT: 1.0, stuck: 0.05 },
+  /** REVISI v88: portal tanah berjejer MENGEJAR; tiap portal menyemburkan KIPAS 3 tombak (tengah tegak + 2 miring `fan` rad).
+   *  Begitu mencapai musuh (`reach` m, minimal `minN` portal) muncul LINGKAR `ring` portal di kaki musuh yang menembakkan
+   *  tombak MENYILANG menembus badannya, lalu TOMBAK RAKSASA dari portal besar di bawahnya melambungkan & MELEDAK. */
+  erupt: { n: 12, iv: 0.07, sp: 30, op: 0.16, top: 30, dmg: 2600, hr: 2.1, spd: 58, s: 1.9, kup: 4.5, kupT: 1.0, stuck: 0.05, fan: 0.38, sideS: 1.35, reach: 1.6, minN: 4, ring: 8, ringR: 3.3, ringAt: 0.3, ringIv: 0.035, ringDmg: 1800, ringS: 1.6, ringSp: 46, bigAt: 0.78, bigS: 3.6, bigDmg: 20000, bigR: 6, bigKup: 7, bigTop: 26, bigSp: 44 },
   /** Fokus Bintang: portal tinggi, tombak besar keluar bersamaan */
   focus: { n: 10, r: 3.4, ahead: 1.2, y: 8.6, t0: 0.5, unfold: 0.06, fire: 1.35, flight: 0.5, s: 1.9, dmg: 2600, hr: 2, boomR: 9, boomDmg: 34000, vanish: 0.16 },
   /** Rantai Enkidu: seperti rantai Firman — musuh dapat rantai, boss 5 rantai, sisanya menancap di tanah */
@@ -187,6 +205,11 @@ export interface ArsShot {
   launch?: boolean;
   /** REVISI v87: hujaman Lorong Langit (retakan & debu emas di titik jatuh) */
   slam?: boolean;
+  /** REVISI v88: tombak hanya visual (tanpa damage) — kipas Semburan Tanah */
+  vis?: boolean;
+  /** REVISI v88: pusat damage senjata `launch` (bawaan: posisi portal) — lingkar tombak menyilang Semburan Tanah */
+  lx?: number;
+  lz?: number;
   fired?: boolean;
 }
 /** Satu portal formasi (gabungan semua tembakan dari posisi yang sama). Waktu dalam dtk sejak jurus. */
@@ -268,6 +291,8 @@ export interface ArsCtx {
 }
 
 const TAU = Math.PI * 2;
+/** REVISI v88: tinggi portal yang rebah di tanah — cukup di atas lantai agar tidak tenggelam / berkedip (z-fighting) */
+export const GROUND_PORTAL_Y = 0.12;
 /** portal muncul: skala 0 → 1 dengan easeOutBack (sedikit melewati lalu mantap) */
 export function portalOpenEase(k: number) {
   const x = Math.min(1, Math.max(0, k)),
@@ -438,83 +463,44 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
     dist = Math.max(4, al);
   switch (kind) {
     case "halo": {
-      // REVISI v86: 16 portal ACAK di belakang Gilgamesh, jarak antarportal ≥ gap (tidak menumpuk).
-      //  Tiap portal menembakkan tombak PENETRASI 3 gelombang; tombak menembus semua musuh di lintasan.
-      const H = K.halo;
-      const P = spaced(H.n, H.gap, () => {
-        const u = (c.rnd() - 0.5) * H.w,
-          bk = H.back0 + c.rnd() * (H.back1 - H.back0) + Math.abs(u) * 0.12;
-        return { x: c.x - ax * bk + bx * u, y: y0 + H.y0 + c.rnd() * (H.y1 - H.y0), z: c.z - az * bk + bz * u };
-      });
-      P.forEach((q, i) => {
-        const o = 0.15 + (i / H.n) * 0.35;
-        for (let w = 0; w < H.shots; w++) {
-          const at = 0.6 + w * H.wave + c.rnd() * 0.32;
-          shot({
-            px: q.x,
-            py: q.y,
-            pz: q.z,
-            at,
-            op: at - o,
-            fx: T.x,
-            fy: T.y,
-            fz: T.z,
-            tx: T.x + (c.rnd() - 0.5) * 1.2,
-            ty: T.y,
-            tz: T.z + (c.rnd() - 0.5) * 1.2,
-            tid: T.id,
-            d: H.dmg,
-            hr: H.hr,
-            v: [1, 7, 8][Math.floor(c.rnd() * 3)]!,
-            s: 1.15,
-            sp: H.sp,
-            pierce: H.pierce,
-          });
-        }
-      });
-      break;
-    }
-    case "wings": {
-      // REVISI v87: portal ACAK di SEMUA sudut mengelilingi Gilgamesh — kiri, kanan, belakang, tinggi di atas kepala
-      //  maupun rendah dekat tanah. Kerucut tepat di depan (ke arah musuh) dikosongkan agar tidak menutupi pandangan.
-      //  Azimut berstrata (tiap portal mengisi sektornya sendiri + jitter) dan jarak antarportal dijaga → acak tapi rapi.
-      const W = K.wings,
-        span = TAU - W.front * 2,
-        sec = span / W.n,
-        order = Array.from({ length: W.n }, (_, i) => i).sort(() => c.rnd() - 0.5);
-      let k = 0;
-      const P = spaced(W.n, W.gap, () => {
-        const slot = order[k++ % W.n]!,
-          a = W.front + (slot + 0.15 + c.rnd() * 0.7) * sec, // sudut dari arah DEPAN (0 = ke musuh)
-          r = W.r0 + c.rnd() * (W.r1 - W.r0),
-          fwd = Math.cos(a) * r,
-          side = Math.sin(a) * r,
-          yy = W.y0 + c.rnd() * (W.y1 - W.y0);
-        return { x: c.x + ax * fwd + bx * side, y: y0 + yy, z: c.z + az * fwd + bz * side };
-      });
-      P.forEach((q, i) => {
-        const o = 0.12 + (i / W.n) * 0.3;
-        for (let k2 = 0; k2 < 2; k2++) {
-          const at = 0.6 + k2 * 0.7 + c.rnd() * 0.4;
-          shot({
-            px: q.x,
-            py: q.y,
-            pz: q.z,
-            at,
-            op: at - o,
-            fx: T.x,
-            fy: T.y,
-            fz: T.z,
-            tx: T.x,
-            ty: T.y,
-            tz: T.z,
-            tid: T.id,
-            d: W.dmg,
-            hr: W.hr,
-            v: [1, 4, 0, 8][Math.floor(c.rnd() * 4)]!,
-            s: W.s,
-            sp: W.sp,
-          });
+      // REVISI v88: BUSUR PUNGGUNG — portal tersusun RAPI membentuk busur/bulan sabit 2 lapis di belakang Gilgamesh
+      //  (bahu kiri → melengkung di atas kepala → bahu kanan), ujung busur sedikit melengkung ke belakang.
+      //  3 gelombang tombak PENETRASI; tiap gelombang beriak dari TENGAH busur ke UJUNG-ujungnya.
+      const H = K.halo,
+        cx0 = c.x - ax * H.back,
+        cz0 = c.z - az * H.back;
+      H.rows.forEach((R, ri) => {
+        for (let k = 0; k < R.n; k++) {
+          const th = -R.a + (2 * R.a * k) / Math.max(1, R.n - 1) + (c.rnd() - 0.5) * 0.04,
+            rr = R.r * (1 + (c.rnd() - 0.5) * 0.03),
+            side = Math.sin(th) * rr,
+            bk = (1 - Math.cos(th)) * rr * H.curl;
+          const q = { x: cx0 + bx * side - ax * bk, y: y0 + H.cy + Math.cos(th) * rr * H.squash, z: cz0 + bz * side - az * bk };
+          const rip = Math.abs(th) / R.a,
+            o = 0.1 + rip * 0.25 + ri * 0.08;
+          for (let w = 0; w < H.shots; w++) {
+            const at = 0.55 + w * H.wave + rip * H.ripple + ri * 0.06;
+            shot({
+              px: q.x,
+              py: q.y,
+              pz: q.z,
+              at,
+              op: at - o,
+              fx: T.x,
+              fy: T.y,
+              fz: T.z,
+              tx: T.x + (c.rnd() - 0.5) * 1.0,
+              ty: T.y,
+              tz: T.z + (c.rnd() - 0.5) * 1.0,
+              tid: T.id,
+              d: H.dmg,
+              hr: H.hr,
+              v: [1, 7, 8][(k + w) % 3]!,
+              s: H.s,
+              sp: H.sp,
+              pierce: H.pierce,
+            });
+          }
         }
       });
       break;
@@ -687,7 +673,7 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
           px = mx + ux * rr;
           pz = mz + uz * rr;
           py = y0 + L.h0 + c.rnd() * (L.h1 - L.h0);
-          ey = y0 + 0.04;
+          ey = y0 + GROUND_PORTAL_Y; // REVISI v88: portal tanah rebah RATA di atas tanah (tidak tenggelam)
           const k = (py - ey) / Math.max(0.5, py - my);
           ex = px + (mx - px) * k;
           ez = pz + (mz - pz) * k;
@@ -698,7 +684,7 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
             hz = Math.max(1.4, (my - y0) / Math.tan(el));
           px = mx + ux * hz;
           pz = mz + uz * hz;
-          py = y0 + 0.04;
+          py = y0 + GROUND_PORTAL_Y;
           ey = Math.max(my + 2.5, y0 + L.upY + c.rnd() * 1.5);
           const k = (ey - py) / Math.max(0.5, my - py);
           ex = px + (mx - px) * k;
@@ -725,6 +711,8 @@ export function arsPlan(kind: ArsKind, c: ArsCtx): ArsPlan {
       });
       break;
     }
+    case "wings":
+    // REVISI v88: Gerbang Pemburu — portal dibuat mesin tiap frame mengepung posisi musuh saat itu (huntPortal)
     case "corridor":
     case "erupt":
     // REVISI v86: formasi MENGEJAR — portal dibuat mesin tiap frame lewat chaseShot() (lihat gilChase di engine)
@@ -750,27 +738,6 @@ export interface ArsPortal {
   tz: number;
   /** skala (sudah termasuk easing buka/tutup) */
   s: number;
-}
-/** 6 portal pada cincin MIRING yang berputar halus (tanpa goyangan ganda yang dulu terlihat bergetar) */
-export function orbitPortals(x: number, y: number, z: number, ang: number, out: ArsPortal[]) {
-  const O = GIL_ARS.orbit;
-  out.length = 0;
-  for (let i = 0; i < O.n; i++) {
-    const a = ang + (i / O.n) * TAU,
-      px = x + Math.cos(a) * O.r,
-      pz = z + Math.sin(a) * O.r,
-      py = y + O.y + Math.sin(a) * O.tilt * O.r * 0.5;
-    out.push({
-      x: px,
-      y: py,
-      z: pz,
-      tx: px + Math.cos(a) * 5,
-      ty: py,
-      tz: pz + Math.sin(a) * 5,
-      s: 0.62,
-    });
-  }
-  return out;
 }
 /** REVISI v86: Gatling Belati — `n` portal KECIL pada laras berputar (sudut `ang`) di depan dada, menghadap `yaw` */
 export function aegisPortals(x: number, y: number, z: number, yaw: number, ang: number, out: ArsPortal[]) {
@@ -798,11 +765,11 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
     // portal di tanah menghadap langit; tombak melesat ke ATAS lalu hilang
     return {
       px: x,
-      py: y0 + 0.08,
+      py: y0 + GROUND_PORTAL_Y,
       pz: z,
       at,
       op: E.op,
-      fx: x,
+      fx: x + 0.001,
       fy: y0 + 10,
       fz: z,
       tx: x,
@@ -842,6 +809,157 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
     sp: C.speed,
     hold: C.hold,
   };
+}
+
+/** REVISI v88: urutan sisi portal Gerbang Pemburu: 0 kiri · 1 kanan · 2 atas · 3 tanah di bawah · 4 belakang musuh · 5 serong depan */
+export const HUNT_SEQ = [0, 1, 2, 3, 4, 5, 1, 0, 3, 2, 5, 4];
+export interface HuntPortal {
+  x: number;
+  y: number;
+  z: number;
+  fx: number;
+  fy: number;
+  fz: number;
+  /** sisi (lihat HUNT_SEQ) */
+  side: number;
+}
+/** REVISI v88: satu portal Gerbang Pemburu ke-`i` mengepung musuh `T`. (ax,az) = arah Gilgamesh → musuh (ternormalisasi).
+ *  Portal di tanah rebah rata menghadap langit; sisanya menghadap badan musuh. */
+export function huntPortal(i: number, T: ArsFoe, ax: number, az: number, y0: number, rnd: () => number): HuntPortal {
+  const W = GIL_ARS.wings,
+    bx = az,
+    bz = -ax,
+    r = W.r0 + rnd() * (W.r1 - W.r0),
+    side = HUNT_SEQ[i % HUNT_SEQ.length]!,
+    ty = T.y;
+  let x: number, y: number, z: number;
+  let flat = false;
+  if (side === 0 || side === 1) {
+    const sd = side === 0 ? -1 : 1,
+      f = (rnd() - 0.5) * 3;
+    x = T.x + bx * sd * r + ax * f;
+    z = T.z + bz * sd * r + az * f;
+    y = ty + 0.3 + rnd() * 2.6;
+  } else if (side === 2) {
+    const a = rnd() * TAU,
+      h = rnd() * 2.2;
+    x = T.x + Math.cos(a) * h;
+    z = T.z + Math.sin(a) * h;
+    y = ty + r * 1.05;
+  } else if (side === 3) {
+    const a = rnd() * TAU,
+      h = 2.2 + rnd() * 1.4;
+    x = T.x + Math.cos(a) * h;
+    z = T.z + Math.sin(a) * h;
+    y = y0 + GROUND_PORTAL_Y;
+    flat = true;
+  } else if (side === 4) {
+    const u = (rnd() - 0.5) * 4;
+    x = T.x + ax * r + bx * u;
+    z = T.z + az * r + bz * u;
+    y = ty + 0.8 + rnd() * 3.2;
+  } else {
+    const sd = rnd() < 0.5 ? -1 : 1;
+    x = T.x - ax * r * 0.8 + bx * sd * r * 0.6;
+    z = T.z - az * r * 0.8 + bz * sd * r * 0.6;
+    y = ty + 2.5 + rnd() * 2.5;
+  }
+  if (!flat) y = Math.max(y0 + 1.2, y);
+  return flat ? { x, y, z, fx: x + 0.001, fy: y + 10, fz: z, side } : { x, y, z, fx: T.x, fy: ty, fz: T.z, side };
+}
+/** REVISI v88: 4 portal Taring Enkidu di punggung Gilgamesh (atas-kiri, atas-kanan, bawah-kiri, bawah-kanan) */
+export function fangPortals(x: number, y0: number, z: number, yaw: number) {
+  const fx = Math.sin(yaw),
+    fz = Math.cos(yaw),
+    rx = Math.cos(yaw),
+    rz = -Math.sin(yaw);
+  return [
+    [-1.9, 4.0, -1.0],
+    [1.9, 4.0, -1.0],
+    [-2.8, 1.9, -0.6],
+    [2.8, 1.9, -0.6],
+  ].map(([u, h, b]) => ({ x: x + rx * u! + fx * b!, y: y0 + h!, z: z + rz * u! + fz * b! }));
+}
+/** REVISI v88: 2 tombak samping KIPAS Semburan Tanah dari portal yang sama (hanya visual) — miring ke kiri & kanan jalur */
+export function eruptFan(q: ArsShot, yaw: number): ArsShot[] {
+  const E = GIL_ARS.erupt,
+    px = Math.cos(yaw),
+    pz = -Math.sin(yaw),
+    off = Math.tan(E.fan) * E.top * 0.85;
+  const { kup: _kup, ...base } = q;
+  void _kup;
+  return [-1, 1].map((sd) => ({
+    ...base,
+    tx: q.px + px * off * sd,
+    ty: q.py + E.top * 0.85,
+    tz: q.pz + pz * off * sd,
+    s: E.sideS,
+    v: 7,
+    vis: true,
+    d: 0,
+  }));
+}
+/** REVISI v88: PUNCAK Semburan Tanah di kaki musuh (x,z): lingkar portal tanah menembakkan tombak MENYILANG menembus
+ *  badan musuh (tinggi `ty`), lalu TOMBAK RAKSASA dari portal besar tepat di bawahnya melambungkan & meledak. `t0` = waktu mulai. */
+export function eruptFinale(x: number, y0: number, z: number, ty: number, t0: number, rnd: () => number): ArsShot[] {
+  const E = GIL_ARS.erupt,
+    a0 = rnd() * TAU,
+    out: ArsShot[] = [],
+    py = y0 + GROUND_PORTAL_Y;
+  for (let k = 0; k < E.ring; k++) {
+    const a = a0 + (k / E.ring) * TAU,
+      px = x + Math.cos(a) * E.ringR,
+      pz = z + Math.sin(a) * E.ringR;
+    out.push({
+      px,
+      py,
+      pz,
+      at: t0 + E.ringAt + k * E.ringIv,
+      op: E.ringAt * 0.9,
+      fx: px + 0.001,
+      fy: py + 10,
+      fz: pz,
+      tx: px + (x - px) * 1.9,
+      ty: py + (ty - py) * 1.9,
+      tz: pz + (z - pz) * 1.9,
+      tid: -1,
+      d: E.ringDmg,
+      hr: 2.6,
+      v: [1, 7, 8][k % 3]!,
+      s: E.ringS,
+      sp: E.ringSp,
+      stuck: E.stuck,
+      hold: 0.25,
+      launch: true,
+      lx: x,
+      lz: z,
+    });
+  }
+  out.push({
+    px: x,
+    py: py + 0.02,
+    pz: z,
+    at: t0 + E.bigAt,
+    op: E.bigAt * 0.85,
+    fx: x + 0.001,
+    fy: py + 10,
+    fz: z,
+    tx: x,
+    ty: y0 + E.bigTop,
+    tz: z,
+    tid: -1,
+    d: E.bigDmg,
+    hr: E.bigR * 0.5,
+    v: 1,
+    s: E.bigS,
+    sp: E.bigSp,
+    stuck: E.stuck,
+    hold: 0.35,
+    kup: E.bigKup,
+    boom: { r: E.bigR, d: E.bigDmg },
+    launch: true,
+  });
+  return out;
 }
 
 /** ===== TATA LETAK TOMBOL (rem dari kanan-bawah layar) — dipakai HUD & diuji agar tidak bertabrakan ===== */
