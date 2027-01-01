@@ -19,6 +19,7 @@ import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 import { createGobPortalSet, gobPortalStatic } from "./gobPortal";
 import { GIL_ARS, arsGateScale, portalOpenEase } from "../gilArsenal";
+import { createFlamePool } from "./fireFx";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
@@ -584,6 +585,8 @@ export function createEntities() {
   const basicN=new Array<number>(BASIC_IDX.length).fill(0);
   // SEMUA portal Gilgamesh memakai satu tampilan GOB gaya Fate/Zero (gobPortal.ts)
   const gobSet = createGobPortalSet(root, 420);
+  // REVISI v90: nyala API di ujung tombak Semburan Tanah (1 draw call, dipakai ulang tiap frame — tanpa alokasi)
+  const spearFire = createFlamePool(96); spearFire.mesh.renderOrder = 6; root.add(spearFire.mesh);
   // REVISI v84: kapasitas portal dinaikkan (Legiun 66 + Bola 360° ±130 + E 150 bisa tampil bersamaan)
   const GOB_MAX = 420;
   const linkMat = new THREE.MeshToonMaterial({
@@ -2593,7 +2596,7 @@ export function createEntities() {
         const endT = CH.fly + (c.hold ?? CH.hold) + CH.back;
         const open = Math.min(1, Math.max(0, (c.t + 0.35) / 0.35)),
           close = c.t > endT ? Math.max(0, 1 - (c.t - endT) / GIL_ARS.close) : 1,
-          ps = 0.72 * open * close;
+          ps = CH.ps * open * close;
         const ex = c.ex ?? c.tx, ey = c.ey ?? c.ty, ez = c.ez ?? c.tz;
         // portal awal menghadap portal ujung (arah keluarnya rantai)
         // REVISI v88: portal yang ada di TANAH rebah rata menghadap langit (dulu berdiri miring → separuh tenggelam)
@@ -2604,7 +2607,7 @@ export function createEntities() {
         if (c.ex !== undefined && c.t > 0) {
           const u = c.u ?? 0,
             eOpen = c.ph === 0 ? Math.min(1, Math.max(0, (u - 0.45) / 0.35)) : c.ph === 1 ? 1 : c.ph === 2 ? Math.min(1, 0.35 + (c.k ?? 0)) : 0.35;
-          const es = 0.72 * (eOpen < 1 ? portalOpenEase(eOpen) : 1) * close;
+          const es = CH.ps * (eOpen < 1 ? portalOpenEase(eOpen) : 1) * close;
           if (es > 0.01) {
             if (gnd1) portal(ex, ey, ez, ex + 0.001, ey + 10, ez, es);
             else portal(ex, ey, ez, c.px, c.py, c.pz, es);
@@ -2639,6 +2642,7 @@ export function createEntities() {
         void i;
       });
     const nbl = weaponGeos.map(() => 0);
+    spearFire.begin();
     for (const b of g.blades) {
       const im = blades[b.v],
         n = nbl[b.v] ?? 0;
@@ -2654,12 +2658,22 @@ export function createEntities() {
       o.updateMatrix();
       im.setMatrixAt(n, o.matrix);
       nbl[b.v] = n + 1;
+      if (b.fire) {
+        // ujung tombak = pusat + arah × 1,96 m (panjang model tombak) × skala; api menyembur searah lesatan
+        const sc = o.scale.x, vl = Math.hypot(b.vx, b.vy, b.vz) || 1, tipL = 1.96 * sc;
+        const tx = o.position.x + (b.vx / vl) * tipL, ty = o.position.y + (b.vy / vl) * tipL, tz = o.position.z + (b.vz / vl) * tipL;
+        const fl = 0.85 + Math.sin(t * 31 + b.x * 3.1) * 0.15;
+        spearFire.put(tx, ty - 0.25 * sc, tz, 0.95 * sc, 2.7 * sc * fl, 1.25);
+        spearFire.put(tx, ty - 0.1 * sc, tz, 0.5 * sc, 1.6 * sc * (2 - fl), 1.6, 0xfff0b0);
+        if (Math.random() < 0.35) emit(11, tx, ty + sc, tz, 1, 1.6, 2.5, 0.5, 0.14);
+      }
       // REVISI v88: tombak penetrasi (Busur Punggung) meninggalkan JEJAK CAHAYA memanjang saat melesat
       if (b.pierce && b.t > 0) o.scale.set(o.scale.x * 1.7, o.scale.y * 1.7, o.scale.z * 2.6);
       else o.scale.set(o.scale.x * 1.35, o.scale.y * 1.35, o.scale.z * 1.08);
       o.updateMatrix();
       bladeAura[b.v]?.setMatrixAt(n, o.matrix);
     }
+    spearFire.end();
     blades.forEach((im,i)=>{im.count=nbl[i]??0;up(im);});
     bladeAura.forEach((im,i)=>{im.count=nbl[i]??0;up(im);});
     gobAuraMat.opacity=0.32+Math.sin(t*9)*0.1;
@@ -2668,7 +2682,7 @@ export function createEntities() {
       // Urutan memudar: rantai memudar dulu (t 1.7→0.7), BARU portal menutup (t 0.7→0)
       const el=GIL_R.fade-chn.t,chainVis=Math.min(1,Math.max(0,(chn.t-0.7)/1.0)),portalVis=Math.min(1,Math.max(0,chn.t/0.7));
       linkMat.opacity=spearMat.opacity=chainVis;
-      for(const an of chn.anchors){portal(an.x,an.y,an.z,an.hx,an.hy,an.hz,0.75*Math.min(1,el/0.25)*portalVis);
+      for(const an of chn.anchors){portal(an.x,an.y,an.z,an.hx,an.hy,an.hz,GIL_ARS.chain.ps*Math.min(1,el/0.25)*portalVis);
         if(chainVis<=0.01||el<an.d)continue;
         const dx=an.hx-an.x,dy=an.hy-an.y,dz=an.hz-an.z,len=Math.hypot(dx,dy,dz)||1;
         const spacing=GIL_F.linkGap,N=Math.min(GIL_F.links,Math.floor(len/spacing)+1),slack=chn.caught?0.06:an.miss?0.5:0.3;
