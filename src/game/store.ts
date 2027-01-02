@@ -59,6 +59,10 @@ interface Hud {
   gilEaKey: boolean;
   /** REVISI v84: cooldown 10 formasi Gate of Babylon */
   gilArsCd: number[];
+  /** REVISI v96: Perisai Raja Babylon (H) — cooldown & sisa durasi; Tangkisan Ea otomatis — cooldown */
+  gilShieldCd: number;
+  gilShieldT: number;
+  gilParryCd: number;
   /** PASIF Ea Terbangun: energi Ea 0..100 — Enuma Elish (Q) butuh energi PENUH. */
   gilEaEnergy: number;
   /** ARENA LATIHAN (bukan story): papan damage & status samsak/duel Enkidu. null = bukan arena latihan. */
@@ -149,6 +153,9 @@ export const useHud = create<Hud>(() => ({
   firmanSword: 0,
   gilEaKey: false,
   gilArsCd: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  gilShieldCd: 0,
+  gilShieldT: 0,
+  gilParryCd: 0,
   gilEaEnergy: 0,
   practice: null,
   xbalAura: 0,
