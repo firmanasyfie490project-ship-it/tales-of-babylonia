@@ -431,6 +431,8 @@ export interface HeroState {
   tCd: number;
   /** Cooldown skill ke-4 (tombol F, khusus Gilgamesh). */
   fCd?: number;
+  /** REVISI v94: cooldown jurus Ea C (Hujan Laser Langit) */
+  cCd?: number;
   eCd: number;
   qCd: number;
   eT: number;
@@ -625,6 +627,8 @@ export interface GilEaSk {
   len: number;
   /** `eid` musuh yang dikejar tiap pilar (+ offset ox/oz) — pilar mengikuti target sejauh apapun sampai jatuh */
   pts: {
+    /** REVISI v94: tinggi titik bidik laser kecil (jurus C) */
+    y?: number;
     x: number;
     z: number;
     at: number;
@@ -3588,6 +3592,44 @@ function gilEaSkF(g: Game, h: Game["heroes"][number]) {
   g.shake = Math.max(g.shake, 0.5);
   sfx(g, "ea_sky");
 }
+/** REVISI v94 — JURUS EA BARU (C): terbang lalu menghujani musuh dengan laser kecil lurus dari ujung Ea. */
+function gilEaSkC(g: Game, h: Game["heroes"][number]) {
+  const p = g.p,
+    K = GIL_EA_SK.c;
+  if (g.gilEaSk || g.gilBreak) return;
+  h.cCd = K.cd;
+  const t = lockTarget(g, K.range);
+  const dx = t ? t.x - p.x : Math.sin(p.yaw),
+    dz = t ? t.z - p.z : Math.cos(p.yaw),
+    l = Math.hypot(dx, dz) || 1;
+  g.gilEaSk = { k: 2, t: 0, dx: dx / l, dz: dz / l, tick: 0, hits: t ? t.id : -1, len: 0, pts: [] };
+  p.yaw = Math.atan2(dx / l, dz / l);
+  p.castT = K.lift + K.n * K.gap + 0.2;
+  p.atkT = 0;
+  p.iframe = Math.max(p.iframe, 0.6);
+  g.banner = { text: K.name.toUpperCase(), t: 1.4 };
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 4, 0, 4);
+  sfx(g, "ea_c_rise");
+}
+/** target laser kecil: musuh terkunci bila masih hidup, kalau tidak musuh hidup terdekat dalam jangkauan */
+function gilEaCTarget(g: Game, s: GilEaSk) {
+  const K = GIL_EA_SK.c,
+    p = g.p;
+  const cur = s.hits >= 0 ? g.enemies.find((e) => e.id === s.hits && !e.dead && e.spawnT <= 0) : undefined;
+  if (cur) return cur;
+  let best: Game["enemies"][number] | undefined,
+    bd = K.range * K.range;
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    const d = d2(p.x, p.z, e.x, e.z);
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  s.hits = best ? best.id : -1;
+  return best;
+}
 function gilEaSkUpdate(g: Game, dt: number) {
   const s = g.gilEaSk;
   if (!s) return;
@@ -3598,6 +3640,41 @@ function gilEaSkUpdate(g: Game, dt: number) {
   const p = g.p,
     prev = s.t;
   s.t += dt;
+  if (s.k === 2) {
+    const K = GIL_EA_SK.c;
+    const te = gilEaCTarget(g, s);
+    if (te) {
+      const l = Math.hypot(te.x - p.x, te.z - p.z) || 1;
+      s.dx = (te.x - p.x) / l;
+      s.dz = (te.z - p.z) / l;
+    }
+    p.yaw = Math.atan2(s.dx, s.dz);
+    const fired = s.pts.length;
+    if (fired < K.n && s.t >= K.lift + fired * K.gap) {
+      // satu laser kecil LURUS: dari Gilgamesh ke target (atau lurus ke depan bila tidak ada musuh)
+      const tx = te ? te.x : p.x + s.dx * 24,
+        tz = te ? te.z : p.z + s.dz * 24,
+        ty = te ? Math.max(0.6, (te.y ?? 0) + Math.min(1.6, te.r * 0.8)) : 0.2;
+      const L = Math.hypot(tx - p.x, tz - p.z) || 1,
+        ux = (tx - p.x) / L,
+        uz = (tz - p.z) / L,
+        x1 = p.x + ux * (L + 1.5),
+        z1 = p.z + uz * (L + 1.5);
+      let n = 0;
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0 || segDist(e.x, e.z, p.x, p.z, x1, z1) > K.w + e.r) continue;
+        damage(g, e, K.dmg * gilEaMul(g), { c: 4, source: 4, reaction: false });
+        n++;
+      }
+      if (n) gilEaGain(g, K.gain);
+      s.pts.push({ x: tx, z: tz, y: ty, at: s.t, big: fired === K.n - 1, done: true, ...(te ? { eid: te.id } : {}) });
+      puff(g, 4, tx, ty, tz, 8, 5);
+      g.shake = Math.max(g.shake, fired === K.n - 1 ? 0.5 : 0.22);
+      sfx(g, fired === K.n - 1 ? "ea_c_last" : "ea_c_shot");
+    }
+    if (s.t >= K.lift + K.n * K.gap + K.tail) g.gilEaSk = null;
+    return;
+  }
   if (s.k === 0) {
     const K = GIL_EA_SK.e,
       end = K.charge + K.dur;
@@ -11300,6 +11377,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     h.rCd = max0(h.rCd - cdDt);
     h.tCd = max0((h.tCd ?? 0) - cdDt);
     h.fCd = max0((h.fCd ?? 0) - cdDt);
+    if (h.cCd) h.cCd = max0(h.cCd - cdDt);
     h.eT = max0(h.eT - dt);
     h.qT = max0(h.qT - dt);
   }
@@ -11400,7 +11478,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
       : g.active === 4 && g.gilBreak
         ? GIL_T.height
         : g.active === 4 && g.gilEaSk
-          ? GIL_EA_SK.e.hover * (g.gilEaSk.k === 0 ? 1 : 1.5)
+          ? (g.gilEaSk.k === 2 ? GIL_EA_SK.c.hover : GIL_EA_SK.e.hover * (g.gilEaSk.k === 0 ? 1 : 1.5))
           : g.active === 4 && g.gate
             ? GIL_E.hover
             : g.active === 4 && g.gobWall
@@ -11637,6 +11715,15 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === 4 && skill2 && h.rCd <= 0) gilMerodach(g, h);
     else if (g.active === 4 && skill3 && h.tCd <= 0 && !g.gilBreak && !g.gilEaSk)
       gilBreakCast(g, h);
+    else if (
+      g.active === 4 &&
+      skill5 &&
+      (h.cCd ?? 0) <= 0 &&
+      g.gilEaKey &&
+      !g.gilEaSk &&
+      !g.gilBreak
+    )
+      gilEaSkC(g, h);
     else if (
       g.active === 4 &&
       skill4 &&
