@@ -32,8 +32,8 @@ describe("Ea audio synchronization", () => {
     expect(eaAudioDuration("ea_fire")).toBe(0.45);
   });
   it("laser and roar sustain for their skill durations", () => {
-    expect(eaAudioDuration("ea_e_charge")).toBe(0.5);
-    expect(eaAudioDuration("ea_beam")).toBe(2.6);
+    expect(eaAudioDuration("ea_e_charge")).toBe(1.0);
+    expect(eaAudioDuration("ea_beam")).toBe(3.0);
     expect(eaAudioDuration("ea_roar")).toBe(1.8);
   });
   it("new preparation replaces its predecessor but not the ultimate impact", () => {
