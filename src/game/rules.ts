@@ -2472,10 +2472,13 @@ export const GIL_EA_SK = {
   e: {
     name: "Ea: Laser Pemutus Dunia",
     cd: 6,
-    charge: 0.5,
-    dur: 2.6,
-    len: 64,
-    w: 2.2,
+    /** REVISI v93: pelancaran TIDAK terburu-buru — Ea mengisi 1,0 dtk (dulu 0,5), laser memanjang perlahan `grow` dtk,
+     *  berkas jauh lebih PANJANG (64 → 90) & LEBAR (2,2 → 3,0), menyala 3,0 dtk (dulu 2,6). */
+    charge: 1.0,
+    dur: 3.0,
+    grow: 0.9,
+    len: 90,
+    w: 3.0,
     tick: 0.12,
     /** REVISI v83: 5.200 → 7.000 */
     dmg: 9500, // REVISI v84: 7.000 → 9.500
