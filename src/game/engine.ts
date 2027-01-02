@@ -3532,7 +3532,7 @@ function gilEaSkE(g: Game, h: Game["heroes"][number]) {
   p.iframe = Math.max(p.iframe, 0.5);
   g.banner = { text: K.name.toUpperCase(), t: 1.4 };
   addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5, 0, 4);
-  sfx(g, "ea_e_charge"); // REVISI v91: Ea diarahkan & menyedot energi 0,5 dtk sebelum laser
+  sfx(g, "ea_e_charge"); // REVISI v93: Ea diarahkan & menyedot energi 1,0 dtk sebelum laser
 }
 function gilEaSkF(g: Game, h: Game["heroes"][number]) {
   const p = g.p,
@@ -3625,8 +3625,10 @@ function gilEaSkUpdate(g: Game, dt: number) {
     s.tick -= dt;
     if (s.tick <= 0) {
       s.tick = K.tick;
-      const x1 = p.x + s.dx * K.len,
-        z1 = p.z + s.dz * K.len;
+      // REVISI v93: laser memanjang perlahan — hanya bagian yang SUDAH sampai yang mengenai musuh
+      const reach = K.len * Math.min(1, (s.t - K.charge) / K.grow + 0.08),
+        x1 = p.x + s.dx * reach,
+        z1 = p.z + s.dz * reach;
       let n = 0;
       for (const e of g.enemies) {
         if (e.dead || e.spawnT > 0 || segDist(e.x, e.z, p.x, p.z, x1, z1) > K.w + e.r) continue;
