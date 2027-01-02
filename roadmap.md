@@ -2,7 +2,7 @@
 ## Suara Ea Gilgamesh
 - [x] Perbaiki sinkronisasi suara persiapan, laser, Raungan Ea dan ultimate tanpa mengubah damage atau visual.
 - [x] Ukur delapan sampel Ea di browser dan uji urutan suara ultimate serta regresi Gilgamesh.
-- [ ] Jika pengguna memilih rekaman Fate, tunggu unggahan audio yang berizin sebelum mengganti efek orisinal.
+- [x] Pengguna memilih efek Ea orisinal: putaran mekanis, badai dan dentuman besar, bukan rekaman anime.
 
 - [ ] Pasang kit Gilgamesh: serangan 3 pedang, 150 portal/250 senjata, Enkidu terpisah dan Enuma Elish 25.000 damage.
 - [ ] Perbaiki tempelan rusak, sambungkan tombol R/HP, model Ea dan efek bersuara; uji desktop/landscape lalu simpan.
