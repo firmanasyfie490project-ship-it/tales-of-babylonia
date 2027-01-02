@@ -387,6 +387,9 @@ export function createEnkiduFx() {
     lp = 0;
   /** REVISI Enuma Elish v2: true selama menggambar ultimate → lapisan aura HIJAU disembunyikan (rantai emas murni) */
   let noJade = false;
+  const CHAIN_SMALL = 0.82;
+  /** true selama menggambar ULTIMATE Enuma Elish Enkidu → rantai TIDAK dikecilkan */
+  let ultDraw = false;
   const chainLine = (
     x1: number,
     y1: number,
@@ -402,6 +405,8 @@ export function createEnkiduFx() {
     if (L < 0.01) return;
     dir.divideScalar(L);
     q.setFromUnitVectors(up, dir);
+    // REVISI v95: rantai boss Enkidu (selain ULTIMATE Enuma Elish) dikecilkan ±18%, aura giok sedikit lebih lebar
+    if (!ultDraw) sc *= CHAIN_SMALL;
     const step = 0.3 * sc,
       n = Math.min(260, Math.max(1, Math.round(L / step)));
     for (let i = 0; i < n && nl < LINKS; i++) {
@@ -417,7 +422,7 @@ export function createEnkiduFx() {
         o.updateMatrix();
         linkGold.setMatrixAt(nl, o.matrix);
         if (noJade) o.scale.setScalar(0);
-        else o.scale.set(sc * 0.8, sc * 1.3, sc * 1.1);
+        else o.scale.set(sc * 0.86, sc * 1.36, sc * 1.18);
         o.updateMatrix();
         linkJade.setMatrixAt(nl, o.matrix);
       } else {
@@ -1456,6 +1461,7 @@ export function createEnkiduFx() {
       void camWorld;
       np = nl = nt = nh = nr = nv = 0;
       noJade = false;
+      ultDraw = false;
       ngl = 0;
       tipCore.material.opacity = tipHalo.material.opacity = forgeFlash.material.opacity = 0;
       mergeFlare.material.opacity = 0;
@@ -2070,6 +2076,7 @@ export function createEnkiduFx() {
         const U12 = ENKIDU.s12;
         if (enk && sk && sk.k === 12 && ultSk === sk) {
           noJade = false; // REVISI: rantai kecil dalam juga berlapis giok seperti biasa
+          ultDraw = true;
           const hitT = sk.hitT ?? -1,
             af = hitT >= 0 ? sk.t - hitT : -1,
             dis = af < 0 ? 0 : sm2(Math.max(0, af - U12.hold) / U12.fade),
@@ -2271,6 +2278,7 @@ export function createEnkiduFx() {
             motes.instanceMatrix.needsUpdate = true;
           }
           noJade = false;
+          ultDraw = false;
           // lingkar sasaran di tanah (hanya saat menukik ke pemain di tanah)
           const aimGround = af < 0 && !(sk.air ?? false) && sk.t > U12.leap;
           target.visible = aimGround;
