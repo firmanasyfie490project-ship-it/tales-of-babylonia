@@ -2414,7 +2414,8 @@ export function createEntities() {
       applyCivicPose(h.root, t, dt, p.moving);
     });
     if (g.phase !== "menu" && !lp) shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
-    const shOn = g.shield > 0 && g.phase !== "menu";
+    // REVISI v96: perisai Gilgamesh (H) memakai model emas sendiri (gilDefFx) — perisai Arab Ali disembunyikan
+    const shOn = g.shield > 0 && g.phase !== "menu" && !((g.gilShieldT ?? 0) > 0 && g.active === 4);
     // perisai Arab "muncul" (mengembang dari tubuh sambil berputar cepat) setiap shield diberikan/diperbarui
     if (g.shield > shPrev + 1) shPop = 0;
     shPrev = g.shield; shPop = Math.min(1, shPop + dt * 2.2);
