@@ -198,6 +198,9 @@ const SOUND_LEN: Record<string, number> = {
   ea_e_charge: 1.9,
   ea_f_fall: 1.2,
   ea_f_big: 4.6,
+  ea_c_rise: 1.9,
+  ea_c_shot: 0.9,
+  ea_c_last: 2.9,
   ea_r_draw: 1.2,
   ea_r_fin: 3.3,
   gob_sky_open: 1.2,
@@ -861,6 +864,16 @@ function eaLaser(dur: number, vol: number, delay = 0, f = 49) {
   nz({ dur, vol: vol * 0.32, type: "highpass", f: 4800, f2: 3600, q: 0.6, att: a, rel: r, trem: 70, trem2: 48, depth: 0.5, delay });
   nz({ dur, vol: vol * 0.5, type: "bandpass", f: 900, f2: 620, q: 1.2, att: a, rel: r, trem: 7, trem2: 4, depth: 0.45, delay });
 }
+/** REVISI v94 — DESIS LASER INTI: berkas cahaya lurus di tengah aura badai — desis plasma terang bergetar cepat +
+ *  nada inti bersih yang naik tipis saat sinar memanjang + dengung sub yang menopang. Dipasang di SEMUA jurus Ea. */
+function eaCoreHum(dur: number, vol: number, delay = 0, f = 98) {
+  const a = Math.min(0.05, dur * 0.15), r = Math.min(0.5, dur * 0.35);
+  nz({ dur, vol: vol * 0.55, type: "bandpass", f: 5200, f2: 4200, q: 1.4, att: a, rel: r, trem: 96, trem2: 80, depth: 0.55, delay });
+  nz({ dur, vol: vol * 0.35, type: "bandpass", f: 2400, f2: 1900, q: 2.2, att: a, rel: r, trem: 38, trem2: 30, depth: 0.4, delay });
+  voice({ f: f * 4, f2: f * 4.3, dur, type: "sine", vol: vol * 0.22, ff: 8000, att: a, rel: r, trem: 14, trem2: 11, depth: 0.2, delay });
+  voice({ f: f * 8.02, f2: f * 8.5, dur, type: "sine", vol: vol * 0.08, ff: 9000, att: a, rel: r, delay, det: 6 });
+  voice({ f: f * 0.5, dur, type: "sine", vol: vol * 0.7, ff: 180, att: a, rel: r, trem: 8, trem2: 6, depth: 0.2, delay });
+}
 function eaBassDrop(vol: number, delay = 0, len = 2.4) {
   voice({ f: 170, f2: 26, dur: len, type: "sine", vol: vol * 1.2, drive: 2.6, ff: 700, ff2: 160, att: 0.004, rel: len * 0.7, delay });
   voice({ f: 85, f2: 27, dur: len * 0.85, type: "sawtooth", vol: vol * 0.3, drive: 3, ff: 520, ff2: 120, att: 0.006, rel: len * 0.6, delay, det: 12 });
@@ -1043,8 +1056,8 @@ const SOUNDS: Record<string, () => void> = {
   ea_seal: () => storm(3.2, () => { /* REVISI v93 Q: pusaran MENYATU jadi bola emas — tarikan singkat → WHUMMM emas, lalu sunyi tegang */ goldMerge(0.15, 0, 0.35); eaTurbine(0.8, 0.04, 0.35, 420, 380, 24, 20); }),
   ea_thunder_big: () => storm(2.8, () => { /* PETIR MENGGELEGAR — dua sambaran + dentuman + gemuruh awan */ eaCrack(0.44, 0, 2.4); eaCrack(0.28, 0.42, 1.8); eaDoom(0.34, 0, 2.0); thunderFar(0.14, 0.6); }, 0.8),
   ea_spinup: () => storm(1.8, () => { /* REVISI v93 Q: Ea berputar makin kencang 1,3 dtk — turbin menjerit naik (ala Fate/Zero) + pusaran + ruang mulai terkoyak */ eaTurbine(1.3, 0.2, 0, 300, 1500, 18, 64); eaVortex(1.3, 0.13, 0, 8, 30); eaRend(1.3, 0.06, 0.25); eaRiser(1.3, 0.09, 0, 4, 18); }),
-  ea_fire: () => storm(3.2, () => { /* REVISI v93 Q: ENUMA ELISH DILEPAS — ayunan berat + petir + sinar mulai keluar */ eaSwing(0.3, 0, 0.3, 180, 1800); eaCrack(0.34, 0.05, 1.2); eaWhoosh(0.26, 0.02, 0.45, 200, 4200); eaLaser(0.45, 0.2, 0.05, 44); }),
-  ea_boom: () => storm(5.4, () => { /* REVISI v93 HANTAMAN ENUMA ELISH (ala Babylonia ep. 20) — "BVOOOOM" bass drop raksasa + SINAR RAKSASA menderu 2,6 dtk + ruang terkoyak + petir + reruntuhan */ eaBassDrop(0.55, 0, 3.0); eaLaser(2.6, 0.26, 0.02, 41); eaRend(2.4, 0.12, 0.05); eaVortex(2.4, 0.1, 0.1, 14, 4); eaCrack(0.4, 0, 2.0); eaCrack(0.26, 0.9, 1.4); eaDoom(0.34, 0.05, 3.6); eaDebris(0.1, 0.5, 1.6); }),
+  ea_fire: () => storm(3.2, () => { /* REVISI v93 Q: ENUMA ELISH DILEPAS — ayunan berat + petir + sinar mulai keluar */ eaCoreHum(0.5, 0.16, 0.2); eaSwing(0.3, 0, 0.3, 180, 1800); eaCrack(0.34, 0.05, 1.2); eaWhoosh(0.26, 0.02, 0.45, 200, 4200); eaLaser(0.45, 0.2, 0.05, 44); }),
+  ea_boom: () => storm(5.4, () => { /* REVISI v93 HANTAMAN ENUMA ELISH (ala Babylonia ep. 20) — "BVOOOOM" bass drop raksasa + SINAR RAKSASA menderu 2,6 dtk + ruang terkoyak + petir + reruntuhan */ eaCoreHum(2.6, 0.24, 0.02, 82); eaBassDrop(0.55, 0, 3.0); eaLaser(2.6, 0.26, 0.02, 41); eaRend(2.4, 0.12, 0.05); eaVortex(2.4, 0.1, 0.1, 14, 4); eaCrack(0.4, 0, 2.0); eaCrack(0.26, 0.9, 1.4); eaDoom(0.34, 0.05, 3.6); eaDebris(0.1, 0.5, 1.6); }),
   ea_q_after: () => storm(2.4, () => { /* REVISI v93: sisa petir di kawah + angin badai mereda + turbin Ea melambat */ eaSpark(0.07, 0, 6, 1.4); eaCrack(0.14, 0.5, 0.9); eaVortex(1.8, 0.06, 0, 6, 1); eaTurbine(1.6, 0.05, 0, 900, 240, 40, 8); thunderFar(0.1, 0.9); }),
   ea_q_land: () => storm(2.8, () => { /* REVISI v93: Gilgamesh turun — putaran Ea berhenti, KLAK + kilau emas saat mendarat */ eaTurbine(2.0, 0.05, 0, 240, 60, 8, 1); gust(0.06, 0, 1.6, 900, 250); eaLock(0.16, 2.2, 420); goldShimmer(0.025, 2.25, 5); }),
   // --- Raungan Ea (T): gerbang samping → kunci dicabut → diangkat (garis merah naik) → runtuh jadi bola emas → bola jadi portal → Ea keluar & berputar → MERAUNG
@@ -1054,7 +1067,7 @@ const SOUNDS: Record<string, () => void> = {
   ea_t_merge: () => storm(2.0, () => { /* REVISI v92 — semua garis merah MENYATU jadi BOLA EMAS (0,7 dtk): udara tersedot ke satu titik → "WHUMMM" akor emas berkilau + dentum bulat */ goldMerge(0.16, 0, 0.7); eaShatter(0.05, 0.7); }, 0.8),
   ea_t_form: () => storm(2.6, () => { /* bola emas mekar jadi PORTAL — WHUMM + cincin cahaya melebar + dengung gerbang */ eaDoom(0.42, 0, 1.8); eaGate(0.4, 0.02); goldShimmer(0.06, 0.03, 8); eaShatter(0.08, 0.02); }, 0.8),
   ea_t_spinup: () => storm(1.2, () => { /* Ea keluar dari portal & berputar kencang 0,7 dtk — gerinda rapat + bor naik, berhenti tepat saat meraung */ eaGrind(0.7, 0.16, 0, 4, 24, 150, 340); eaWhine(0.7, 0.1, 0, 180, 1000, 0.55); eaSuck(0.7, 0.12); }, 0.8),
-  ea_roar: () => storm(4.0, () => { /* REVISI v92 RAUNGAN EA DILEPAS — MEGAH: BRAAAM kerajaan + taiko + DOOOM + petir + raungan purba + GRRRR bass + dua hembusan WUSHH menyapu ke depan + topan mengaum lalu mereda */ eaDoom(0.78, 0, 3.4); eaCrack(0.4, 0.02, 2.2); eaMajesty(0.13, 0, 2.4); beastRoar(1.9, 0.15, 70, 44, 0.02); eaGrowl(2.0, 0.13, 0.04); eaWhoosh(0.24, 0.02, 0.6, 200, 2800); eaWhoosh(0.18, 0.45, 0.8, 260, 2200); gale(1.9, 0.13, 0.05, 280, 160, 3, 1.2); eaGrind(1.8, 0.07, 0.05, 20, 6); }, 0.6),
+  ea_roar: () => storm(4.0, () => { /* REVISI v92 RAUNGAN EA DILEPAS — MEGAH: BRAAAM kerajaan + taiko + DOOOM + petir + raungan purba + GRRRR bass + dua hembusan WUSHH menyapu ke depan + topan mengaum lalu mereda */ eaCoreHum(3.6, 0.18, 0.05, 110); eaDoom(0.78, 0, 3.4); eaCrack(0.4, 0.02, 2.2); eaMajesty(0.13, 0, 2.4); beastRoar(1.9, 0.15, 70, 44, 0.02); eaGrowl(2.0, 0.13, 0.04); eaWhoosh(0.24, 0.02, 0.6, 200, 2800); eaWhoosh(0.18, 0.45, 0.8, 260, 2200); gale(1.9, 0.13, 0.05, 280, 160, 3, 1.2); eaGrind(1.8, 0.07, 0.05, 20, 6); }, 0.6),
   // --- Jurus Ea lain
   ea_spin: () => storm(1.2, () => { /* Ea berputar — gerinda silinder + pusaran + dum */ eaGrind(0.6, 0.14, 0, 8, 14); eaStorm(0.6, 0.12, 0, 9); gThump(90, 0.26, 0.32, 0.02); }),
   ea_hit: () => storm(0.8, () => { /* hantaman energi Ea mengenai musuh — dentum remuk + percik merah */ impactHit(0.2); eaSpark(0.07, 0.01, 3, 0.08); }, 0.5),
@@ -1064,14 +1077,18 @@ const SOUNDS: Record<string, () => void> = {
   ea_a3: () => storm(1.0, () => { /* serangan Ea 4 (penutup): Ea diangkat & berputar 0,43 dtk sebelum menghujam tanah */ eaGrind(0.43, 0.12, 0, 4, 20); eaWhine(0.43, 0.07, 0, 160, 700, 0.35); eaSuck(0.43, 0.1); }, 0.6),
   ea_a3_slam: () => storm(2.2, () => { /* pusaran Ea menghujam tanah — DOOM + tanah retak + petir kecil */ eaDoom(0.46, 0, 1.6); eaCrack(0.2, 0.02, 0.9); noise(0.3, 0.2, "lowpass", 900, 120, 1); }, 0.7),
   ea_e_charge: () => storm(1.5, () => { /* REVISI v93 E: Ea diarahkan lurus & mengisi 1,0 dtk — KLAK, turbin Ea menjerit naik, angin tersedot ke pucuk, berhenti tepat saat laser keluar */ eaLock(0.15, 0, 460); eaTurbine(1.0, 0.15, 0, 120, 760, 4, 34); eaVortex(1.0, 0.08, 0, 2, 14); eaSuck(1.0, 0.1); eaRiser(1.0, 0.07, 0, 2, 12); eaSpark(0.06, 0.35, 5, 0.6); }),
-  ea_beam: () => storm(3.6, () => { /* REVISI v93 E: LASER LURUS RAKSASA — letupan + BVOOM kecil + WUSHH memanjang 0,9 dtk (ikut laser yang memanjang) + deru sinar 3 dtk + ruang terkoyak + turbin stabil */ eaCrack(0.28, 0, 1.2); eaBassDrop(0.3, 0, 1.6); eaWhoosh(0.24, 0, 0.9, 200, 4200); eaLaser(3.0, 0.25, 0.02, 49); eaRend(3.0, 0.06, 0.08); eaTurbine(3.0, 0.05, 0, 760, 640, 32, 26); eaSpark(0.05, 0.6, 6, 2.0); }),
+  ea_beam: () => storm(3.6, () => { /* REVISI v93 E: LASER LURUS RAKSASA — letupan + BVOOM kecil + WUSHH memanjang 0,9 dtk (ikut laser yang memanjang) + deru sinar 3 dtk + ruang terkoyak + turbin stabil */ eaCoreHum(3.0, 0.2, 0.02); eaCrack(0.28, 0, 1.2); eaBassDrop(0.3, 0, 1.6); eaWhoosh(0.24, 0, 0.9, 200, 4200); eaLaser(3.0, 0.25, 0.02, 49); eaRend(3.0, 0.06, 0.08); eaTurbine(3.0, 0.05, 0, 760, 640, 32, 26); eaSpark(0.05, 0.6, 6, 2.0); }),
   ea_sky: () => storm(2.9, () => { /* REVISI v93 F: LANGIT TERKOYAK di atas — robekan ruang + dua petir + lolongan badai turun + gemuruh */ eaRend(1.4, 0.12, 0); eaCrack(0.3, 0.05, 1.6); eaCrack(0.22, 0.55, 1.2); eaVortex(2.2, 0.09, 0.1, 1, 5); eaRiser(0.7, 0.07, 0, 1, 8); thunderFar(0.12, 0.8); }),
-  ea_pillar: () => storm(1.2, () => { /* REVISI v93 F: pilar badai menghujam — desing sinar turun + DUM + petir */ voice({ f: 1400, f2: 180, dur: 0.16, type: "sawtooth", vol: 0.04, filt: "bandpass", ff: 2400, ff2: 400, q: 2 }); eaDoom(0.3, 0.08, 1.0); eaCrack(0.18, 0.08, 0.7); eaLaser(0.5, 0.1, 0.08, 62); }),
+  ea_pillar: () => storm(1.2, () => { /* REVISI v93 F: pilar badai menghujam — desing sinar turun + DUM + petir */ eaCoreHum(0.55, 0.12, 0.08, 130); voice({ f: 1400, f2: 180, dur: 0.16, type: "sawtooth", vol: 0.04, filt: "bandpass", ff: 2400, ff2: 400, q: 2 }); eaDoom(0.3, 0.08, 1.0); eaCrack(0.18, 0.08, 0.7); eaLaser(0.5, 0.1, 0.08, 62); }),
   ea_f_fall: () => storm(1.0, () => { /* REVISI v93 F: PILAR RAKSASA jatuh — jeritan sinar turun 0,35 dtk tepat ke hantaman */ eaSuck(0.35, 0.14); voice({ f: 1600, f2: 160, dur: 0.36, type: "sawtooth", vol: 0.06, filt: "bandpass", ff: 3000, ff2: 300, q: 2, att: 0.25, rel: 0.08 }); eaTurbine(0.35, 0.06, 0, 900, 300, 30, 10); }),
-  ea_f_big: () => storm(4.2, () => { /* REVISI v93 F: PILAR RAKSASA menghantam — BVOOOOM + sinar pilar menderu + ruang terkoyak + petir tebal + reruntuhan */ eaBassDrop(0.55, 0, 2.8); eaDoom(0.4, 0.03, 3.0); eaLaser(1.3, 0.16, 0.02, 44); eaRend(1.5, 0.1, 0.04); eaCrack(0.38, 0, 2.0); eaDebris(0.1, 0.2, 1.4); }),
+  ea_f_big: () => storm(4.2, () => { /* REVISI v93 F: PILAR RAKSASA menghantam — BVOOOOM + sinar pilar menderu + ruang terkoyak + petir tebal + reruntuhan */ eaCoreHum(1.3, 0.2, 0.02, 92); eaBassDrop(0.55, 0, 2.8); eaDoom(0.4, 0.03, 3.0); eaLaser(1.3, 0.16, 0.02, 44); eaRend(1.5, 0.1, 0.04); eaCrack(0.38, 0, 2.0); eaDebris(0.1, 0.2, 1.4); }),
   ea_r_draw: () => storm(1.2, () => { /* REVISI v93 R: Ea ditarik ke belakang — KLAK + turbin naik cepat + udara tersedot */ eaLock(0.14, 0, 420); eaTurbine(0.3, 0.1, 0, 160, 520, 6, 22); eaSuck(0.26, 0.08); }),
-  ea_drill: () => storm(1.8, () => { /* REVISI v93 R: TERJANGAN PUSARAN — tolakan DUM + WUSHH + bor pusaran melolong + turbin + robekan ruang */ gThump(58, 0.34, 0.4); eaWhoosh(0.24, 0, 0.5, 200, 3400); eaVortex(0.6, 0.14, 0, 12, 22); eaTurbine(0.6, 0.1, 0, 520, 380, 26, 18); eaRend(0.55, 0.07, 0.02); eaSpark(0.05, 0.1, 4, 0.4); }),
-  ea_r_fin: () => storm(3.0, () => { /* REVISI v93 R: terjangan terakhir — pusaran pecah: BVOOM + petir + robekan ruang + hembusan balik */ eaBassDrop(0.42, 0, 2.0); eaCrack(0.3, 0.02, 1.4); eaRend(1.2, 0.1, 0.03); eaVortex(1.4, 0.1, 0.05, 18, 3); eaDebris(0.08, 0.2, 1.0); }),
+  ea_drill: () => storm(1.8, () => { /* REVISI v93 R: TERJANGAN PUSARAN — tolakan DUM + WUSHH + bor pusaran melolong + turbin + robekan ruang */ eaCoreHum(0.6, 0.12, 0, 120); gThump(58, 0.34, 0.4); eaWhoosh(0.24, 0, 0.5, 200, 3400); eaVortex(0.6, 0.14, 0, 12, 22); eaTurbine(0.6, 0.1, 0, 520, 380, 26, 18); eaRend(0.55, 0.07, 0.02); eaSpark(0.05, 0.1, 4, 0.4); }),
+  ea_r_fin: () => storm(3.0, () => { /* REVISI v93 R: terjangan terakhir — pusaran pecah: BVOOM + petir + robekan ruang + hembusan balik */ eaCoreHum(0.5, 0.12, 0, 110); eaBassDrop(0.42, 0, 2.0); eaCrack(0.3, 0.02, 1.4); eaRend(1.2, 0.1, 0.03); eaVortex(1.4, 0.1, 0.05, 18, 3); eaDebris(0.08, 0.2, 1.0); }),
+  // REVISI v94 C "Hujan Laser Langit": terbang → laser kecil lurus beruntun dari ujung Ea
+  ea_c_rise: () => storm(1.6, () => { /* naik ke udara 0,7 dtk — hembusan angin naik + KLAK Ea + turbin hidup */ eaWhoosh(0.16, 0, 0.7, 180, 2200); eaLock(0.14, 0.05, 480); eaTurbine(0.7, 0.08, 0, 140, 620, 4, 26); eaRiser(0.7, 0.06, 0, 2, 12); }),
+  ea_c_shot: () => storm(0.7, () => { /* satu laser kecil: "PYUW" tajam + dentum kecil di sasaran */ voice({ f: 2400, f2: 420, dur: 0.12, type: "sawtooth", vol: 0.05, filt: "bandpass", ff: 3600, ff2: 900, q: 3 }); eaLaser(0.18, 0.08, 0, 98); eaCrack(0.1, 0.04, 0.3); gThump(70, 0.16, 0.2, 0.05); }),
+  ea_c_last: () => storm(2.6, () => { /* laser terakhir lebih tebal — desing + BVOOM + petir + deru mereda */ voice({ f: 2000, f2: 260, dur: 0.2, type: "sawtooth", vol: 0.07, filt: "bandpass", ff: 3200, ff2: 500, q: 2 }); eaLaser(0.5, 0.14, 0, 62); eaBassDrop(0.36, 0.05, 1.6); eaDoom(0.26, 0.06, 1.8); eaCrack(0.24, 0.05, 1.0); eaTurbine(1.2, 0.05, 0.2, 620, 160, 26, 4); }),
   ea_crack: () => storm(1.0, () => { /* sambaran petir merah kecil di dalam topan */ eaCrack(0.2, 0, 0.7); eaSpark(0.06, 0.02, 4, 0.15); }),
   // Secret Final Boss Gilgamesh
   /** Dentingan rantai emas Enkidu: gemerincing logam berlapis + tarikan berat */
