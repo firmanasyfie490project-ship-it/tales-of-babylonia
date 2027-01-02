@@ -111,15 +111,16 @@ describe("REVISI v88 Gilgamesh", () => {
       expect(c.ey!).toBeGreaterThanOrEqual(GROUND_PORTAL_Y - 1e-6);
     }
   });
-  it("Aturan terbang: saat terbang Gudang Harta & Merodach tidak bisa dipakai", () => {
+  // REVISI v95: aturan terbang baru — saat terbang hanya jurus BAWAH TANAH (Semburan Tanah) yang ditolak
+  it("Aturan terbang: saat terbang jurus bawah tanah Gudang Harta tidak bisa dipakai", () => {
     const { g, input } = arena();
     g.p.y = 5;
     expect(gilAirborne(g)).toBe(true);
-    const cd0 = g.gilArsCd?.[idx("halo")] ?? 0;
-    input.gob = idx("halo");
+    const cd0 = g.gilArsCd?.[idx("erupt")] ?? 0;
+    input.gob = idx("erupt");
     step(g, input, 1 / 60);
     input.gob = -1;
-    expect(g.gilArsCd?.[idx("halo")] ?? 0).toBe(cd0);
+    expect(g.gilArsCd?.[idx("erupt")] ?? 0).toBe(cd0);
     expect(g.gilArs ?? null).toBeNull();
     g.p.y = 0;
     expect(gilAirborne(g)).toBe(false);
