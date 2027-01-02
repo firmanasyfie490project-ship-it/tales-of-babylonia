@@ -4076,15 +4076,29 @@ export function gilAirborne(g: Game) {
   const gY = g.explore ? (g.exploreY ?? 0) : 0;
   return g.p.y - gY > 0.6;
 }
-function gilAirDenied(g: Game) {
-  if (!g.banner || g.banner.t < 0.4)
-    g.banner = { text: "SEDANG TERBANG — GUDANG HARTA & MERODACH HANYA BISA DI DARAT", t: 1.1 };
+/** REVISI v95: ATURAN TERBANG BARU — selama Gilgamesh melayang, yang DILARANG hanya serangan dasar dan jurus yang keluar
+ *  dari BAWAH TANAH (portal tanah): Semburan Tanah & Rantai Enkidu (+ R Merodach yang menerjang di darat).
+ *  Formasi Gate of Babylon lain (portal di udara) BOLEH dipakai sambil terbang. */
+export const GIL_AIR_BAN: readonly string[] = ["erupt", "legion"];
+/** benar-benar melayang di udara (bukan sekadar sedang memakai jurus) */
+export function gilFlying(g: Game) {
+  if (g.active !== 4) return false;
+  const gY = g.explore ? (g.exploreY ?? 0) : 0;
+  return g.p.y - gY > 0.6 || !!g.gate || !!g.gobWall || !!g.gilEaSk;
+}
+/** formasi Gudang Harta ke-i boleh dipakai sekarang? (jurus bawah tanah ditolak saat terbang) */
+export function gilArsAirOk(g: Game, i: number) {
+  const def = GIL_ARS.list[i];
+  return !!def && !(GIL_AIR_BAN.includes(def.id) && gilAirborne(g));
+}
+function gilAirDenied(g: Game, what = "JURUS BAWAH TANAH & MERODACH") {
+  if (!g.banner || g.banner.t < 0.4) g.banner = { text: `SEDANG TERBANG — ${what} HANYA BISA DI DARAT`, t: 1.1 };
 }
 function gilArsCast(g: Game, i: number) {
   const def = GIL_ARS.list[i];
   const cds = (g.gilArsCd ??= GIL_ARS.list.map(() => 0));
   while (cds.length < GIL_ARS.list.length) cds.push(0);
-  if (!def || (cds[i] ?? 0) > 0 || gilAirborne(g)) return false;
+  if (!def || (cds[i] ?? 0) > 0 || !gilArsAirOk(g, i)) return false;
   const p = g.p,
     f = gilFocus(g);
   const alive = g.enemies.filter((e) => !e.dead && e.spawnT <= 0);
@@ -11710,7 +11724,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === 1 && skill2 && h.rCd <= 0) rinJudgment(g, h);
     else if (g.active === 2 && skill2 && h.rCd <= 0) capGlacier(g, h);
     else if (g.active === 3 && skill2 && h.rCd <= 0) pierroPrison(g, h);
-    else if (g.active === 4 && (gobIn >= 0 || (skill2 && h.rCd <= 0)) && gilAirborne(g)) gilAirDenied(g);
+    else if (g.active === 4 && ((gobIn >= 0 && !gilArsAirOk(g, gobIn)) || (skill2 && h.rCd <= 0 && gilAirborne(g)))) gilAirDenied(g);
     else if (g.active === 4 && gobIn >= 0 && !g.ea && !g.gilBreak) gilArsCast(g, gobIn);
     else if (g.active === 4 && skill2 && h.rCd <= 0) gilMerodach(g, h);
     else if (g.active === 4 && skill3 && h.tCd <= 0 && !g.gilBreak && !g.gilEaSk)
@@ -11766,7 +11780,12 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
       heroVoice(g, "e");
       // Akasha Blessing (ulti Rukkhadevata): cooldown E hero aktif −2 dtk
       if (g.rukkha.akasha) h.eCd = Math.max(0.6, h.eCd - RUKKHA.q.eCdCut);
-    } else if (inp.attack && p.atkT <= 0 && p.castT <= 0 && !aliPlanted) doAttack(g);
+    } else if (inp.attack && p.atkT <= 0 && p.castT <= 0 && !aliPlanted) {
+      // REVISI v95: Gilgamesh DILARANG serangan dasar selama terbang
+      if (g.active === 4 && gilFlying(g)) {
+        if (!g.practice?.auto) gilAirDenied(g, "SERANGAN DASAR");
+      } else doAttack(g);
+    }
   }
 
   gilUpdate(g, dt, real);
@@ -16184,6 +16203,10 @@ function heroAutopilot(g: Game, inp: Input, dt: number) {
   if (st !== "atk" && p.dashCd <= 0 && rnd() < 0.12) inp.dash = true;
 }
 /** REVISI v92: formasi Gate of Babylon yang cocok untuk jarak sekarang (hanya yang CD-nya siap), −1 bila tidak ada */
+/** ada formasi Gudang Harta yang siap & boleh dipakai (memperhitungkan aturan terbang) */
+function gilArsReady(g: Game) {
+  return GIL_ARS.list.some((_, i) => ((g.gilArsCd ?? [])[i] ?? 0) <= 0 && gilArsAirOk(g, i));
+}
 function autoPickGob(g: Game, d: number) {
   const cds = g.gilArsCd ?? [];
   const near = ["erupt", "aegis", "sphere", "orbit", "legion", "wings"],
@@ -16191,7 +16214,7 @@ function autoPickGob(g: Game, d: number) {
   const pref = d < 14 ? near : far;
   const ready: [number, number][] = [];
   GIL_ARS.list.forEach((f, i) => {
-    if ((cds[i] ?? 0) > 0) return;
+    if ((cds[i] ?? 0) > 0 || !gilArsAirOk(g, i)) return;
     ready.push([i, pref.includes(f.id) ? 2 : 0.6]);
   });
   let tot = 0;
@@ -16262,16 +16285,16 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
       push("e", 1 + (far ? 0.6 : 0) + (punish ? 0.6 : 0), h.eCd <= 0);
       push("r", near ? 1.5 : d < 30 ? 0.9 : 0.2, h.rCd <= 0);
       push("f", 0.8 + (enkBusy ? 0.7 : 0) + (punish ? 0.5 : 0), (h.fCd ?? 0) <= 0);
-      push("t", 0.25 + Math.min(2.2, (A.noT ?? 0) * 0.12) + (punish ? 0.8 : 0), h.tCd <= 0);
-      // REVISI v92: 10 formasi Gudang Harta Gate of Babylon kini DIPAKAI AI (dulu tidak pernah)
-      push("gob", 1.7 + (punish ? 0.6 : 0), !gilAirborne(g) && GIL_ARS.list.some((_, i) => ((g.gilArsCd ?? [])[i] ?? 0) <= 0));
+      // REVISI v95: Raungan Ea lebih jarang, Gate of Babylon (Gudang Harta) jadi jurus UTAMA AI
+      push("t", 0.2 + Math.min(1.1, (A.noT ?? 0) * 0.05) + (punish ? 0.5 : 0), h.tCd <= 0);
+      push("gob", 3.4 + (punish ? 1 : 0) + (far ? 0.6 : 0), gilArsReady(g));
       push("atk", near ? 1.1 : 0.4, true);
     } else {
       push("e", 0.9 + (far ? 0.5 : 0), h.eCd <= 0);
       push("r", near ? 1.4 : d < 30 ? 0.9 : 0.3, h.rCd <= 0);
       push("f", 1 + (punish ? 0.8 : 0) + (far ? 0.4 : 0), (h.fCd ?? 0) <= 0);
       push("q", 0.9 + (punish ? 2.4 : 0) + (enkBusy ? 0.4 : 0), h.qCd <= 0);
-      push("gob", 0.9, !gilAirborne(g) && GIL_ARS.list.some((_, i) => ((g.gilArsCd ?? [])[i] ?? 0) <= 0));
+      push("gob", 2.8 + (punish ? 0.8 : 0), gilArsReady(g));
       push("atk", near ? 0.9 : 0.35, true);
     }
     let tot = 0;
@@ -16317,7 +16340,8 @@ function autoKing(g: Game, e: Enemy, h: Game["heroes"][number], A: Practice["aut
     const [k0, k1] = ENKIDU.auto.king;
     A.king = k0 + rnd() * (k1 - k0);
     A.kingN++;
-    if (g.gilEaKey && A.kingN % 2 === 0) {
+    // REVISI v95: Keistimewaan Raja lebih sering ARMADA Gate of Babylon (Pilar Ea hanya tiap event ke-3)
+    if (g.gilEaKey && A.kingN % 3 === 0) {
       const f0 = h.fCd ?? 0;
       gilEaSkF(g, h);
       h.fCd = f0;
