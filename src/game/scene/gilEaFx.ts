@@ -8,6 +8,7 @@
 //  · pelepasan: pilar merah dari langit menghantam tanah, gelombang kejut silinder & cincin, kilatan putih
 // Murni membaca g.ea (Gilgamesh playable); pool instanced & dibatasi.
 import * as THREE from "three";
+import { createEaCoreLaser } from "./eaCoreLaser";
 import { clashPlayableEa } from "./clashPlayable";
 import type { Game } from "../engine";
 import { GIL_Q, GIL_T, gilQPhase, gilTPhase } from "../rules";
@@ -1502,6 +1503,8 @@ export function createGilEaFx() {
         );
       });
       const rAt = (f: number) => Wf * sw * (0.05 + 0.95 * Math.pow(f, 0.7));
+      // REVISI v94: LASER INTI lurus di tengah topan Raungan Ea (ref. Babylonia ep. 20 Gilgamesh vs Tiamat)
+      core.put(ox, oy, oz, ex, ey, ez, 3.2 * sw * (1 + Math.sin(t * 36) * 0.05), fadeOut, Math.max(0.02, grow));
       const sxp = -b.dz,
         szp = b.dx;
       // cincin tekanan angin bergulung dari ujung Ea ke depan (mengikuti profil topan)
@@ -1815,17 +1818,17 @@ export function createGilEaFx() {
     });
   };
   let lastT = 0;
-  return {
-    root,
-    update(g: Game, t: number, cam: THREE.Camera) {
+  // REVISI v94: satu pool LASER INTI lurus untuk semua jurus Ea (E/R/F/T/Q/C)
+  const core = createEaCoreLaser(40);
+  const run = (g: Game, t: number, cam: THREE.Camera) => {
       const dt = Math.min(0.05, Math.max(0, t - lastT));
       lastT = t;
       // REVISI v21: saat adu Enuma Elish vs Enkidu (fase mengisi) efek ulti PLAYABLE dipakai apa adanya
       const ea = g.ea ?? clashPlayableEa(g);
       if (!eaSkill.root.parent && root.parent) root.parent.add(eaSkill.root);
-      eaSkill.update(g, t, dt, cam);
+      eaSkill.update(g, t, dt, cam, core);
       if (!eaVortex.root.parent && root.parent) root.parent.add(eaVortex.root);
-      eaVortex.update(g, t, dt, cam);
+      eaVortex.update(g, t, dt, cam, core);
       drawScar(g, t);
       // REVISI v17: petir lama (kotak bergetar) & pilar langit tidak dipakai lagi
       boltCore.count = boltGlow.count = 0;
@@ -2082,6 +2085,8 @@ export function createGilEaFx() {
           l.me.scale.set(W, W, bLen + 2);
           showLayer(l, t, l.op * lk * (i === 2 ? 0.9 + Math.sin(t * 48) * 0.1 : 1), beamEnd);
         });
+        // REVISI v94: laser inti lurus paling terang tepat di SUMBU pusaran Enuma Elish (selalu di atas aura)
+        if (lk > 0.004) core.put(tipX, tipY, tipZ, gx, 0, gz, 3.4 * lw, lk, beamEnd);
         const hk = struck ? lk : 0;
         qLaserHit.position.set(gx, 3, gz); qLaserHit.material.opacity = 0.8 * hk * (0.85 + Math.sin(t * 30) * 0.15); qLaserHit.scale.setScalar(26 + Math.sin(t * 20) * 3);
         qLaserHitR.position.set(gx, 6, gz); qLaserHitR.material.opacity = 0.35 * hk; qLaserHitR.scale.setScalar(60 + u * 30);
@@ -2378,6 +2383,14 @@ export function createGilEaFx() {
         flash.position.set(gx, 4, gz);
         flash.material.opacity = (1 - u) * (1 - u) * 0.75;
       }
+  };
+  return {
+    root,
+    update(g: Game, t: number, cam: THREE.Camera) {
+      if (!core.root.parent && root.parent) root.parent.add(core.root);
+      core.begin();
+      run(g, t, cam);
+      core.end(t);
     },
   };
 }
