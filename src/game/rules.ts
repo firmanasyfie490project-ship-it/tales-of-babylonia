@@ -2469,6 +2469,13 @@ export const GIL_EA = {
 //  R "Ea: Bor Dimensi"         — 3 terjangan (seperti Merodach): Ea berputar di depan, menembus barisan musuh dalam garis.
 //  F "Ea: Pilar Pemisah Langit"— langit di atas terbelah: pilar badai Ea menghujam bergiliran ke musuh, ditutup satu pilar raksasa.
 // Semua jurus Ea mengisi Energi Ea (lebih cepat dari serangan dasar).
+/** REVISI v96: Gate of Babylon — PERISAI RAJA BABYLON (H). Persis perisai Ali (E): shield 10 dtk, cooldown 10 dtk,
+ *  damage masuk berkurang selama shield ada — modelnya 6 perisai emas mewah yang MENGELILINGI Gilgamesh. */
+export const GIL_SHIELD = { name: "Perisai Raja Babylon", key: "H", dur: 10, cd: 10, shield: 0.5, reduction: 0.35 } as const;
+/** REVISI v96: Ea — TANGKISAN BADAI PRIMORDIAL (OTOMATIS, tanpa tombol). Bila LEBIH DARI 5 serangan mengarah ke Gilgamesh
+ *  dalam `win` detik, Gilgamesh berdiam diri, menebas ke samping dan memutar pusaran Ea lalu menghempaskannya keluar:
+ *  semua musuh dalam radius `r` terpental jauh. Cooldown 7 detik. */
+export const GIL_PARRY = { name: "Ea: Tangkisan Badai Primordial", cd: 7, need: 6, win: 1.6, dur: 1.2, hitAt: 0.5, r: 10, knock: 16, dmg: 26000 } as const;
 export const GIL_EA_SK = {
   /** E = LASER Ea lurus sangat panjang (tidak berbelok setelah ditembakkan), petir hitam-putih & aura hitam-putih. */
   e: {
