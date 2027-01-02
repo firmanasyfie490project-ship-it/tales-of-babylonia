@@ -123,7 +123,9 @@ export const GIL_ARS = {
   /** Lorong Langit: portal di langit berjejer mengejar musuh, menghujam ke bawah */
   /** REVISI v90: tiap portal hanya SATU senjata (tanpa hujaman kedua & tanpa pedang raksasa yang meledak di akhir).
    *  Portal dinaikkan (h 8,5 → 13 m) & senjatanya lebih panjang (s 1,6 → 2,1) sehingga lintasan jatuhnya lebih jauh. */
-  corridor: { n: 14, h: 13, iv: 0.15, sp: 15, op: 0.3, dmg: 3400, hr: 2.5, speed: 62, s: 2.1, hold: 0.45 },
+  /** REVISI v95: senjata UKURAN BIASA (s 2,1 → 1,35) — hanya pedang & tombak, portal lebih rapat & BERJEJER rapi satu
+   *  garis (jarak antarportal sp×iv ≈ 1,4 m, dulu 2,25 m; 18 portal), tanpa geser acak titik hujam. */
+  corridor: { n: 18, h: 13, iv: 0.1, sp: 14, op: 0.3, dmg: 2900, hr: 2.3, speed: 62, s: 1.35, hold: 0.45 },
   /** Gatling Belati: 6 portal kecil pada laras berputar di depan dada */
   aegis: {
     n: 6,
@@ -766,8 +768,9 @@ export function aegisPortals(x: number, y: number, z: number, yaw: number, ang: 
   }
   return out;
 }
-/** REVISI v92: varian senjata yang boleh menghujam dari Lorong Langit (0 pedang · 1 tombak · 2 keris; 3 kapak DIBUANG) */
-export const CORRIDOR_WEAPONS = [0, 1, 2] as const;
+/** REVISI v95: varian senjata Lorong Langit HANYA pedang (0) & tombak (1) — keris & kapak dibuang.
+ *  Bergantian pedang–tombak agar jejernya rapi. */
+export const CORRIDOR_WEAPONS = [0, 1] as const;
 /** REVISI v86: satu tembakan formasi MENGEJAR (Semburan Tanah / Lorong Langit) di titik (x,z), `at` = waktu tembak */
 export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: number, at: number, rnd: () => number): ArsShot {
   if (kind === "erupt") {
@@ -810,13 +813,13 @@ export function chaseShot(kind: "erupt" | "corridor", x: number, y0: number, z: 
     fx: x,
     fy: y0,
     fz: z,
-    tx: x + (rnd() - 0.5) * 0.8,
+    tx: x,
     ty: y0,
-    tz: z + (rnd() - 0.5) * 0.8,
+    tz: z,
     tid: -1,
     d: C.dmg,
     hr: C.hr,
-    // REVISI v92: senjata Lorong Langit hanya PEDANG / TOMBAK / KERIS (varian 0–2) — kapak (varian 3) tidak ikut turun
+    // REVISI v95: hanya PEDANG / TOMBAK
     v: CORRIDOR_WEAPONS[Math.floor(rnd() * CORRIDOR_WEAPONS.length)]!,
     s: C.s,
     sp: C.speed,
