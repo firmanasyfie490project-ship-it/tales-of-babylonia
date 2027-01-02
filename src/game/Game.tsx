@@ -110,6 +110,7 @@ import { createGobStormFx } from "./scene/gobStormFx";
 import { createClashFx } from "./scene/clashFx";
 import { createGilMeroFx } from "./scene/gilMeroFx";
 import { createGilBoomFx } from "./scene/gilBoomFx";
+import { createGilDefFx } from "./scene/gilDefFx";
 import { kingAnchor } from "./scene/worldBosses";
 import { GIL_ARS } from "./gilArsenal";
 /** REVISI v84: tombol keyboard 10 formasi Gate of Babylon (urutan GIL_ARS.list) */
@@ -561,6 +562,9 @@ function syncHud() {
     firmanSword: g.firman.swordT,
     gilEaKey: !!g.gilEaKey,
     gilArsCd: g.gilArsCd ? g.gilArsCd.map((c) => Math.round(c * 10) / 10) : GIL_ARS.list.map(() => 0),
+    gilShieldCd: Math.round((g.gilShieldCd ?? 0) * 10) / 10,
+    gilShieldT: Math.round((g.gilShieldT ?? 0) * 10) / 10,
+    gilParryCd: Math.round((g.gilParryCd ?? 0) * 10) / 10,
     gilEaEnergy: g.gilEaEnergy ?? 0,
     practice: practiceStats(g),
     xbalAura: g.xbal.auraT,
@@ -622,6 +626,7 @@ function Scene({
   const clashFx = useMemo(createClashFx, []);
   const gilMeroFx = useMemo(createGilMeroFx, []);
   const gilBoomFx = useMemo(createGilBoomFx, []);
+  const gilDefFx = useMemo(createGilDefFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -1388,6 +1393,7 @@ function Scene({
         gilEaFx.root.visible =
         gilMeroFx.root.visible =
         gilBoomFx.root.visible =
+        gilDefFx.root.visible =
         anaFrostFx.root.visible =
           false;
     if (!skipBoss) {
@@ -1432,6 +1438,10 @@ function Scene({
       guard("gilBoomFx", () => {
         if (lobby) gilBoomFx.root.visible = false;
         else gilBoomFx.update(game, t);
+      });
+      guard("gilDefFx", () => {
+        if (lobby) gilDefFx.root.visible = false;
+        else gilDefFx.update(game, t);
       });
       guard("anaFrostFx", () => {
         if (lobby) anaFrostFx.root.visible = false;
@@ -1520,6 +1530,7 @@ function Scene({
       <primitive object={clashFx.root} />
       <primitive object={gilMeroFx.root} />
       <primitive object={gilBoomFx.root} />
+      <primitive object={gilDefFx.root} />
     </>
   );
 }
@@ -1590,6 +1601,7 @@ export default function GameScreen() {
       else if (c === "KeyR") input.skill2 = true;
       else if (c === "KeyG") input.lovers = true;
       else if (c === "KeyV") input.shadow = true;
+      else if (c === "KeyH") input.gilShield = true; // REVISI v96: Perisai Raja Babylon (Gilgamesh)
       else if (c === "KeyT") input.skill3 = true;
       else if (c === "KeyF") input.skill4 = true;
       else if (c === "KeyC")
