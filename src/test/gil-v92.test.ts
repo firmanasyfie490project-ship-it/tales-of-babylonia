@@ -17,8 +17,8 @@ function run(g: Game, inp: Input, s: number) {
 }
 
 describe("REVISI v92", () => {
-  it("Lorong Langit: senjata hanya pedang/tombak/keris (tanpa kapak) & hujaman selalu cincin EMAS", () => {
-    expect([...CORRIDOR_WEAPONS]).toEqual([0, 1, 2]);
+  it("Lorong Langit: senjata hanya pedang & tombak biasa (tanpa kapak/keris) & hujaman selalu cincin EMAS", () => {
+    expect([...CORRIDOR_WEAPONS]).toEqual([0, 1]); // REVISI v95: hanya pedang & tombak
     const en = readFileSync("src/game/engine.ts", "utf8");
     const i = en.indexOf("} else if (b.slam) {");
     expect(i).toBeGreaterThan(0);
