@@ -16,11 +16,12 @@ export const eaBasicTip = { x: 0, y: 0, z: 0, ok: false };
 export const eaBasicGrip = { x: 0, y: 0, z: 0, ok: false };
 const add = (color: number, opacity = 0) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 
-function crescentGeo() {
+function crescentGeo(W = 0.22) {
   // bulan sabit tipis: busur 150°, tebal di tengah, runcing di ujung (bidang XZ, muka +Z)
-  const N = 28, pos: number[] = [], idx: number[] = [];
+  // REVISI v96 HD: 64 ruas (busur mulus, tidak bersudut)
+  const N = 64, pos: number[] = [], idx: number[] = [];
   for (let i = 0; i <= N; i++) {
-    const u = i / N, a = -PI * 0.42 + u * PI * 0.84, w = Math.sin(u * PI) * 0.22;
+    const u = i / N, a = -PI * 0.42 + u * PI * 0.84, w = Math.pow(Math.sin(u * PI), 1.3) * W;
     pos.push(Math.sin(a) * (1 - w), 0, Math.cos(a) * (1 - w), Math.sin(a) * (1 + w * 0.4), 0, Math.cos(a) * (1 + w * 0.4));
     if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
   }
@@ -41,7 +42,14 @@ export function createEaStrikeFx() {
   const root = new THREE.Group(); root.name = "ea-strike-fx";
   // tebasan
   const crescent = crescentGeo();
-  const arcs = Array.from({ length: 6 }, () => { const core = new THREE.Mesh(crescent, add(0xff2a1a)), rim = new THREE.Mesh(crescent, add(0xffb08a)); rim.scale.set(0.97, 1, 0.97); const g = new THREE.Group(); g.add(core, rim); g.visible = false; root.add(g); return { g, core, rim }; });
+  // REVISI v96 HD: tiap tebasan 4 lapis — bayang hitam-merah tebal di luar, bilah merah, tepi jingga, INTI PUTIH panas tipis
+  const crescentHot = crescentGeo(0.07), crescentWide = crescentGeo(0.34);
+  const arcs = Array.from({ length: 6 }, () => {
+    const core = new THREE.Mesh(crescent, add(0xff2a1a)), rim = new THREE.Mesh(crescent, add(0xffb08a)), hot = new THREE.Mesh(crescentHot, add(0xfff4ea));
+    const dark = new THREE.Mesh(crescentWide, new THREE.MeshBasicMaterial({ color: 0x1a0204, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    rim.scale.set(0.97, 1, 0.97); hot.scale.set(0.985, 1, 0.985); dark.scale.set(1.04, 1, 1.04); dark.position.y = -0.02;
+    const g = new THREE.Group(); g.add(dark, core, rim, hot); g.visible = false; root.add(g); return { g, core, rim, hot, dark };
+  });
   const streakGeo = new THREE.PlaneGeometry(0.16, 1); streakGeo.rotateX(-PI / 2); streakGeo.translate(0, 0, 0.5);
   const streaks = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(streakGeo, add(0xff3322)); m.visible = false; root.add(m); return m; });
   // bor
@@ -94,7 +102,7 @@ export function createEaStrikeFx() {
           const A = arcs[ai++]!, R = h.len * (0.7 + age * 1.2);
           A.g.visible = true; A.g.position.set(h.x, h.y + (h.k === 0 ? 1.3 : 1.0), h.z);
           A.g.rotation.set(0, h.yaw, h.k === 0 ? 0.45 : -0.12); A.g.scale.setScalar(R);
-          (A.core.material as THREE.MeshBasicMaterial).opacity = 0.75 * f; (A.rim.material as THREE.MeshBasicMaterial).opacity = 0.35 * f;
+          (A.core.material as THREE.MeshBasicMaterial).opacity = 0.75 * f; (A.rim.material as THREE.MeshBasicMaterial).opacity = 0.35 * f; (A.hot.material as THREE.MeshBasicMaterial).opacity = 0.9 * f * f; (A.dark.material as THREE.MeshBasicMaterial).opacity = 0.32 * f;
           if (si < streaks.length) { const S = streaks[si++]!; S.visible = true; S.position.set(h.x + sn * (1 + age * 18), h.y + 1.15, h.z + cs * (1 + age * 18)); S.rotation.set(0, h.yaw, 0); S.scale.set(1.2 + f, 1, 3 + f * 2); (S.material as THREE.MeshBasicMaterial).opacity = 0.6 * f; }
           // petir merah tipis menjalar di sepanjang busur
           for (let b = 0; b < 3; b++) { const a1 = h.yaw - 0.9 + b * 0.6, a2 = a1 + 0.5; push(red, h.x + Math.sin(a1) * R, h.y + 1.2, h.z + Math.cos(a1) * R, h.x + Math.sin(a2) * R * 1.05, h.y + 1.1, h.z + Math.cos(a2) * R * 1.05, 0.35 * f); }
