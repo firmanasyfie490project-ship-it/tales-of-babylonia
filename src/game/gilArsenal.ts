@@ -965,6 +965,10 @@ export const GIL_PAD: PadRect[] = [
 ];
 /** REVISI v87: 10 tombol Gudang Harta tersusun RAPI dua baris × 5 di atas kluster skill (urutan = GIL_ARS.list).
  *  Baris bawah 1–5, baris atas 6–0/B/N/M; ukuran seragam, jarak antartombol sama. */
+/** REVISI v96: tombol Perisai Raja Babylon (H) — kolom ke-6 pad Gudang Harta, di tengah dua baris. */
+export const GIL_SHIELD_PAD: PadRect = { id: "shield", right: 14.5, bottom: 12.05, size: 2.9 };
+/** REVISI v96: tombol C (Ea: Hujan Laser Langit) dipindah ke atas F agar kolom kiri rapi. */
+export const GIL_C_PAD: PadRect = { id: "C", right: 16.2, bottom: 6.6, size: 3 };
 export const ARS_PAD: PadRect[] = (() => {
   const ids: ArsKind[] = ["halo", "wings", "canopy", "sphere", "corridor", "aegis", "orbit", "erupt", "focus", "legion"];
   const size = 2.4,
