@@ -1582,6 +1582,12 @@ export function Hud() {
             <Swords className={`size-5 ${L.text}`} />
           </Btn>
         )}
+        {/* REVISI v94: jurus Ea BARU (C) Gilgamesh — Hujan Laser Langit (hanya saat Ea sudah dipegang) */}
+        {s.active === 4 && s.gilEaKey && (
+          <Btn label={`Skill: ${GIL_EA_SK.c.name}`} hint="C" size="size-12" pos="right-[16rem] bottom-[11.2rem]" ring="border-red-500/90" cd={st.cCd ?? 0} max={GIL_EA_SK.c.cd} onPress={() => (input.skill5 = true)}>
+            <Zap className="size-5 fill-red-600/50 text-red-200 drop-shadow-[0_0_6px_rgba(255,60,40,0.9)]" />
+          </Btn>
+        )}
         {/* REVISI v40: F khusus wujud bayangan Firman — ULTIMATE I Am... Obsidian Blue Atomic */}
         {sh && (
           <Btn label={`Ultimate: ${SHN.f} (100.000.000 TRUE DAMAGE)`} hint="F" size="size-14" pos="right-[16rem] bottom-[2.4rem]" ring="border-sky-300/90" cd={st.fCd ?? 0} max={SHC.f} lit={(st.fCd ?? 0) <= 0} onPress={() => (input.skill4 = true)}>
