@@ -30,7 +30,7 @@ interface Hud {
   left: number;
   kills: number;
   active: number;
-  heroes: { rCd: number; tCd: number; fCd?: number; eCd: number; qCd: number; eT: number; qT: number }[];
+  heroes: { rCd: number; tCd: number; fCd?: number; cCd?: number; eCd: number; qCd: number; eT: number; qT: number }[];
   switchCd: number;
   dashCd: number;
   boss: { hp: number; max: number; name: string; lives: number; maxLives: number; stagger: number; maxStagger: number; staggerT: number } | null;
