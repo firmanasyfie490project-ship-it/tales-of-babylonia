@@ -1,8 +1,11 @@
 // REVISI v96 — pertahanan Gilgamesh:
 //  · PERISAI RAJA BABYLON (H): 6 perisai emas mewah (kubah emas, cincin lapis biru berukir, permata merah, mahkota
 //    runcing di atas) MENGELILINGI Gilgamesh di dua ketinggian + kubah cahaya emas berukir & segel emas di tanah.
-//  · TANGKISAN BADAI PRIMORDIAL (otomatis): pusaran Ea merah-hitam berputar di sekeliling Gilgamesh lalu DIHEMPAS keluar
-//    bersama tebasan samping berbentuk bulan sabit + gelombang kejut di tanah.
+//  · TANGKISAN BADAI PRIMORDIAL (otomatis) — REVISI v97, meniru adegan Fate/stay night saat Gilgamesh menangkis
+//    LUMPUR HITAM Cawan Suci: Ea ditodongkan ke depan, bilahnya memusar TORNADO ANGIN MERAH berbentuk kerucut mendatar.
+//    Arus lumpur hitam pekat (gumpalan kental mengilap berurat merah) menerjang dari depan, MEMBENTUR ujung pusaran lalu
+//    TERBELAH & terpental ke samping-belakang mengelilingi Gilgamesh (ia tak tersentuh), cipratan jatuh jadi genangan
+//    yang menguap. Saat hempasan: pusaran membesar, seluruh lumpur tersisa DIHEMPAS jauh + cakram tekanan & gelombang tanah.
 // Semua mesh dibuat sekali (tanpa alokasi per frame); data murni dibaca dari g.gilShieldT / g.gilParry.
 import * as THREE from "three";
 import { GIL_PARRY } from "../rules";
@@ -180,26 +183,23 @@ export function createGilDefFx() {
   const band = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.025, 6, 64).rotateX(PI / 2), bandMat);
   root.add(shields, bubble, seal, band);
 
-  // tangkisan Ea: 3 pita pusaran + bulan sabit tebasan + gelombang kejut
-  const vortMats = [add(0xff2a14), add(0x120205), add(0xffb08a)];
-  (vortMats[1] as THREE.MeshBasicMaterial).blending = THREE.NormalBlending;
-  const vort: THREE.Mesh[] = [];
-  for (let i = 0; i < 6; i++) {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(1, i % 3 === 2 ? 0.03 : 0.07, 6, 72, TAU * 0.78), vortMats[i % 3]!);
-    vort.push(m);
-    root.add(m);
-  }
-  const slashMat = add(0xff3a1e),
-    slashCore = add(0xfff0e0);
-  const crescent = (w: number) => {
-    const M = 40,
+  // ---- tangkisan Ea (REVISI v97): tornado kerucut Ea + arus lumpur hitam yang terbelah ----
+  /** pita spiral di permukaan kerucut (sumbu +Z, panjang 1, jari-jari r0→1). Warna memudar di pangkal & ujung (aditif). */
+  const helix = (turns: number, width: number, off: number, r0: number, bright: number) => {
+    const M = 120,
       pos: number[] = [],
+      col: number[] = [],
       idx: number[] = [];
     for (let i = 0; i <= M; i++) {
       const u = i / M,
-        a = -PI * 0.55 + u * PI * 1.1,
-        th = Math.sin(u * PI) * w;
-      pos.push(Math.sin(a) * (1 - th), 0, Math.cos(a) * (1 - th), Math.sin(a) * (1 + th * 0.3), 0, Math.cos(a) * (1 + th * 0.3));
+        fade = Math.sin(Math.min(1, u * 1.25) * PI * 0.5) * (1 - u * u * 0.85) * bright;
+      for (const e of [0, 1]) {
+        const uu = Math.max(0, u - e * width),
+          th = off + uu * turns * TAU,
+          rr = r0 + (1 - r0) * Math.pow(uu, 0.75);
+        pos.push(Math.cos(th) * rr, Math.sin(th) * rr, uu);
+        col.push(fade, fade, fade);
+      }
       if (i < M) {
         const j = i * 2;
         idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2);
@@ -207,15 +207,114 @@ export function createGilDefFx() {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     return geo;
   };
-  const slash = new THREE.Mesh(crescent(0.2), slashMat),
-    slashIn = new THREE.Mesh(crescent(0.07), slashCore);
+  const vcol = (color: number) => {
+    const m = add(color, 0);
+    m.vertexColors = true;
+    return m;
+  };
+  const tornado = new THREE.Group();
+  const tLayers: { m: THREE.Mesh; sp: number; mat: THREE.MeshBasicMaterial; o: number }[] = [];
+  const LAY: [number, number, number, number, number, number, boolean][] = [
+    // warna, lilitan, lebar, offset, kecepatan putar, opasitas, gelap?
+    [0xff2410, 2.2, 0.16, 0, 16, 0.85, false],
+    [0xff2410, 2.2, 0.16, PI, 16, 0.85, false],
+    [0xd00c0a, 3.1, 0.1, PI * 0.5, -22, 0.7, false],
+    [0xffa27a, 2.6, 0.05, PI * 1.3, 26, 0.9, false],
+    [0x16030a, 1.8, 0.12, PI * 0.25, 12, 0.32, true],
+    [0x16030a, 1.8, 0.12, PI * 1.25, 12, 0.32, true],
+    [0xff5a2a, 4.2, 0.04, PI * 0.8, -34, 0.8, false],
+  ];
+  for (const [c, tn, w, off, sp, o, dark] of LAY) {
+    const mat = vcol(c);
+    if (dark) {
+      mat.blending = THREE.NormalBlending;
+      mat.vertexColors = false;
+    }
+    const m = new THREE.Mesh(helix(tn, w, off, 0.12, 1), mat);
+    m.frustumCulled = false;
+    tornado.add(m);
+    tLayers.push({ m, sp, mat, o });
+  }
+  // cakram tekanan angin di ujung depan pusaran (tempat lumpur terbelah) + cincin riak
+  const discMat = add(0xff3a1a, 0),
+    disc = new THREE.Mesh(new THREE.RingGeometry(0.15, 1, 64), discMat);
+  const disc2Mat = add(0xffc09a, 0),
+    disc2 = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), disc2Mat);
+  root.add(tornado, disc, disc2);
+
+  // arus LUMPUR HITAM: gumpalan kental mengilap (InstancedMesh, tanpa alokasi per frame)
+  const NM = 190;
+  const mudMat = new THREE.MeshStandardMaterial({ color: 0x07030a, roughness: 0.18, metalness: 0.35, emissive: 0x2a0008, emissiveIntensity: 0.55 });
+  const mud = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mudMat, NM);
+  mud.frustumCulled = false;
+  mud.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // urat merah tipis menyala yang ikut terbawa lumpur (ciri lumpur Cawan Suci)
+  const NV = 60;
+  const vein = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), add(0xff1a2a, 0.9), NV);
+  vein.frustumCulled = false;
+  vein.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  root.add(mud, vein);
+  const MN = NM + NV;
+  const ms = new Int8Array(MN), // 0 menunggu, 1 menerjang, 2 terpental, 3 genangan, 4 habis
+    at = new Float32Array(MN),
+    ox = new Float32Array(MN),
+    oy = new Float32Array(MN),
+    sz = new Float32Array(MN),
+    life = new Float32Array(MN),
+    P = new Float32Array(MN * 3),
+    V = new Float32Array(MN * 3);
+  const _m = new THREE.Matrix4(),
+    _q = new THREE.Quaternion(),
+    _s = new THREE.Vector3(),
+    _p = new THREE.Vector3(),
+    _d = new THREE.Vector3(),
+    _z = new THREE.Vector3(0, 0, 1),
+    _up = new THREE.Vector3(0, 1, 0);
+  const hash = (i: number, k: number) => {
+    const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  let curParry: object | null = null,
+    linger = 0,
+    lastT = 0,
+    blasted = false,
+    ax = 0,
+    ay = 1.5,
+    az = 0,
+    fx = 0,
+    fz = 1,
+    rx = 1,
+    rz = 0,
+    lenNow = 0,
+    radNow = 0;
+  const resetMud = () => {
+    for (let i = 0; i < MN; i++) {
+      ms[i] = 0;
+      at[i] = hash(i, 1) * 0.42;
+      const a = hash(i, 2) * TAU,
+        rr = Math.sqrt(hash(i, 3)) * (i < NM ? 1.9 : 1.5);
+      ox[i] = Math.cos(a) * rr;
+      oy[i] = Math.sin(a) * rr * 0.75;
+      sz[i] = i < NM ? 0.06 + hash(i, 4) ** 2 * 0.2 : 0.025 + hash(i, 4) * 0.035;
+      life[i] = 0;
+    }
+    blasted = false;
+  };
+  const hideMud = () => {
+    _m.makeScale(0, 0, 0);
+    for (let i = 0; i < NM; i++) mud.setMatrixAt(i, _m);
+    for (let i = 0; i < NV; i++) vein.setMatrixAt(i, _m);
+    mud.instanceMatrix.needsUpdate = vein.instanceMatrix.needsUpdate = true;
+  };
+  hideMud();
   const wave = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 72).rotateX(-PI / 2), add(0xff4a28));
   const wave2 = new THREE.Mesh(new THREE.RingGeometry(0.6, 1, 72).rotateX(-PI / 2), add(0x3a0608));
   (wave2.material as THREE.MeshBasicMaterial).blending = THREE.NormalBlending;
-  root.add(slash, slashIn, wave, wave2);
+  root.add(wave, wave2);
 
   let pop = 1,
     prevT = 0;
@@ -259,37 +358,170 @@ export function createGilDefFx() {
       }
       const s = g.gilParry,
         K = GIL_PARRY;
-      const pOn = !!s && g.active === 4;
-      vort.forEach((m) => (m.visible = pOn));
-      slash.visible = slashIn.visible = wave.visible = wave2.visible = pOn;
-      if (!s || !pOn) return;
-      const wind = sm(s.t / K.hitAt),
-        out = s.t > K.hitAt ? (s.t - K.hitAt) / (K.dur - K.hitAt) : 0,
-        fadeO = 1 - sm(out);
-      vort.forEach((m, i) => {
-        const R = 0.9 + wind * 0.9 + sm(out) * K.r * 0.85 + (i % 3) * 0.25;
-        m.position.set(p.x, p.y + 0.4 + i * 0.28 * (1 - out * 0.7), p.z);
-        m.rotation.set(PI / 2 + Math.sin(t * 3 + i) * 0.12, 0, t * (14 + i * 3) * (i % 2 ? -1 : 1));
-        m.scale.set(R, R, 1 + out * 2);
-        (m.material as THREE.MeshBasicMaterial).opacity = (i % 3 === 1 ? 0.55 : 0.75) * Math.max(0.15, wind) * fadeO;
-      });
-      // tebasan samping: busur menyapu dari kanan ke kiri tepat saat hempasan
-      const sw = s.t >= K.hitAt - 0.08 ? sm((s.t - (K.hitAt - 0.08)) / 0.2) : 0,
-        SR = 2.2 + sm(out) * K.r * 0.9;
-      for (const m of [slash, slashIn]) {
-        m.position.set(p.x, p.y + 1.15, p.z);
-        m.rotation.set(0, s.yaw + PI * 0.5 - sw * PI, 0.12);
-        m.scale.setScalar(SR);
+      const live = !!s && g.active === 4;
+      if (live && s !== curParry) {
+        curParry = s;
+        resetMud();
+        lastT = s.t;
       }
-      slashMat.opacity = sw * 0.85 * fadeO;
-      slashCore.opacity = sw * 0.9 * fadeO;
-      const wr = 0.5 + sm(out) * K.r * 1.05;
+      if (live) linger = 0.9;
+      else linger = Math.max(0, linger - 1 / 60);
+      const show = live || linger > 0;
+      tornado.visible = disc.visible = disc2.visible = mud.visible = vein.visible = wave.visible = wave2.visible = show;
+      if (!show) {
+        curParry = null;
+        return;
+      }
+      // waktu tangkisan (lanjut berjalan sebentar sesudah selesai agar cipratan sempat jatuh & menguap)
+      const T = live ? s.t : lastT + (0.9 - linger);
+      const dt = Math.min(1 / 20, Math.max(0, T - lastT));
+      lastT = T;
+      if (live) {
+        fx = Math.sin(s.yaw);
+        fz = Math.cos(s.yaw);
+        rx = fz;
+        rz = -fx;
+        // ujung Ea (todong lurus setinggi bahu) — pangkal tornado
+        ax = p.x + fx * 1.05 - rx * 0.32;
+        ay = p.y + 1.5;
+        az = p.z + fz * 1.05 - rz * 0.32;
+      }
+      const wind = sm(T / 0.3),
+        out = T > K.hitAt ? (T - K.hitAt) / (K.dur - K.hitAt) : 0,
+        so = sm(out),
+        endF = live ? 1 : linger / 0.9,
+        fadeO = (1 - sm((out - 0.55) / 0.45)) * endF;
+      // ---- tornado kerucut: tumbuh dari ujung Ea, memanjang & melebar saat hempasan
+      const L = 0.4 + wind * 3.6 + so * 6,
+        R = 0.25 + wind * 1.55 + so * 2.6;
+      lenNow = L;
+      radNow = R;
+      tornado.position.set(ax, ay, az);
+      _p.set(ax + fx, ay, az + fz);
+      tornado.lookAt(_p);
+      tornado.scale.set(R, R, L);
+      for (const l of tLayers) {
+        l.m.rotation.z += l.sp * dt * (1 + so * 0.8);
+        l.mat.opacity = l.o * Math.max(0.1, wind) * fadeO;
+      }
+      // cakram tekanan di ujung depan: tempat lumpur membentur & terbelah
+      const dz = L * 0.92;
+      for (const [m, mat, k] of [[disc, discMat, 1], [disc2, disc2Mat, 1.08]] as const) {
+        m.position.set(ax + fx * dz, ay, az + fz * dz);
+        m.lookAt(ax + fx * (dz + 1), ay, az + fz * (dz + 1));
+        m.rotation.z = t * 6 * k;
+        m.scale.setScalar(R * (0.95 + Math.sin(t * 30 * k) * 0.05) * k);
+        mat.opacity = (k === 1 ? 0.3 : 0.22) * wind * fadeO * (0.8 + Math.sin(t * 24) * 0.2);
+      }
+      // ---- simulasi lumpur hitam
+      const hitNow = T >= K.hitAt && !blasted;
+      if (hitNow) blasted = true;
+      for (let i = 0; i < MN; i++) {
+        const j = i * 3;
+        if (ms[i] === 0) {
+          if (!live || T < at[i]! || blasted) continue;
+          ms[i] = 1;
+          const far = 9 + hash(i, 5) * 3;
+          P[j] = ax + fx * far + rx * ox[i]!;
+          P[j + 1] = Math.max(0.15, ay + oy[i]! - 0.25);
+          P[j + 2] = az + fz * far + rz * ox[i]!;
+          const v = 13 + hash(i, 6) * 6;
+          V[j] = -fx * v;
+          V[j + 1] = 0;
+          V[j + 2] = -fz * v;
+        }
+        if (ms[i] === 1) {
+          P[j] = P[j]! + V[j]! * dt;
+          P[j + 1] = P[j + 1]! + V[j + 1]! * dt;
+          P[j + 2] = P[j + 2]! + V[j + 2]! * dt;
+          const along = (P[j]! - ax) * fx + (P[j + 2]! - az) * fz;
+          if (along < dz + 0.15 || hitNow) {
+            // membentur ujung pusaran → TERBELAH ke luar mengikuti arah putaran, terlempar ke samping-belakang
+            ms[i] = 2;
+            life[i] = 0;
+            const lx = (P[j]! - ax) * rx + (P[j + 2]! - az) * rz,
+              ly = P[j + 1]! - ay;
+            let nx = lx,
+              ny = ly;
+            const nl = Math.hypot(nx, ny) || 1;
+            nx /= nl;
+            ny /= nl;
+            // dorongan tangensial (pusaran) + radial
+            const tx = -ny,
+              ty = nx,
+              vr = 5 + hash(i, 7) * 6,
+              vt = 3 + hash(i, 8) * 3,
+              back = hitNow ? 6 + hash(i, 9) * 9 : -2 - hash(i, 9) * 4;
+            const lxV = nx * vr + tx * vt,
+              lyV = ny * vr * 0.8 + ty * vt * 0.6 + 2.5;
+            V[j] = rx * lxV + fx * back;
+            V[j + 1] = lyV;
+            V[j + 2] = rz * lxV + fz * back;
+          }
+        } else if (ms[i] === 2) {
+          life[i] = life[i]! + dt;
+          if (hitNow) {
+            V[j] = V[j]! + fx * 8 + (P[j]! - p.x) * 1.5;
+            V[j + 1] = V[j + 1]! + 2;
+            V[j + 2] = V[j + 2]! + fz * 8 + (P[j + 2]! - p.z) * 1.5;
+          }
+          V[j + 1] = V[j + 1]! - 14 * dt;
+          const dr = Math.exp(-1.2 * dt);
+          V[j] = V[j]! * dr;
+          V[j + 2] = V[j + 2]! * dr;
+          P[j] = P[j]! + V[j]! * dt;
+          P[j + 1] = P[j + 1]! + V[j + 1]! * dt;
+          P[j + 2] = P[j + 2]! + V[j + 2]! * dt;
+          if (P[j + 1]! < 0.04) {
+            P[j + 1] = 0.035;
+            ms[i] = i < NM ? 3 : 4;
+            life[i] = 0;
+          }
+          if (life[i]! > 1.6) ms[i] = 4;
+        } else if (ms[i] === 3) {
+          life[i] = life[i]! + dt;
+          if (life[i]! > 0.8) ms[i] = 4;
+        }
+        // matriks instance
+        const k = ms[i]!,
+          base = sz[i]!;
+        if (k === 0 || k === 4) _m.makeScale(0, 0, 0);
+        else if (k === 3) {
+          // genangan pipih yang menyusut & menguap
+          const f = 1 - life[i]! / 0.8;
+          _q.identity();
+          _s.set(base * 2.2 * f, base * 0.18 * f, base * 2.2 * f);
+          _p.set(P[j]!, 0.03, P[j + 2]!);
+          _m.compose(_p, _q, _s);
+        } else {
+          const vx = V[j]!,
+            vy = V[j + 1]!,
+            vz = V[j + 2]!,
+            sp = Math.hypot(vx, vy, vz) || 1;
+          _d.set(vx / sp, vy / sp, vz / sp);
+          _q.setFromUnitVectors(_z, _d);
+          const stretch = 1 + Math.min(2.4, sp * 0.11),
+            wob = 1 + Math.sin(t * 18 + i) * 0.12,
+            shrink = k === 2 ? Math.max(0.35, 1 - life[i]! * 0.45) : 1;
+          _s.set(base * wob * shrink, base * (2 - wob) * shrink, base * stretch * shrink);
+          _p.set(P[j]!, P[j + 1]!, P[j + 2]!);
+          _m.compose(_p, _q, _s);
+        }
+        if (i < NM) mud.setMatrixAt(i, _m);
+        else vein.setMatrixAt(i - NM, _m);
+      }
+      mud.instanceMatrix.needsUpdate = vein.instanceMatrix.needsUpdate = true;
+      void _up;
+      void radNow;
+      void lenNow;
+      // ---- gelombang kejut di tanah saat hempasan
+      const wr = 0.5 + so * K.r * 1.05;
       wave.position.set(p.x, 0.09, p.z);
       wave.scale.setScalar(wr);
-      (wave.material as THREE.MeshBasicMaterial).opacity = out > 0 ? 0.8 * fadeO : 0;
+      (wave.material as THREE.MeshBasicMaterial).opacity = out > 0 ? 0.8 * (1 - so) * endF : 0;
       wave2.position.set(p.x, 0.08, p.z);
       wave2.scale.setScalar(wr * 0.93);
-      (wave2.material as THREE.MeshBasicMaterial).opacity = out > 0 ? 0.35 * fadeO : 0;
+      (wave2.material as THREE.MeshBasicMaterial).opacity = out > 0 ? 0.35 * (1 - so) * endF : 0;
     },
   };
 }
