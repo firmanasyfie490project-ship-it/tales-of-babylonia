@@ -15,6 +15,7 @@ import { treasureGeometries } from "./treasury";
 import { createGobPortalSet } from "./gobPortal";
 import { gateTexture, giantTipGeometry } from "./enkiduFx";
 import { createLightningHD, funnelGeometry, vortexMaterial } from "./eaHD";
+import { createEaCoreLaser } from "./eaCoreLaser";
 
 const TAU = Math.PI * 2;
 const sm = (x: number) => {
@@ -340,6 +341,9 @@ export function createClashFx() {
     },
   ];
   // REVISI v14: berkas Ea aduan = berkas Ultimate Ea Gilgamesh PLAYABLE (lapisan, lebar & corong yang sama persis)
+  // REVISI v95: saat beradu, berkas Ea Gilgamesh memakai LASER INTI yang sama dengan Enuma Elish PLAYABLE
+  const eaCoreL = createEaCoreLaser(4);
+  root.add(eaCoreL.root);
   const qLayers = qDefs.map((d, i) => {
     const me = new THREE.Mesh(funnelGeometry(d.r0, d.pw), d.m);
     me.frustumCulled = false;
@@ -1024,6 +1028,10 @@ export function createClashFx() {
         l.m.uniforms.uTime.value = t;
         l.m.uniforms.uOp.value = l.op * qOn * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1);
       });
+      eaCoreL.begin();
+      if (qOn > 0.01)
+        eaCoreL.put(tip.x, tip.y, tip.z, X.x, X.y, X.z, 3.0 * (1 + Math.sin(t * 36) * 0.05), qOn, Math.min(1, qOn * 1.5));
+      eaCoreL.end(t);
       // REVISI v14 (grafik ulti playable): 2 petir EMAS dari langit menyambar & menyatu di ujung Ea saat mengisi,
       // lalu petir merah & hitam merayap di sepanjang berkas Ea saat beradu
       eaBoltT -= dt;
