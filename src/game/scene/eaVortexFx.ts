@@ -269,8 +269,8 @@ export function createEaVortexFx() {
         L = Math.max(3.2, Math.min(K.len * 1.25, back + 2.4)) * (0.5 + 0.5 * on);
       const sx = -uz,
         sz = ux;
-      // REVISI v94: laser inti lurus di SUMBU pusaran bor (dari ujung Ea ke belakang jalur terjangan)
-      if (on > 0.01) coreL?.put(ox, oy, oz, ox + ux * L, oy, oz + uz * L, R * 0.3, on, 1);
+      // REVISI v95: dash Ea TANPA laser inti — diganti pusaran yang lebih pekat (cincin, serpihan & pendar lebih kuat)
+      void coreL;
       layers.forEach((l, i) => {
         l.me.visible = on > 0.01;
         l.me.position.set(ox, oy, oz);
@@ -299,7 +299,7 @@ export function createEaVortexFx() {
         o.position.set(ox + ux * L * f, oy, oz + uz * L * f);
         v.set(o.position.x + ux, oy, o.position.z + uz);
         o.lookAt(v);
-        o.rotateZ(t * 6 + i);
+        o.rotateZ(t * 8 + i);
         const rr = rAt(f) * 1.02;
         o.scale.set(rr, rr, rr);
         o.updateMatrix();
@@ -307,7 +307,7 @@ export function createEaVortexFx() {
       }
       rings.count = on > 0.01 ? n : 0;
       rings.instanceMatrix.needsUpdate = true;
-      (rings.material as THREE.MeshBasicMaterial).opacity = 0.5 * on;
+      (rings.material as THREE.MeshBasicMaterial).opacity = 0.66 * on;
       for (let i = 0; i < DEB; i++) {
         const f = (i * 0.618 + t * 0.9) % 1,
           a = i * 2.4 + t * (7 + (i % 3)),
@@ -324,15 +324,15 @@ export function createEaVortexFx() {
       }
       debris.count = debrisDark.count = on > 0.01 ? DEB : 0;
       debris.instanceMatrix.needsUpdate = debrisDark.instanceMatrix.needsUpdate = true;
-      (debris.material as THREE.MeshBasicMaterial).opacity = 0.55 * on;
+      (debris.material as THREE.MeshBasicMaterial).opacity = 0.7 * on;
       (debrisDark.material as THREE.MeshBasicMaterial).opacity = 0.5 * on;
       ground.position.set(p.x + ux * L * 0.45, 0.1, p.z + uz * L * 0.45);
       ground.rotation.y = t * 5;
       ground.scale.setScalar(R * 1.3);
       (ground.material as THREE.MeshBasicMaterial).opacity = 0.32 * on;
       glow.position.set(ox + ux * L * 0.45, oy, oz + uz * L * 0.45);
-      glow.material.opacity = 0.45 * on;
-      glow.scale.setScalar(R * 3 + Math.sin(t * 20) * 0.4);
+      glow.material.opacity = 0.55 * on;
+      glow.scale.setScalar(R * 3.3 + Math.sin(t * 20) * 0.45);
       core.position.set(ox, oy, oz);
       // REVISI: ujung drill BIASA saja — hanya pendar lembut mengikuti aura (tanpa kerucut/mata bor tebal)
       core.material.opacity = 0.5 * on;
