@@ -860,6 +860,17 @@ export function civicPlaces() {
       act: "watch",
       rom: false,
     },
+    // REVISI v94: GILGAMESH (Raja Uruk) kini ikut tinggal di kota — tiap PAGI 06.00–10.00 berjalan-jalan keliling
+    //  jalan lingkar Uruk dari plaza gerbang, lalu kembali ke istana. Skin (zirah / tanpa zirah) dipilih ACAK tiap hari.
+    {
+      id: "gilgamesh",
+      name: "Gilgamesh",
+      hero: 4,
+      at: settle(WALL_R - 16, 3),
+      face: settle(WALL_R - 30, 3),
+      act: "watch",
+      rom: false,
+    },
     {
       id: "ninsun",
       name: "Ninsun",
@@ -902,6 +913,7 @@ export function civicPlaces() {
     capitano: { role: "Kapten Pasukan Uruk", out: null },
     pierro: { role: "Kepala Juru Tulis Administrasi Istana", out: null },
     xbalaque: { role: "Petani Ladang Luar Tembok", out: bank(1.25) },
+    gilgamesh: { role: "Raja Uruk — jalan-jalan pagi keliling kota", out: null },
     ninsun: { role: "Penjual Buah di Pasar", out: null },
     ninlil: { role: "Pengangkut Air Kanal", out: null },
     amagestin: { role: "Penenun Kain", out: null },
@@ -925,6 +937,18 @@ export function civicPlaces() {
         work: r.at,
         out: null,
         shift: r.id === "pierro" ? 0.5 : 0.8,
+      };
+      return;
+    }
+    if (r.id === "gilgamesh") {
+      r.plan = {
+        id: r.id,
+        home: null,
+        work: r.at,
+        out: null,
+        shift: 0,
+        offAt: 10,
+        patrol: { from: 6, to: 10, loop: cityLoop(r.at, 1, Math.atan2(r.at[1], r.at[0])), speed: 0.55 },
       };
       return;
     }
@@ -2913,4 +2937,10 @@ export function civicTeleport(c: CivicState, id: string): string | null {
     banner: name.toUpperCase(),
   };
   return name;
+}
+/** REVISI v94: skin Gilgamesh penghuni Uruk hari ke-`day` — ACAK tapi tetap sepanjang hari (0 zirah · 1 tanpa zirah) */
+export function gilDaySkin(day: number): 0 | 1 {
+  let h = (Math.imul(day + 0x9e37, 0x85ebca6b) ^ 0xc2b2ae35) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0x27d4eb2d) >>> 0;
+  return ((h ^ (h >>> 15)) & 1) as 0 | 1;
 }
