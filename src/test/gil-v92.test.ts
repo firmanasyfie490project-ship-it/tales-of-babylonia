@@ -38,7 +38,8 @@ describe("REVISI v92", () => {
       expect(l, n).toBeTruthy();
       expect(l).not.toContain("Math.random");
     }
-    expect(a.split("\n").find((x) => x.startsWith("  ea_fire: () =>"))).toContain("eaGrowl(");
+    // REVISI v93: palet baru — pelepasan Enuma Elish memakai deru laser
+    expect(a.split("\n").find((x) => x.startsWith("  ea_fire: () =>"))).toContain("eaLaser(");
     expect(a.split("\n").find((x) => x.startsWith("  ea_fire: () =>"))).toContain("eaWhoosh(");
     expect(readFileSync("src/game/engine.ts", "utf8")).toContain('sfx(g, "ea_t_merge")');
   });
