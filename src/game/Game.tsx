@@ -516,6 +516,7 @@ function syncHud() {
       rCd: h.rCd,
       tCd: h.tCd ?? 0,
       fCd: h.fCd ?? 0,
+      cCd: h.cCd ?? 0,
       eCd: h.eCd,
       qCd: h.qCd,
       eT: h.eT,
