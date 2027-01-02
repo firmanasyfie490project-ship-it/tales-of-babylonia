@@ -1489,7 +1489,8 @@ export function Hud() {
           <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#ff8a3a] drop-shadow">{LG("Aura Api Purba · 7 jurus · reaksi Pyro")} {s.xbalAura.toFixed(1)}s</div>
         )}
         {/* HERO BARU Heracles — God Hand: 11 orb kebangkitan (total 12 nyawa), orb padam satu per satu tiap bangkit */}
-        {s.party.includes(11) && (
+        {/* REVISI v95: hanya saat Berserker (Heracles) sedang DIMAINKAN — tidak muncul di hero lain / eksplorasi */}
+        {s.active === 11 && s.party.includes(11) && (
           <div className="mt-0.5 flex items-center gap-1 px-0.5" aria-label={`God Hand: sisa ${s.hercRevives} kebangkitan`}>
             <span className="text-[8px] font-black tracking-wider text-[#ff5a4a] drop-shadow">GOD HAND</span>
             <span className="flex gap-[2px]">
