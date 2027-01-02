@@ -448,7 +448,11 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
 }
 
 const CLASH_CSS = `
-@keyframes clashPulse{0%,100%{transform:scale(1);box-shadow:0 0 18px 6px rgba(255,210,80,.7),0 0 40px 14px rgba(16,185,129,.45)}50%{transform:scale(1.07);box-shadow:0 0 30px 12px rgba(255,230,140,.95),0 0 60px 22px rgba(220,30,30,.55)}}`;
+@keyframes clashPulse{0%,100%{box-shadow:0 0 18px 6px rgba(255,210,80,.7),0 0 40px 14px rgba(16,185,129,.45)}50%{box-shadow:0 0 30px 12px rgba(255,230,140,.95),0 0 60px 22px rgba(220,30,30,.55)}}
+.clash-btn{touch-action:none;-webkit-tap-highlight-color:transparent;transition:transform 40ms ease-out,filter 40ms ease-out}
+.clash-btn:active,.clash-btn[data-hit='1']{transform:scale(.88);filter:brightness(1.45)}`;
+// REVISI v95: tombol adu lebih RESPONSIF — denyut hanya di cahaya (tidak lagi menimpa transform), tiap tekan langsung
+//  mengecil & berkilau 40 ms, meter bergerak 50 ms (dulu 150 ms), tekan via pointerdown tanpa jeda tap browser.
 /** REVISI GYM: peringatan & tombol khusus ADU KEKUATAN (Gate of Babylon vs Age of Babylon → Enuma Elish vs Enuma Elish). */
 export function ClashPrompt({ p }: { p: PracticeHud }) {
   useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
@@ -501,10 +505,14 @@ export function ClashPrompt({ p }: { p: PracticeHud }) {
         type="button"
         onPointerDown={(ev) => {
           ev.preventDefault();
+          const el = ev.currentTarget;
+          el.dataset["hit"] = "1";
+          window.setTimeout(() => (el.dataset["hit"] = "0"), 60);
           practiceClashButton();
         }}
+        onContextMenu={(ev) => ev.preventDefault()}
         style={{ animation: "clashPulse 0.9s ease-in-out infinite" }}
-        className={`pointer-events-auto rounded-full border-2 px-4 py-2 font-display text-[11px] font-black tracking-[0.12em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}
+        className={`clash-btn pointer-events-auto select-none rounded-full border-2 px-4 py-2 font-display text-[11px] font-black tracking-[0.12em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}
       >
         {L(c.ph === 0 ? "ADU GATE OF BABYLON" : c.ph === 2 ? "ENUMA ELISH" : "TEKAN BERULANG!")}
       </button>
@@ -518,7 +526,7 @@ function ClashMeter({ bal }: { bal: number }) {
   return (
     <div className="relative h-2 w-40 rounded-full border border-[#ffd257]/50 bg-linear-to-r from-[#ffd257]/70 via-ink/70 to-[#10B981]/70">
       <span
-        className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded bg-white shadow-[0_0_8px_rgba(255,230,140,.9)] transition-[left] duration-150"
+        className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded bg-white shadow-[0_0_8px_rgba(255,230,140,.9)] transition-[left] duration-[50ms]"
         style={{ left: `${pos}%` }}
       />
     </div>
