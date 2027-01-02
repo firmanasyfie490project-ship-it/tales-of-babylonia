@@ -1503,8 +1503,7 @@ export function createGilEaFx() {
         );
       });
       const rAt = (f: number) => Wf * sw * (0.05 + 0.95 * Math.pow(f, 0.7));
-      // REVISI v94: LASER INTI lurus di tengah topan Raungan Ea (ref. Babylonia ep. 20 Gilgamesh vs Tiamat)
-      core.put(ox, oy, oz, ex, ey, ez, 3.2 * sw * (1 + Math.sin(t * 36) * 0.05), fadeOut, Math.max(0.02, grow));
+      // REVISI v95: Raungan Ea kembali ke desain AWAL — TANPA laser inti (hanya topan angin berlapis)
       const sxp = -b.dz,
         szp = b.dx;
       // cincin tekanan angin bergulung dari ujung Ea ke depan (mengikuti profil topan)
