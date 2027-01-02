@@ -3,7 +3,7 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
-import { ARTHUR_E, ENKIDU, FIRMAN, FIRMAN_SHADOW, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, HERC, XBAL, gilQPhase, gilTPhase } from "../rules";
+import { ARTHUR_E, ENKIDU, FIRMAN, FIRMAN_SHADOW, GHOST, GIL_EA_SK, GIL_PARRY, GIL_F, GIL_M, GIL_Q, GIL_T, HERC, XBAL, gilQPhase, gilTPhase } from "../rules";
 import { goldAuraMaterial, merodachHD, treasureBuilders } from "./treasury";
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
@@ -1417,6 +1417,7 @@ function slabXZ(pts: readonly (readonly [number, number])[], d: number) {
 //  dipakai agar tangan Gilgamesh aktif MENGARAHKAN portal (kiri memanggil portal, kanan menunjuk sasaran, hentak tiap tembakan)
 const _gobC=new THREE.Vector3(),_gobT=new THREE.Vector3(),_gobS=new THREE.Vector3();
 let _gobKick=0;
+let gobFw=0;
 function gobFocus(g:Game,cen:THREE.Vector3,tgt:THREE.Vector3):number{
   let n=0,tn=0;cen.set(0,0,0);tgt.set(0,0,0);_gobKick=0;
   const G=g.gate;
@@ -1538,23 +1539,41 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
   }
   const fc=animeFace(new PB(),{eye:0xc0141e,eye2:0xff6a44,iris3:0x560308,lash:0x3a2410,brow:0xc08a26,sharp:0.9,lip:0xc07a6c,pupil:0x220103,irisGlow:true});
   fc.add(box(0.012,0.004,0.006),0xb06258,[0.017,-0.079,0.137],[0,0.3,0.45]);   // sudut senyum sinis
-  // Rambut: tempurung + jumbai runcing disisir ke atas & belakang
+  // REVISI v96 RAMBUT ZIRAH (persis lembar referensi 2): rambut emas DISISIR KE ATAS & BELAKANG — jumbai runcing tebal
+  //  dari garis dahi melengkung naik lalu menyapu ke belakang, mahkota berduri, BAGIAN BELAKANG berlapis duri yang mencuat
+  //  ke belakang-atas (tidak lagi bola polos), sisi disapu ke belakang di atas telinga.
   const hu=new PB();
-  hu.add(sph(0.163,24,18),HAIR,[0,0.06,-0.035],Z,[1.03,0.95,1.0]);
+  hu.add(sph(0.164,24,18),HAIR,[0,0.06,-0.035],Z,[1.03,0.95,1.0]);
   const lock=(pts:V3[],r0:number,c:number)=>hu.add(taper(pts,r0,0.002,12,8),c);
-  const N=13;
-  for(let i=0;i<N;i++){
-    const a=-1.25+(2.5*i)/(N-1),sa=Math.sin(a),ca=Math.cos(a),k=1-Math.abs(a)/1.6;
-    const rx=sa*0.132,ry=0.095+k*0.02,rz=ca*0.118-0.012;
-    lock([[rx,ry,rz],[rx*1.02,ry+0.07,rz-0.01],[rx*0.95,ry+0.13+k*0.03,rz-0.075],[sa*0.15,0.19+k*0.06,-0.15-k*0.03]],0.032,i%3===0?HAIR_HI:i%3===1?HAIR:HAIR_SH);
+  const HC:V3=[0,0.06,-0.035],HR=0.164;
+  const S3=(el:number,az:number,k=1):V3=>[HC[0]+1.03*HR*k*Math.cos(el)*Math.sin(az),HC[1]+0.95*HR*k*Math.sin(el),HC[2]+HR*k*Math.cos(el)*Math.cos(az)];
+  const addv=(a:V3,x:number,y:number,z:number):V3=>[a[0]+x,a[1]+y,a[2]+z];
+  const HCOL=(i:number)=>i%3===0?HAIR_HI:i%3===1?HAIR:HAIR_SH;
+  // garis dahi: jumbai tebal naik melengkung lalu tersapu ke belakang
+  for(let i=0;i<11;i++){
+    const az=-1.15+(2.3*i)/10,sa=Math.sin(az),k=1-Math.abs(az)/1.4;
+    const p0=S3(0.28,az,0.97),p1=S3(0.55,az,1.09);
+    lock([p0,p1,addv(p1,sa*0.022,0.05+k*0.015,-0.075),addv(p1,sa*0.04,0.085+k*0.03,-0.19-k*0.03)],0.034,HCOL(i));
   }
-  for(let i=0;i<8;i++){
-    const a=PI*0.62+(PI*0.76*i)/7,sa=Math.sin(a),ca=Math.cos(a);
-    lock([[sa*0.12,0.1,ca*0.12],[sa*0.15,0.09,ca*0.16],[sa*0.17,0.04+(i%2)*0.03,ca*0.22]],0.035,i%2?HAIR_SH:HAIR);
+  // mahkota: duri menyapu ke belakang-atas
+  for(let i=0;i<9;i++){
+    const az=-1.0+(2.0*i)/8,sa=Math.sin(az),root=S3(1.0,az*0.8,0.96),L=0.1+0.03*((i*7)%3)/2;
+    lock([root,addv(root,sa*0.02,0.03,-0.04),addv(root,sa*0.04,0.055,-0.11),addv(root,sa*0.05,0.065,-L-0.08)],0.036,HCOL(i+1));
   }
-  for(const s of [-1,1]){
-    lock([[s*0.14,0.06,0.05],[s*0.165,0.05,0.0],[s*0.18,0.06,-0.08]],0.03,HAIR);
-    lock([[s*0.135,0.12,0.06],[s*0.17,0.15,-0.02],[s*0.2,0.17,-0.1]],0.026,HAIR_HI);
+  // belakang kepala: 3 lapis duri mencuat ke belakang (atas → tengkuk), ujung berselang-seling
+  const BR:[number,number,number,number][]=[[0.85,7,0.05,0.1],[0.42,8,0.02,0.095],[0.0,8,-0.015,0.08],[-0.42,7,-0.045,0.06]];
+  BR.forEach(([el,n,lift,L],row)=>{
+    for(let i=0;i<n;i++){
+      const az=PI+(-1.25+(2.5*i)/(n-1))+(row%2?0.09:0),sa=Math.sin(az),ca=Math.cos(az),root=S3(el,az,0.97);
+      const out:V3=[sa*0.6,0,ca*0.6],len=(L+0.04)*(i%2?0.82:1);
+      // REVISI v96b: duri belakang RAPAT & tersisir NAIK (rebah ke tempurung, ujung ke atas-belakang) — bukan mencuat keluar seperti landak
+      lock([root,addv(root,out[0]*0.03,len*0.35,out[2]*0.03),addv(root,out[0]*0.05+sa*0.01,len*0.75+lift*0.3,out[2]*0.05),addv(root,out[0]*0.065+sa*0.015,len*1.05+lift*0.4,out[2]*0.065)],0.036-row*0.003,HCOL(i+row));
+    }
+  });
+  // sisi: disapu ke belakang di atas telinga
+  for(const sd of [-1,1]){
+    for(let k=0;k<3;k++){const root=S3(0.15+k*0.28,sd*(1.35+k*0.12),0.98);
+      lock([root,addv(root,sd*0.02,0.02,-0.05),addv(root,sd*0.035,0.04+k*0.015,-0.13),addv(root,sd*0.04,0.06+k*0.02,-0.2)],0.03,HCOL(k+sd+3));}
   }
   // beberapa helai jatuh di dahi (ciri khas)
   lock([[0.01,0.15,0.12],[0.03,0.12,0.15],[0.045,0.06,0.162],[0.04,0.02,0.163]],0.012,HAIR);
@@ -1574,8 +1593,19 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
       lk([[s*0.12,0.15,-0.04],[s*0.175,0.06,-0.02],[s*0.175,-0.03,0.0]],0.032,HAIR_SH);
       lk([[s*0.1,0.2,0.0],[s*0.16,0.17,-0.02],[s*0.19,0.15,-0.04]],0.022,HAIR_HI);
     }
-    for(let i=0;i<8;i++){const a=PI*0.6+(PI*0.8*i)/7,sa=Math.sin(a),ca=Math.cos(a);
-      lk([[sa*0.1,0.17,ca*0.1],[sa*0.165,0.08,ca*0.165],[sa*0.16,-0.04-(i%2)*0.02,ca*0.16]],0.036,i%2?HAIR_SH:HAIR);}
+    // REVISI v96 BELAKANG (persis lembar referensi 1): rambut TURUN berlapis menutup kepala belakang sampai tengkuk —
+    //  dua lapis jumbai melengkung mengikuti tempurung, ujung runcing berselang-seling (bukan bola polos)
+    const HC2:V3=[0,0.065,-0.03],HR2=0.168;
+    const S4=(el:number,az:number,k=1):V3=>[HC2[0]+1.04*HR2*k*Math.cos(el)*Math.sin(az),HC2[1]+0.96*HR2*k*Math.sin(el),HC2[2]+1.02*HR2*k*Math.cos(el)*Math.cos(az)];
+    for(const [lay,n,k0,tip] of [[0,13,1.0,-0.98],[1,12,1.07,-0.7]] as const){
+      for(let i=0;i<n;i++){
+        const az=PI+(-1.55+(3.1*i)/(n-1))+(lay?0.12:0),jag=i%3===0?-0.16:i%3===1?0:-0.08;
+        lk([S4(1.15,az,k0*0.96),S4(0.6,az,k0*1.04),S4(0.0,az,k0*1.06),S4(tip+jag,az,k0*0.97)],lay?0.03:0.038,i%3===0?HAIR_HI:i%3===1?HAIR:HAIR_SH);
+      }
+    }
+    // tengkuk: beberapa ujung tipis mencuat sedikit keluar
+    for(let i=0;i<6;i++){const az=PI+(-0.9+(1.8*i)/5),p0=S4(-0.35,az,1.0),p1=S4(-0.85,az,1.03);
+      lk([p0,p1,[p1[0]+Math.sin(az)*0.02,p1[1]-0.03,p1[2]+Math.cos(az)*0.03]],0.02,i%2?HAIR_SH:HAIR);}
     for(let i=0;i<5;i++){const a=-0.8+i*0.4;lk([[Math.sin(a)*0.06,0.2,Math.cos(a)*0.02-0.02],[Math.sin(a)*0.1,0.27,Math.cos(a)*0.03-0.04]],0.022,i%2?HAIR:HAIR_HI);}
     bareSet.push(hn.build(r.head));
   }
@@ -1692,18 +1722,29 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
       // jarak permukaan badan (elips: lebar Rf, tebal Rf·0,7) ke arah θ di ketinggian y; sisi bahu ditambah tebal trapezius
       const surfR=(y:number,sn:number,cs:number)=>Rf(y)/Math.sqrt(sn*sn+(cs/0.7)**2)+0.004+0.03*Math.abs(sn);
       bt.add(tor(0.06,0.012,TAU,36),G,[0,0.487,0.004],[PI/2,0,0],[1.12,0.9,1]).add(tor(0.064,0.0045,TAU,36),GL,[0,0.496,0.004],[PI/2,0,0],[1.12,0.9,1]);
-      const NF=30;
+      // REVISI v96 KALUNG TARING HD (persis lembar referensi 1): kerah emas PADAT — dua lapis taring rapat yang saling
+      //  tumpang tindih, rebah MENGIKUTI permukaan dada/bahu/punggung (bukan jari-jari matahari yang renggang), taring depan
+      //  paling panjang, pita emas ganda di pangkal leher + manik emas di antara taring.
+      const fang=(th:number,ln:number,r0:number,c:number,lift:number)=>{
+        const sn=Math.sin(th),cs=Math.cos(th),by=0.492,q:V3[]=[];
+        for(let j2=0;j2<=5;j2++){
+          const u=j2/5,y=by-ln*u*(0.62+0.18*Math.max(0,cs));
+          const rho=Math.max(surfR(y,sn,cs)+0.007+lift,0.066+lift+u*0.05);
+          q.push([sn*rho,y,cs*rho*(cs>0?1:0.96)]);
+        }
+        bt.add(taper(q,r0,0.0025,10,6),c);
+      };
+      const NF=34;
       for(let k=0;k<NF;k++){
-        const th=(k/NF)*TAU,sn=Math.sin(th),cs=Math.cos(th);
-        const ln=0.075+0.05*Math.max(0,cs)+0.01*Math.abs(sn); // taring depan paling panjang
-        const by=0.49,bx=sn*0.067,bz0=cs*0.058;
-        const ty=by-ln*(0.5+0.15*Math.max(0,cs)),rt=surfR(ty,sn,cs)+0.012;
-        const rb=Math.max(0.064,surfR(by,sn,cs)*0.0+0.064);
-        const bx2=sn*rb,bz2=cs*rb*0.88,tx=sn*rt,tz=cs*rt;
-        const mx=(bx2+tx)/2,my=(by+ty)/2,mz=(bz2+tz)/2;
-        bt.aim(cone(0.019,Math.hypot(tx-bx2,ty-by,tz-bz2),6),k%2?G:GL,[mx,my,mz],[tx-bx2,ty-by,tz-bz2]);
-        if(k%2===0)bt.add(sph(0.009,8,6),GL,[bx,by+0.004,bz0*1.08]);
+        const th=(k/NF)*TAU,cs=Math.cos(th);
+        fang(th,0.085+0.055*Math.max(0,cs)+0.012*Math.abs(Math.sin(th)),0.019,k%2?G:GL,0.004);
       }
+      for(let k=0;k<NF;k++){
+        const th=((k+0.5)/NF)*TAU,cs=Math.cos(th);
+        fang(th,0.06+0.035*Math.max(0,cs),0.016,G2,0.011);
+        bt.add(sph(0.0085,8,6),GL,[Math.sin(th)*0.071,0.497,Math.cos(th)*0.071*0.9]);
+      }
+      bt.add(tor(0.068,0.007,TAU,40),G2,[0,0.5,0.004],[PI/2,0,0],[1.1,0.9,1]);
     }
     bareSet.push(bt.build(r.torso));
     const tg=tp.build(r.torso);tg.traverse((o)=>{o.userData["noOutline"]=true;});bareSet.push(tg);
@@ -1958,17 +1999,17 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
     const gobOn=hero&&!clOn&&!e&&!bk&&!md&&!es&&gobFocus(g as Game,_gobC,_gobT)>0;
     /** REVISI v95: tangan kiri MEMANGGIL portal (telapak terbuka ke pusat portal), tangan kanan MENUNJUK sasaran & menghentak
      *  tiap senjata melesat; badan & kepala ikut menoleh. full=0 → hanya tangan kiri (saat combo serangan dasar). */
+    /** REVISI v96: saat jurus Gate of Babylon Gilgamesh DIAM — badan, kepala & tangan kiri tidak bergerak (tangan kiri
+     *  santai di pinggang). HANYA tangan kanan yang bergerak: terangkat ke ATAS saat gerbang dibuka, lalu terulur ke DEPAN
+     *  saat senjata melesat. Tidak lagi membidik titik dunia (dulu lengan/badan ikut menoleh → lengan berputar aneh/bug).
+     *  full=0 (saat combo serangan dasar) → tidak mengubah pose combo sama sekali. */
     const gobPose=(full:number)=>{
-      const R=r.root,yw=R.rotation.y,cy=Math.cos(yw),sy=Math.sin(yw);
-      const toL=(v:THREE.Vector3,side:number,out:THREE.Vector3)=>{const sx=R.position.x+cy*side*0.34,sz=R.position.z-sy*side*0.34,shy=R.position.y+1.55;
-        const wx=v.x-sx,wy=v.y-shy,wz=v.z-sz;out.set(wx*cy-wz*sy,wy,wx*sy+wz*cy);return out;};
-      const c=toL(_gobC,1,_gobS);const sway=Math.sin(a.t*3.2)*0.08;
-      armAim(r.armL,c.x,c.y,c.z,0.12+sway);fores[0]!.rotation.set(-0.1,0,0);
       if(!full)return;
-      const tg=toL(_gobT,-1,_gobS),kk=_gobKick;
-      armAim(r.armR,tg.x,tg.y,tg.z,-0.04);r.armR.rotation.x-=kk*0.22;fores[1]!.rotation.set(-0.05-kk*0.25,0,0);
-      const yl=Math.atan2(tg.x,tg.z),yc=Math.max(-0.5,Math.min(0.5,yl*0.35));
-      r.torso.rotation.set(0.04-kk*0.05,yc,0);r.head.rotation.set(-0.12+kk*0.06,Math.max(-0.6,Math.min(0.6,yl*0.5)),0);
+      gobFw=_gobKick>0.2?Math.min(1,gobFw+a.dt*9):Math.max(0,gobFw-a.dt*1.6);
+      const f=sm(gobFw);
+      r.armR.rotation.set(lerp(-2.85,-1.52,f),0,lerp(-0.18,-0.06,f));fores[1]!.rotation.set(lerp(-0.12,-0.04,f),0,0);
+      r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.set(-1.25,0,0);
+      r.torso.rotation.set(0.02,0,0);r.head.rotation.set(-0.06,0,0);
     };
     meroGrp.visible=!!md&&!mdEa;if(md)meroAuraMat.opacity=0.18+Math.sin(a.t*6)*0.06;
     if(clOn){
@@ -2026,6 +2067,15 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
       }
       const fast=e.t<QP.C?0:e.t<QP.E?2.5:e.t<T2?2.5+42*sm((e.t-QP.E)/GIL_Q.spinUp):40;segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*fast*(i%2?-1:1)*(1+i*0.3);});
       const gF=e.t>T3+GIL_Q.hold?0.15:1;glow.material.opacity=(e.t<QP.C?0.25:0.75+Math.sin(a.t*40)*0.2)*gF;glow.scale.setScalar(e.t<QP.C?1.4:3.5*gF+0.5);
+    }else if(hero&&(g as Game).gilParry){
+      // REVISI v96 Tangkisan Badai Primordial: Gilgamesh DIAM, Ea ditarik ke samping kanan (bilah berputar kencang),
+      //  lalu DITEBASKAN menyapu ke samping kiri menghempaskan pusaran Ea keluar
+      const P=(g as Game).gilParry!,hit=GIL_PARRY.hitAt,w=sm(P.t/hit),sw=P.t>hit-0.08?sm((P.t-(hit-0.08))/0.18):0;
+      r.armR.rotation.set(-1.45,0,lerp(lerp(-0.2,-1.25,w),1.05,sw));fores[1]!.rotation.set(-0.08,0,0);
+      r.armL.rotation.set(-0.35,0,lerp(0.9,0.35,sw));fores[0]!.rotation.x=-0.7;
+      r.torso.rotation.set(0.05,lerp(lerp(0,-0.35,w),0.4,sw),0);r.head.rotation.set(-0.02,lerp(0,0.2,w),0);
+      r.legL.rotation.x=-0.3;r.legR.rotation.x=0.28;shins[0]!.rotation.x=0.35;shins[1]!.rotation.x=0.1;
+      segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*(30+w*40)*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.8+Math.sin(a.t*40)*0.2;glow.scale.setScalar(2.4+sw*2);
     }else if(es){
       if(es.k===0){
         // Sumbu Badai: Ea diarahkan LURUS ke depan sejajar bahu, tangan kiri menahan, kaki terayun di udara
@@ -2034,14 +2084,18 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
         r.torso.rotation.set(0.12,0,0);r.head.rotation.set(0.05,0,0);r.legL.rotation.x=0.18;r.legR.rotation.x=0.42;shins[0]!.rotation.x=0.35;shins[1]!.rotation.x=0.5;
         segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*(es.t<GIL_EA_SK.e.charge?14:48)*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.85+Math.sin(a.t*40)*0.15;glow.scale.setScalar(3.6);
       }else if(es.k===2){
-        // REVISI v94 C Hujan Laser Langit: melayang, Ea DIBIDIK ke sasaran (sudut dari tinggi & jarak), hentakan kecil tiap laser
-        const lp=es.pts[es.pts.length-1],tgt=lp??null,D=tgt?Math.hypot(tgt.x-g.p.x,tgt.z-g.p.z):12,aimA=Math.atan2(D,Math.max(0.5,g.p.y+1.6-(tgt?.y??1)));
+        // REVISI v96 C Hujan Laser Langit: Ea DIBIDIK PERSIS dari bahu kanan ke sasaran (arah dunia diubah ke ruang
+        //  lokal badan) — lengan bawah LURUS sehingga bilah Ea segaris dengan laser (dulu Ea menunduk ke bawah tapi laser ke depan)
+        const lp=es.pts[es.pts.length-1],R=r.root,yw=R.rotation.y,cy=Math.cos(yw),sy=Math.sin(yw);
         const up=sm(es.t/GIL_EA_SK.c.lift),kick=lp?Math.max(0,1-(es.t-lp.at)/0.1):0;
-        // REVISI v95: lengan kanan (Ea) kini LURUS ke sasaran — bahu kanan bergeser ke dalam (konvergen ke titik target, tidak
-        //  miring keluar), tangan kiri TERULUR SIMETRIS menopang bidikan; badan tegak (tanpa condong miring)
-        const pitch=lerp(-0.5,-Math.max(0.05,aimA-0.1),up)+kick*0.12,conv=up*Math.atan2(0.34,Math.max(2,D));
-        r.armR.rotation.set(pitch,0,conv);fores[1]!.rotation.set(-0.02,0,0);r.armL.rotation.set(lerp(0.35,pitch*0.94,up),0,lerp(0.5,-conv,up));fores[0]!.rotation.x=lerp(-0.9,-0.12,up);
-        r.torso.rotation.set(0.1,0,0);r.head.rotation.set(0.16,0,0);r.legL.rotation.x=-0.2;r.legR.rotation.x=0.35;shins[0]!.rotation.x=0.4;shins[1]!.rotation.x=0.5;
+        const ex=R.position.x-cy*0.34,ez=R.position.z+sy*0.34,eyy=R.position.y+1.5;
+        const tx=lp?lp.x:R.position.x+Math.sin(yw)*20,tz=lp?lp.z:R.position.z+Math.cos(yw)*20,ty=lp?(lp.y??1):R.position.y+0.6;
+        const wx=tx-ex,wy=ty-eyy,wz=tz-ez,lx=wx*cy-wz*sy,lz=wx*sy+wz*cy;
+        r.torso.rotation.set(0,0,0);r.head.rotation.set(0.12,0,0);
+        armAim(r.armR,lx,wy,lz,0);
+        r.armR.rotation.x=lerp(-0.5,r.armR.rotation.x,up)+kick*0.06;r.armR.rotation.z*=up;fores[1]!.rotation.set(0,0,0);
+        r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;
+        r.legL.rotation.x=-0.2;r.legR.rotation.x=0.35;shins[0]!.rotation.x=0.4;shins[1]!.rotation.x=0.5;
         segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*(36+kick*30)*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.7+kick*0.3;glow.scale.setScalar(2.6+kick*1.2);
       }else{
         // Pilar Pemisah Langit: Ea diangkat TINGGI menunjuk langit yang terbelah, lalu ditunjukkan ke target
