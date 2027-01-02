@@ -2511,6 +2511,24 @@ export const GIL_EA_SK = {
     /** 0 = terjangan lurus tanpa belok */
     zig: 0,
   },
+  /** REVISI v94 — JURUS BARU C "Ea: Hujan Laser Langit": Gilgamesh TERBANG (`hover`), lalu Ea menembakkan `n` LASER KECIL
+   *  lurus beruntun (jeda `gap`) dari UJUNG Ea ke musuh terdekat/terkunci. Tiap laser = garis lurus lebar `w` yang
+   *  mengenai semua musuh di jalurnya (`dmg`). Laser mengejar target baru bila target mati. */
+  c: {
+    name: "Ea: Hujan Laser Langit",
+    cd: 9,
+    lift: 0.7,
+    hover: 7,
+    n: 10,
+    gap: 0.2,
+    /** lama tiap laser kecil terlihat (dtk) */
+    life: 0.2,
+    tail: 0.6,
+    w: 1.1,
+    range: 60,
+    dmg: 5200,
+    gain: 1.2,
+  },
   f: {
     name: "Ea: Pilar Pemisah Langit",
     cd: 8,
