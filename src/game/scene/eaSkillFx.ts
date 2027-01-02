@@ -11,6 +11,7 @@ import { GIL_EA_SK } from "../rules";
 import { glowSprite } from "./builders";
 import { createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
 import { eaBasicTip } from "./eaStrikeFx";
+import type { EaCoreLaser } from "./eaCoreLaser";
 
 const PI = Math.PI, TAU = PI * 2;
 const add = (color: number, opacity = 0) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -114,7 +115,7 @@ export function createEaSkillFx() {
   };
   return {
     root,
-    update(g: Game, t: number, dt: number, cam: THREE.Camera) {
+    update(g: Game, t: number, dt: number, cam: THREE.Camera, core?: EaCoreLaser) {
       const s = g.gilEaSk;
       if (!s || g.active !== 4) {
         if (root.visible) { hideAll(); red.clear(); black.clear(); white.clear(); }
@@ -153,6 +154,8 @@ export function createEaSkillFx() {
           // laser lurus: tebal SAMA dari ujung Ea sampai ujung jauh, berdenyut halus
           const LW = K.w * 0.8 * (0.55 + 0.45 * Math.min(1, k0 / 0.25)) * (1 + Math.sin(t * 38) * 0.04);
           laser.forEach((l, i) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = LW * l.w; l.me.scale.set(w, w, L3); show(l, t, l.op * fade * (i === 2 ? 0.9 + Math.sin(t * 45) * 0.1 : 1), Math.max(0.02, grow)); });
+          // REVISI v94: LASER INTI lurus putih-merah tepat di SUMBU tengah aura badai (ref. Babylonia ep. 20)
+          core?.put(ox, oy, oz, ex, ey, ez, K.w * 0.9 * (1 + Math.sin(t * 40) * 0.05), fade, Math.max(0.02, grow));
           sheath.forEach((l) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w * (1 + Math.sin(t * 9) * 0.05); l.me.scale.set(w, w, L3); show(l, t, l.op * fade, Math.max(0.02, grow)); });
           {
             let gn = 0;
@@ -206,6 +209,31 @@ export function createEaSkillFx() {
             (dark ? black : white).strike(A[0], A[1], A[2], B[0], B[1], B[2], dark ? 0.5 : 0.38, 0.14, 1, 0.16);
           }
         }
+      } else if (s.k === 2) {
+        // REVISI v94 — C "Ea: Hujan Laser Langit": melayang, Ea menembakkan laser kecil LURUS beruntun dari UJUNG Ea
+        const K = GIL_EA_SK.c;
+        const tip = eaBasicTip.ok ? eaBasicTip : { x: p.x + s.dx * 1.6, y: p.y + 1.4, z: p.z + s.dz * 1.6 };
+        const endT = K.lift + K.n * K.gap + K.tail;
+        const ak = sm(s.t / K.lift) * Math.max(0, Math.min(1, (endT - s.t) / 0.4)), cy = p.y + 1.2;
+        auraW.position.set(p.x, cy, p.z); auraW.material.opacity = 0.42 * ak * (0.85 + Math.sin(t * 17) * 0.15); auraW.scale.setScalar(4 + Math.sin(t * 9) * 0.4);
+        auraW2.position.set(p.x, cy, p.z); auraW2.material.opacity = 0.18 * ak; auraW2.scale.setScalar(8);
+        // kilatan di ujung Ea: berdenyut kuat tiap laser keluar
+        const lastShot = s.pts[s.pts.length - 1], since = lastShot ? s.t - lastShot.at : 9;
+        const kick = Math.max(0, 1 - since / 0.12);
+        muzzle.position.set(tip.x, tip.y, tip.z); muzzle.material.opacity = (0.3 + 0.6 * kick) * ak; muzzle.scale.setScalar(2.2 + kick * 3 + Math.sin(t * 30) * 0.3);
+        muzzleCore.position.set(tip.x, tip.y, tip.z); muzzleCore.material.opacity = (0.5 + 0.5 * kick) * ak; muzzleCore.scale.setScalar(0.9 + kick * 1.4);
+        for (const pt of s.pts) {
+          const age = s.t - pt.at, life = pt.big ? K.life * 2.2 : K.life;
+          if (age < 0 || age > life) continue;
+          const k = 1 - age / life, ty = pt.y ?? 1;
+          // laser LURUS dari ujung Ea (ikut tangan) ke sasaran; memanjang sangat cepat (0,05 dtk)
+          core?.put(tip.x, tip.y, tip.z, pt.x, ty, pt.z, (pt.big ? 0.95 : 0.5) * (0.8 + 0.2 * k), Math.min(1, k * 1.4), Math.min(1, age / 0.05 + 0.05));
+          if (age < dt + 0.001) {
+            for (let b = 0; b < (pt.big ? 6 : 2); b++) { const a = Math.random() * TAU, r1 = (pt.big ? 3 : 1.4) * (0.6 + Math.random()); (b % 2 ? black : red).strike(pt.x, ty, pt.z, pt.x + Math.cos(a) * r1, 0.15, pt.z + Math.sin(a) * r1, pt.big ? 0.5 : 0.28, 0.16, 1, 0.2); }
+          }
+          if (pt.big) { impFlash.position.set(pt.x, ty, pt.z); impFlash.material.opacity = 0.8 * k; impFlash.scale.setScalar(5 + age * 10); }
+        }
+        if (boltT <= 0 && ak > 0.3) { boltT = 0.05 + Math.random() * 0.05; const a = Math.random() * TAU, h0 = Math.random() * 2.2; (Math.random() < 0.5 ? white : black).strike(p.x + Math.cos(a) * 0.7, p.y + h0, p.z + Math.sin(a) * 0.7, p.x + Math.cos(a + 0.9) * 1.8, p.y + h0 + (Math.random() - 0.5) * 1.6, p.z + Math.sin(a + 0.9) * 1.8, 0.2, 0.1, 1, 0.14); }
       } else {
         const K = GIL_EA_SK.f;
         const last = s.pts[s.pts.length - 1], endT = (last?.at ?? 0) + 1.3;
@@ -240,6 +268,8 @@ export function createEaSkillFx() {
           const bot = 0, L = top - bot, W = R * (pt.big ? 1.15 : 0.95) * (age > 0 ? 1 + Math.min(0.3, age * 0.8) : 0.6 + fall * 0.4);
           P.g.visible = true; P.g.position.set(pt.x, top, pt.z); P.g.lookAt(pt.x, bot, pt.z);
           P.ls.forEach((l, j) => { l.me.scale.set(W * l.w, W * l.w, L); show(l, t, l.op * k * (j === 1 ? 0.85 + Math.sin(t * 28) * 0.15 : 1), Math.max(0.02, fall)); });
+          // REVISI v94: laser inti lurus di tengah pilar badai
+          core?.put(pt.x, top, pt.z, pt.x, bot, pt.z, R * (pt.big ? 0.42 : 0.34), k, Math.max(0.02, fall));
           if (age >= 0) {
             P.flash.position.set(pt.x, 2, pt.z); P.flash.material.opacity = Math.max(0, 1 - age * 2.5) * (pt.big ? 1 : 0.7); P.flash.scale.setScalar(R * (pt.big ? 5 : 3.5));
             const cr = craters[i]!, ck = Math.max(0, 1 - age / (pt.big ? 2.6 : 1.6));
