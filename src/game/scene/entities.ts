@@ -617,23 +617,24 @@ export function createEntities() {
     transparent: true,
     opacity: 1,
   });
-  const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 5, 10);
+  // REVISI v95: mata rantai Enkidu milik Gilgamesh DIKECILKAN ±18% (0,16 → 0,13) — jarak mata rantai ikut (GIL_F.linkGap)
+  const linkGeo = new THREE.TorusGeometry(0.13, 0.037, 5, 10);
   // rantai lebih panjang — kapasitas GIL_F.links mata rantai per rantai (jarak mata rantai tetap, tidak melar)
   const links=inst(linkGeo,linkMat,GIL_R.chains*GIL_F.links);
-  const linkAura=inst(linkGeo,goldAuraMaterial(0.35),GIL_R.chains*GIL_F.links);
+  const linkAura=inst(linkGeo,goldAuraMaterial(0.42),GIL_R.chains*GIL_F.links); // REVISI v95: aura lebih terang & lembut
   // Lilitan Enkidu: rantai melilit spiral di tubuh target + segel cahaya emas di tiap lilitan
   const COIL_MAX=900;
   const coilLinks=inst(linkGeo,linkMat,COIL_MAX);
-  const coilAura=inst(linkGeo,goldAuraMaterial(0.45),COIL_MAX);
+  const coilAura=inst(linkGeo,goldAuraMaterial(0.5),COIL_MAX);
   const coilSealMat=fxMat(GOLD,0.8,true);
   const coilSeals=inst(new THREE.TorusGeometry(1,0.035,5,40),coilSealMat,16);
   const spearMat=fxMat(GOLD,1);
   const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
   // REVISI v85: rantai Enkidu formasi Gudang Harta (portal acak atas/bawah berselang-seling) — pool sendiri, terbatas
-  const ARS_CH_MAX=36,ARS_LINK_MAX=ARS_CH_MAX*60+1400; // REVISI v88: + rantai Taring Enkidu yang sangat panjang
+  const ARS_CH_MAX=36,ARS_LINK_MAX=ARS_CH_MAX*72+1700; // REVISI v88: + rantai Taring Enkidu yang sangat panjang
   const arsLinkMat=linkMat.clone();arsLinkMat.opacity=1;
   const arsLinks=inst(linkGeo,arsLinkMat,ARS_LINK_MAX);
-  const arsLinkAura=inst(linkGeo,goldAuraMaterial(0.35),ARS_LINK_MAX);
+  const arsLinkAura=inst(linkGeo,goldAuraMaterial(0.42),ARS_LINK_MAX);
   const arsSpears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),fxMat(GOLD,1),ARS_CH_MAX);
   const eaCharge=new THREE.Group();root.add(eaCharge);
   const eaTip=heroes[4]?.root.getObjectByName("ea-charge-tip");const eaGrip=heroes[4]?.root.getObjectByName("ea-grip");const eaPoint=new THREE.Vector3();
@@ -2639,7 +2640,7 @@ export function createEntities() {
         // mata rantai LURUS dari portal awal sampai kepala (jarak mata rantai tetap — tidak melar / bengkok)
         const dx = c.hx - c.px, dy = c.hy - c.py, dz = c.hz - c.pz;
         const len = Math.hypot(dx, dy, dz) + 0.001;
-        const N = Math.min(60, Math.max(1, Math.floor(len / GIL_F.linkGap)));
+        const N = Math.min(72, Math.max(1, Math.floor(len / GIL_F.linkGap)));
         direction.set(c.px + dx * 2, c.py + dy * 2, c.pz + dz * 2);
         // REVISI v91: rantai MENCAMBUK saat melesat & saat ditarik (gelombang berjalan yang meredam), lurus tegang saat menjerat
         const wk = c.k ?? 0, wl = Math.min(1, len / 6);
@@ -2654,7 +2655,7 @@ export function createEntities() {
             o.position.copy(_wA); o.lookAt(_wB);
           } else { o.position.set(c.px + dx * u, c.py + dy * u, c.pz + dz * u); o.lookAt(direction); }
           o.rotateY(PI / 2); o.rotateX(i % 2 ? PI / 2 : 0); o.scale.setScalar(1); o.updateMatrix();
-          arsLinks.setMatrixAt(nal, o.matrix); o.scale.setScalar(1.45); o.updateMatrix(); arsLinkAura.setMatrixAt(nal++, o.matrix);
+          arsLinks.setMatrixAt(nal, o.matrix); o.scale.setScalar(1.62); o.updateMatrix(); arsLinkAura.setMatrixAt(nal++, o.matrix);
         }
         // kepala tombak rantai: disembunyikan begitu masuk portal ujung
         if (nas < ARS_CH_MAX && (c.u ?? 0) < 0.985) {
@@ -2722,7 +2723,7 @@ export function createEntities() {
         chainBasis(dx,dy,dz);
         for(let i=0;i<N&&nl<GIL_R.chains*GIL_F.links;i++){const u=Math.min(1,i*spacing/len);
           wavyAt(_wA,an.x,an.y,an.z,dx,dy,dz,u,wAmp,wPh,slack);wavyAt(_wB,an.x,an.y,an.z,dx,dy,dz,Math.min(1.02,u+spacing/len),wAmp,wPh,slack);
-          o.position.copy(_wA);if(wAmp>0.002)o.lookAt(_wB);else{direction.set(an.hx,an.hy,an.hz);o.lookAt(direction);}o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.45);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
+          o.position.copy(_wA);if(wAmp>0.002)o.lookAt(_wB);else{direction.set(an.hx,an.hy,an.hz);o.lookAt(direction);}o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.62);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
         }
         if(nsp<GIL_R.chains){o.position.set(an.hx,an.hy,an.hz);direction.set(an.hx+dx/len,an.hy+dy/len,an.hz+dz/len);o.lookAt(direction);o.scale.setScalar(1.2);o.updateMatrix();spears.setMatrixAt(nsp++,o.matrix);}
       }
@@ -2752,7 +2753,7 @@ export function createEntities() {
             o.position.set(tg.x+Math.cos(a)*R,yy,tg.z+Math.sin(a)*R);
             direction.set(tg.x+Math.cos(a2)*R,yy+(H/bands)*0.9*0.1/(TAU*turns||1),tg.z+Math.sin(a2)*R);
             o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(king||big?1.15:0.9);o.updateMatrix();
-            coilLinks.setMatrixAt(ncl,o.matrix);o.scale.multiplyScalar(1.45);o.updateMatrix();coilAura.setMatrixAt(ncl++,o.matrix);
+            coilLinks.setMatrixAt(ncl,o.matrix);o.scale.multiplyScalar(1.62);o.updateMatrix();coilAura.setMatrixAt(ncl++,o.matrix);
           }
           if(b%3===1&&nse<16&&wrap>0.6){
             o.position.set(tg.x,yb,tg.z);o.rotation.set(PI/2,0,t*2*dir);const rs=R*(1.12+Math.sin(t*8+b)*0.04);o.scale.set(rs,rs,rs);o.updateMatrix();coilSeals.setMatrixAt(nse++,o.matrix);
@@ -2780,7 +2781,7 @@ export function createEntities() {
         o.position.set(tg.x+Math.cos(a)*R,yy,tg.z+Math.sin(a)*R);
         direction.set(tg.x+Math.cos(a2)*R,yy+0.02,tg.z+Math.sin(a2)*R);
         o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar((king||big?1.1:0.85)*vis);o.updateMatrix();
-        coilLinks.setMatrixAt(ncl,o.matrix);o.scale.multiplyScalar(1.45);o.updateMatrix();coilAura.setMatrixAt(ncl++,o.matrix);
+        coilLinks.setMatrixAt(ncl,o.matrix);o.scale.multiplyScalar(1.62);o.updateMatrix();coilAura.setMatrixAt(ncl++,o.matrix);
       }
       if(ease>0.7&&nse<16){o.position.set(tg.x,yb,tg.z);o.rotation.set(PI/2,0,t*2*dir);const rs=R*(1.15+Math.sin(t*8+slot)*0.04)*vis;o.scale.set(rs,rs,rs);o.updateMatrix();coilSeals.setMatrixAt(nse++,o.matrix);coilSealMat.opacity=0.75;}
     };
