@@ -1482,6 +1482,8 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
   // besar 3 lapis, gauntlet & greave emas), dalaman navy, KAIN MERAH panjang di pinggang yang berkibar lentur (SkinnedMesh + pegas).
   // Tubuh memakai animeBody bersendi (siku & lutut) + bahu menyatu; gerakan dihaluskan (tidak kaku).
   const r=makeRig(1.18);
+  // REVISI v94: LEHER terlihat (dulu kepala menempel di dada) — kepala dinaikkan seperti hero pria lain
+  r.head.position.y=0.69;
   const G=0xeab845,G2=0xc8922a,GL=0xfff0b0,NV=0x161b38,NV2=0x252c5c,LINE=0x1c2766,SK=0xf6dfca;
   const HAIR=0xf7d55a,HAIR_SH=0xd59b26,HAIR_HI=0xfff2a6,RED=0xb8141f,RED2=0x6e0a12;
   // REVISI v93: DUA SKIN yang bisa dipilih pemain — 0 "Zirah Emas" (default, HD ala artwork Fate/Extella & CCC) dan
@@ -1564,7 +1566,19 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
     ch.add(taper(pts,0.007,0.004,8,5),LINE);
   }
   { const pts:V3[]=[];for(let j=0;j<=4;j++){const y=0.34+j*0.03;pts.push([0,y,zf(0,y)-0.002*j]);}ch.add(taper(pts,0.007,0.006,8,5),LINE); }
-  ch.add(plate([[-0.14,0.0],[0.14,0.0],[0.12,0.34],[-0.12,0.34]],0.03,0.006),G2,[0,0.08,-0.115]);  // pelat punggung
+  // REVISI v94 (lembar referensi zirah, tampak belakang): pelat punggung KOTAK dihapus — punggung zirah mengikuti lekuk badan,
+  //  punggung atas bergaris navy membentuk "V" dari kerah ke tulang belikat + lis punggung tengah + pelat pinggang berlapis
+  const CP:[number,number][]=[[0.12,0.03],[0.13,0.1],[0.152,0.2],[0.17,0.31],[0.172,0.38],[0.15,0.44],[0.095,0.47],[0.06,0.48]];
+  const cR=(y:number)=>{for(let k=0;k<CP.length-1;k++){const [r0,y0]=CP[k]!,[r1,y1]=CP[k+1]!;if(y>=y0&&y<=y1)return r0+(r1-r0)*(y-y0)/(y1-y0);}return 0.12;};
+  const zb=(x:number,y:number)=>-(Math.sqrt(Math.max(0,cR(y)**2-x*x))*0.75+0.004);
+  const backLine=(pts:[number,number][],r0=0.0065)=>{const q:V3[]=[];for(let k=0;k<pts.length-1;k++){const [x0,y0]=pts[k]!,[x1,y1]=pts[k+1]!;for(let j=0;j<4;j++){const u=j/4,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u;q.push([x,y,zb(x,y)-0.001]);}}const [xl,yl]=pts[pts.length-1]!;q.push([xl,yl,zb(xl,yl)-0.001]);ch.add(taper(q,r0,r0*0.8,8,5),LINE);};
+  for(const sx of [-1,1]){
+    backLine([[sx*0.004,0.46],[sx*0.05,0.36],[sx*0.02,0.27]]);
+    backLine([[sx*0.03,0.44],[sx*0.1,0.39],[sx*0.14,0.33]]);
+    backLine([[sx*0.06,0.31],[sx*0.11,0.25],[sx*0.13,0.2]],0.006);
+  }
+  { const q:V3[]=[];for(let j=0;j<=8;j++){const y=0.27-j*0.025;q.push([0,y,zb(0,y)-0.004]);}ch.add(taper(q,0.01,0.008,8,5),G2); }
+  ch.add(cyl(0.04,0.047,0.17,16),SK,[0,0.535,0.003]); // leher kulit di atas kerah navy
   // REVISI v93 HD: kerah tinggi bertepi emas, lis kilau di dada atas, pelat perut berlapis + paku keling
   ch.add(hring(0.058,0.009,TAU,32),G,[0,0.525,0],[PI/2,0,0],[1,0.95,1])
     .add(hring(0.152,0.006,TAU,48),GL,[0,0.43,0],[PI/2,0,0],[1,0.75,1])
@@ -1609,14 +1623,36 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
       for(const [y,rr] of [[0.245,0.03],[0.18,0.029],[0.115,0.027]] as const)bt.add(sph(rr,14,10),SK,[sx*0.031,y,zs(sx*0.031,y)-0.016],Z,[1,0.85,0.5]);
       for(let k=0;k<3;k++){const y=0.28-k*0.045;bt.add(sph(0.016,10,8),SK2,[sx*0.118,y,zs(sx*0.118,y)-0.01],[0,0,sx*0.5],[1.3,0.6,0.5]);}
     }
-    // tato merah (mengikuti permukaan badan)
-    const tp=new PB(),tat=(pts:[number,number][],r0=0.0065)=>tp.add(taper(pts.map(([x,y])=>[x,y,zs(x,y)-0.0015] as V3),r0,r0*0.8,10,5),TAT);
+    // REVISI v94 HD: punggung tidak lagi polos — tulang belikat, otot latissimus, alur tulang belakang & pinggang belakang
+    const zk=(x:number,y:number)=>-zs(x,y);
     for(const sx of [-1,1]){
-      tat([[sx*0.03,0.41],[sx*0.085,0.385],[sx*0.108,0.33],[sx*0.08,0.3],[sx*0.1,0.27]]);
-      tat([[sx*0.125,0.31],[sx*0.105,0.25],[sx*0.13,0.2],[sx*0.105,0.14],[sx*0.12,0.08]]);
-      tat([[sx*0.05,0.13],[sx*0.078,0.09],[sx*0.058,0.05],[sx*0.085,0.01]],0.006);
+      bt.add(sph(0.06,18,14),SK,[sx*0.062,0.35,zk(sx*0.062,0.35)+0.03],[0,0,sx*0.25],[1.15,0.9,0.5]); // belikat
+      bt.add(sph(0.055,16,12),SK,[sx*0.09,0.24,zk(sx*0.09,0.24)+0.026],[0,0,sx*0.35],[0.9,1.5,0.5]); // latissimus
+      bt.add(sph(0.03,12,10),SK,[sx*0.03,0.1,zk(sx*0.03,0.1)+0.014],Z,[1,1.6,0.5]); // otot pinggang belakang
     }
-    tat([[-0.012,0.44],[0,0.4],[0.012,0.44]],0.005);
+    for(let k=0;k<6;k++){const y=0.4-k*0.055;bt.add(sph(0.007,8,6),SK2,[0,y,zk(0,y)+0.002],Z,[1,2.2,0.6]);} // alur tulang belakang
+    // REVISI v94 TATO MERAH HD (persis lembar referensi): garis LEBIH TEBAL bersudut tajam, menempel ke permukaan kulit,
+    //  DEPAN (dada → rusuk → lidah api di perut bawah) dan BELAKANG (bahu → belikat → pinggang) + gelang tato lengan kanan
+    const tp=new PB();
+    const tline=(pts:[number,number][],back:boolean,r0=0.011)=>{
+      const q:V3[]=[];
+      for(let k=0;k<pts.length-1;k++){const [x0,y0]=pts[k]!,[x1,y1]=pts[k+1]!;for(let j=0;j<5;j++){const u=j/5,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u;q.push([x,y,back?zk(x,y)-0.0025:zs(x,y)+0.0025]);}}
+      const [xl,yl]=pts[pts.length-1]!;q.push([xl,yl,back?zk(xl,yl)-0.0025:zs(xl,yl)+0.0025]);
+      tp.add(taper(q,r0,r0*0.55,12,6),TAT);
+    };
+    for(const sx of [-1,1]){
+      // depan: garis kerah keluar ke bahu, siku tajam menyilang dada, garis rusuk panjang, lidah api di perut bawah
+      tline([[sx*0.035,0.44],[sx*0.1,0.42],[sx*0.128,0.37]],false);
+      tline([[sx*0.055,0.405],[sx*0.112,0.345],[sx*0.07,0.3],[sx*0.118,0.255]],false);
+      tline([[sx*0.13,0.34],[sx*0.115,0.26],[sx*0.135,0.19],[sx*0.112,0.12],[sx*0.125,0.05]],false,0.012);
+      tline([[sx*0.055,0.13],[sx*0.09,0.095],[sx*0.062,0.06],[sx*0.095,0.015]],false,0.01);
+      tline([[sx*0.085,0.17],[sx*0.1,0.13]],false,0.008);
+      // belakang: garis bahu, siku ganda di belikat, garis sisi punggung, lidah api pinggang belakang
+      tline([[sx*0.02,0.45],[sx*0.09,0.425],[sx*0.128,0.38]],true);
+      tline([[sx*0.045,0.4],[sx*0.108,0.34],[sx*0.06,0.29],[sx*0.112,0.235]],true);
+      tline([[sx*0.128,0.33],[sx*0.112,0.24],[sx*0.132,0.16],[sx*0.11,0.08]],true,0.012);
+      tline([[sx*0.05,0.14],[sx*0.085,0.1],[sx*0.058,0.065],[sx*0.09,0.02]],true,0.01);
+    }
     // trapezius & bahu kulit (pengganti bahu navy)
     const ap=r.armL.position,sxp=Math.abs(ap.x)||0.2,syp=ap.y||0.44;
     for(const sx of [-1,1])bt.add(taper([[sx*0.035,syp+0.06,-0.004],[sx*(sxp*0.55),syp+0.035,-0.004],[sx*(sxp*0.92),syp+0.005,0]],0.042*w,0.05*w,12,14),SK)
@@ -1636,7 +1672,7 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
         .add(capsule(0.044*w,0.2),SK,[0,-0.15,0])
         .add(sph(0.047,14,10),SK,[0,-0.14,0.02],Z,[1,1.6,0.9])
         .add(sph(0.042*w,16,12),SK,[0,-0.3,0]);
-      if(i===1){ua.add(hring(0.05,0.006,TAU,32),TAT,[0,-0.1,0],[PI/2,0,0]).add(hring(0.049,0.006,TAU,32),TAT,[0,-0.135,0],[PI/2,0,0]).add(box(0.01,0.05,0.006),TAT,[0,-0.1175,0.05]);}
+      if(i===1){ua.add(hring(0.0515,0.0105,TAU,36),TAT,[0,-0.095,0],[PI/2,0,0]).add(hring(0.0505,0.0105,TAU,36),TAT,[0,-0.14,0],[PI/2,0,0]);for(let k=0;k<6;k++){const a=(k/6)*TAU;ua.add(box(0.014,0.05,0.006),TAT,[Math.sin(a)*0.05,-0.1175,Math.cos(a)*0.05],[0,a,k%2?0.6:-0.6]);}} // REVISI v94: gelang tato tebal + zig-zag
       bareSet.push(ua.build(arm));
       const fa=new PB()
         .add(sph(0.041*w,16,12),SK,[0,0,0])
@@ -1665,6 +1701,16 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
   // REVISI v93 HD: tali hitam menjuntai dari sabuk melintang ke depan dengan mata tombak emas kecil di ujungnya (ciri artwork)
   sk.add(taper([[0.11,-0.01,0.11],[0.05,-0.12,0.16],[0.012,-0.32,0.168],[0.0,-0.55,0.16],[0.01,-0.72,0.14]],0.008,0.006,20,6),0x15141e)
     .aim(cone(0.014,0.07,6),GL,[0.012,-0.76,0.138],[0.05,-1,-0.1]);
+  // REVISI v94 (lembar referensi, tampak belakang kedua skin): FAULD EMAS lebar di belakang pinggul dengan zig-zag navy
+  //  (segitiga besar naik dari tepi bawah + belah ketupat kecil di tengah), tepi atas berlis emas tua
+  {
+    const bz=(x:number,y:number)=>-(0.145+0.055*(1-Math.min(1,(x/0.18)**2))+0.012-y*0.12);
+    sk.add(cloth(0.3,0.36,0.3,0.06,0.02,12,6),G,[0,-0.02,-0.14],[0.12,PI,0])
+      .add(cloth(0.3,0.3,0.025,0.06,0,12,1),G2,[0,-0.02,-0.142],[0.12,PI,0]);
+    for(const x of [-0.135,-0.045,0.045,0.135])sk.add(plate([[-0.045,0],[0.045,0],[0,0.15]],0.006,0.002),LINE,[x,-0.31,bz(x,-0.31)],[0.12,PI,0]);
+    for(const x of [-0.09,0,0.09])sk.add(plate([[-0.03,0],[0.03,0],[0,-0.07]],0.006,0.002),LINE,[x,-0.07,bz(x,-0.07)],[0.12,PI,0]);
+    sk.add(plate([[0,0.03],[0.018,0],[0,-0.03],[-0.018,0]],0.006,0.002),LINE,[0,-0.19,bz(0,-0.19)],[0.12,PI,0]);
+  }
   sk.build(r.hips);
   // ---------- Kain merah panjang di pinggang (lentur) ----------
   const cBones:THREE.Bone[]=[new THREE.Bone()];
@@ -1808,7 +1854,8 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
   }
   let eaSc=0;
   let skinNow=-1;
-  const applySkin=()=>{const k=useSettings.getState().gilSkin===1?1:0;if(k===skinNow)return;skinNow=k;for(const o of armorSet)o.visible=k===0;for(const o of bareSet)o.visible=k===1;};
+  const applySkin=()=>{const ov=r.root.userData["gilSkinDay"];const k=ov===0||ov===1?ov:useSettings.getState().gilSkin===1?1:0; // REVISI v94: penghuni Uruk memakai skin acak harian
+  if(k===skinNow)return;skinNow=k;for(const o of armorSet)o.visible=k===0;for(const o of bareSet)o.visible=k===1;};
   applySkin();
   return {root:r.root,rig:r,shins,fores,update(g,a,emit){r.body.rotation.y=0;applySkin();
     const hero=Array.isArray((g as Partial<Game>).heroes);
@@ -1908,6 +1955,13 @@ export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; for
         r.armR.rotation.set(lerp(-0.6,-1.57,u),0,-0.06);fores[1]!.rotation.set(-0.04,0,0);r.armL.rotation.set(-1.2*u,0,0.42);fores[0]!.rotation.x=-0.5;
         r.torso.rotation.set(0.12,0,0);r.head.rotation.set(0.05,0,0);r.legL.rotation.x=0.18;r.legR.rotation.x=0.42;shins[0]!.rotation.x=0.35;shins[1]!.rotation.x=0.5;
         segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*(es.t<GIL_EA_SK.e.charge?14:48)*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.85+Math.sin(a.t*40)*0.15;glow.scale.setScalar(3.6);
+      }else if(es.k===2){
+        // REVISI v94 C Hujan Laser Langit: melayang, Ea DIBIDIK ke sasaran (sudut dari tinggi & jarak), hentakan kecil tiap laser
+        const lp=es.pts[es.pts.length-1],tgt=lp??null,D=tgt?Math.hypot(tgt.x-g.p.x,tgt.z-g.p.z):12,aimA=Math.atan2(D,Math.max(0.5,g.p.y+1.6-(tgt?.y??1)));
+        const up=sm(es.t/GIL_EA_SK.c.lift),kick=lp?Math.max(0,1-(es.t-lp.at)/0.1):0;
+        r.armR.rotation.set(lerp(-0.5,-Math.max(0.05,aimA-0.1),up)+kick*0.12,0,-0.08);fores[1]!.rotation.set(-0.04,0,0);r.armL.rotation.set(0.35,0,0.5);fores[0]!.rotation.x=-0.9;
+        r.torso.rotation.set(0.14,0,0);r.head.rotation.set(0.2,0,0);r.legL.rotation.x=-0.2;r.legR.rotation.x=0.35;shins[0]!.rotation.x=0.4;shins[1]!.rotation.x=0.5;
+        segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*(36+kick*30)*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.7+kick*0.3;glow.scale.setScalar(2.6+kick*1.2);
       }else{
         // Pilar Pemisah Langit: Ea diangkat TINGGI menunjuk langit yang terbelah, lalu ditunjukkan ke target
         const big=es.pts[es.pts.length-1],down=big&&es.t>big.at-0.5?sm((es.t-(big.at-0.5))/0.4):0;
