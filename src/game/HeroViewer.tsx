@@ -25,6 +25,7 @@ type Pose = "idle" | "walk" | "attack";
 
 export function HeroViewer({ start, allowed, onClose }: { start: number; allowed: (i: number) => boolean; onClose: () => void }) {
   useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
+  const gilSkin = useSettings((st) => st.gilSkin); // REVISI v93: pilihan skin Gilgamesh
   const host = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(start);
   const [framing, setFraming] = useState<Framing>("full");
@@ -164,6 +165,13 @@ export function HeroViewer({ start, allowed, onClose }: { start: number; allowed
       <button type="button" onClick={() => step(-1)} aria-label={L("Hero sebelumnya")} className="absolute top-1/2 left-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-primary-foreground/25 bg-ink/70 active:scale-95"><ChevronLeft className="size-5" /></button>
       <button type="button" onClick={() => step(1)} aria-label={L("Hero berikutnya")} className="absolute top-1/2 right-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-primary-foreground/25 bg-ink/70 active:scale-95"><ChevronRight className="size-5" /></button>
       <footer className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3">
+        {idx === 4 && (
+          <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label={L("Skin Gilgamesh")}>
+            <span className="text-[10px] font-bold tracking-[0.2em] text-holy uppercase">{L("Skin")}</span>
+            <button type="button" aria-pressed={gilSkin === 0} className={btn(gilSkin === 0)} onClick={() => useSettings.getState().set({ gilSkin: 0 })}>{L("Zirah Emas")}</button>
+            <button type="button" aria-pressed={gilSkin === 1} className={btn(gilSkin === 1)} onClick={() => useSettings.getState().set({ gilSkin: 1 })}>{L("Raja Tanpa Zirah")}</button>
+          </div>
+        )}
         <div className="flex flex-wrap justify-center gap-1.5">
           <button type="button" className={btn(framing === "full")} onClick={() => setFraming("full")}><User className="size-3.5" />{L("Seluruh Badan")}</button>
           <button type="button" className={btn(framing === "half")} onClick={() => setFraming("half")}><UserRound className="size-3.5" />{L("Setengah Badan")}</button>
