@@ -204,6 +204,9 @@ const SOUND_LEN: Record<string, number> = {
   ea_r_draw: 1.2,
   ea_r_fin: 3.3,
   gob_sky_open: 1.2,
+  gil_shield: 1.6,
+  gil_parry_draw: 1.0,
+  gil_parry_blast: 3.0,
   gob_sky_drop: 0.5,
   gob_sky_impact: 0.65,
 };
@@ -1158,6 +1161,11 @@ const SOUNDS: Record<string, () => void> = {
     goldShimmer(0.03, 0.5, 8);
   },
   // REVISI v91: GATE OF BABYLON DI LANGIT (Lorong Langit) — suara khas GoB sendiri, tidak lagi memakai dentuman Ea
+  // REVISI v96 Perisai Raja Babylon: gerbang emas berbisik + denting perisai logam berlapis + dengung kubah emas
+  gil_shield: () => { voice({ f: 110, f2: 165, dur: 1.2, type: "sine", vol: 0.08, ff: 600, att: 0.25, rel: 0.6 }); for (const [d, f] of [[0, 1568], [0.08, 1976], [0.16, 2349], [0.24, 2637], [0.32, 3136], [0.4, 3520]] as const) clang(f, 0.03, d, 0.7); metalRing(880, 0.05, 1.2, 0.05); goldShimmer(0.03, 0.2, 8); },
+  // REVISI v96 Tangkisan Badai Primordial: Ea berputar kencang (turbin naik) + desau tebasan samping
+  gil_parry_draw: () => storm(1.0, () => { eaLock(0.14, 0, 520); eaTurbine(0.5, 0.12, 0, 220, 900, 8, 34); eaSuck(0.3, 0.1); }),
+  gil_parry_blast: () => storm(2.8, () => { eaBassDrop(0.4, 0, 1.8); eaCrack(0.28, 0.02, 1.0); eaVortex(1.2, 0.12, 0, 22, 3); eaRend(0.9, 0.08, 0.02); }),
   gob_sky_open: () => { /* REVISI v92 — gerbang harta terbuka di LANGIT: suara GoB yang SAMA dengan formasi lain (desis "sst" + denting logam bening beruntun + dengung gerbang) */ nz({ dur: 0.8, vol: 0.04, type: "highpass", f: 2600, f2: 6200, q: 0.7, att: 0.5, rel: 0.2 }); voice({ f: 98, f2: 147, dur: 0.9, type: "sine", vol: 0.08, ff: 500, att: 0.4, rel: 0.4 }); for (const [d, f] of [[0, 2093], [0.12, 2349], [0.22, 2637], [0.3, 2794], [0.36, 3136]] as const) { sst(0.08, 0.02, d); clang(f, 0.024, d + 0.02, 0.4); } goldShimmer(0.03, 0.1, 6); },
   gob_sky_drop: () => { /* REVISI v92 — senjata keluar dari portal langit: "sst" + DENTING GoB + desir jatuh (sama seperti tembakan GoB lain) */ sst(0.08, 0.022, 0); clang(2349, 0.026, 0.02, 0.38); swish(0.08, 3200, 900, 0.26, 0.04); },
   gob_sky_impact: () => { /* REVISI v92 — senjata harta menancap: hantaman GoB biasa ("DUG" + remuk) + DENTING bilah yang sama dengan GoB lain */ impactHit(0.15); clang(1760, 0.028, 0.0, 0.42); gThump(90, 0.2, 0.26); },
