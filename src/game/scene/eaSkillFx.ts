@@ -35,6 +35,13 @@ export function createEaSkillFx() {
     { m: vortexMaterial({ color: 0xff7a3a, color2: 0xff1a08, bands: 8, twist: 14, speed: 6, flow: 5, rim: 0.5, gain: 1.3 }), w: 0.55, op: 0.85, r0: 0.1, pw: 0.6 },
     { m: vortexMaterial({ color: 0xfff2e0, color2: 0xff6a40, bands: 2, twist: 3, speed: 8, flow: 7, rim: 0.12, hard: 0.12, gain: 1.2 }), w: 0.2, op: 0.95, r0: 0.3, pw: 0.8 },
   ], 7);
+  // REVISI v93 (E = LASER LURUS RAKSASA): berkas SILINDER lurus (tidak mengerucut) — inti putih-panas, badan merah
+  //  menyala & tepi merah tua — di DALAM pusaran badai lama yang kini menjadi AURA yang membungkus laser.
+  const laser = mk([
+    { m: vortexMaterial({ color: 0x5a0006, color2: 0x1a0002, bands: 3, twist: 2, speed: 2, flow: 6, rim: 0.9, hard: 0.2, gain: 1.2 }), w: 0.95, op: 0.55, r0: 0.9, pw: 0.35 },
+    { m: vortexMaterial({ color: 0xff2a12, color2: 0xc00a06, bands: 2, twist: 1.5, speed: 4, flow: 9, rim: 0.55, hard: 0.15, gain: 1.6 }), w: 0.7, op: 0.95, r0: 0.9, pw: 0.35 },
+    { m: vortexMaterial({ color: 0xffffff, color2: 0xffb090, bands: 1, twist: 1, speed: 6, flow: 12, rim: 0.1, hard: 0.05, gain: 1.4 }), w: 0.34, op: 1, r0: 0.92, pw: 0.35 },
+  ], 20);
   // REVISI v14 MEWAH: selubung aura EMAS berpilin di luar bor + cincin emas berputar berlawanan + mahkota aura di Gilgamesh
   const sheath = mk([
     // REVISI v20: selubung luar kini MERAH (emas hanya kilau tipis) — tidak lagi dominan emas
@@ -97,7 +104,7 @@ export function createEaSkillFx() {
     groundT = 0;
 
   const hideAll = () => {
-    hide(beam); rings.count = 0; scarMat.opacity = 0; muzzle.material.opacity = muzzleCore.material.opacity = endGlow.material.opacity = 0; shock.visible = false;
+    hide(beam); hide(laser); rings.count = 0; scarMat.opacity = 0; muzzle.material.opacity = muzzleCore.material.opacity = endGlow.material.opacity = 0; shock.visible = false;
     clouds.forEach((c) => { c.sp.visible = false; }); rift.material.opacity = riftCore.material.opacity = 0;
     warns.forEach((w) => { w.visible = false; }); pillars.forEach((p) => { p.g.visible = false; hide(p.ls); p.flash.material.opacity = 0; p.ring.visible = false; p.cap.forEach((c) => { c.visible = false; }); });
     hide(sheath); goldRings.count = 0; crownRings.forEach((m) => { m.visible = false; }); goldHalo.material.opacity = 0;
@@ -122,7 +129,7 @@ export function createEaSkillFx() {
         const tip = eaBasicTip.ok ? eaBasicTip : { x: p.x + s.dx * 1.6, y: p.y + 1.4, z: p.z + s.dz * 1.6 };
         const ox = tip.x + s.dx * 0.3, oy = tip.y, oz = tip.z + s.dz * 0.3;
         const ch = sm(s.t / K.charge), on = s.t >= K.charge, k0 = s.t - K.charge;
-        const grow = on ? 1 - Math.pow(1 - Math.min(1, k0 / 0.3), 3) : 0, fade = s.t > end - 0.35 ? Math.max(0, (end - s.t) / 0.35) : 1;
+        const grow = on ? 1 - Math.pow(1 - Math.min(1, k0 / K.grow), 2) : 0 /* REVISI v93: laser memanjang perlahan */, fade = s.t > end - 0.35 ? Math.max(0, (end - s.t) / 0.35) : 1;
         // aura hitam-putih membungkus Gilgamesh selama laser
         const ak = ch * fade, cy = p.y + 1.2;
         auraW.position.set(p.x, cy, p.z); auraW.material.opacity = 0.35 * ak * (0.85 + Math.sin(t * 17) * 0.15); auraW.scale.setScalar(4.5 + Math.sin(t * 9) * 0.4);
@@ -142,7 +149,10 @@ export function createEaSkillFx() {
           const LEN = K.len, ex = ox + s.dx * LEN, ey = 1.2, ez = oz + s.dz * LEN;
           const L3 = Math.hypot(ex - ox, ey - oy, ez - oz), ax = (ex - ox) / L3, ay = (ey - oy) / L3, az = (ez - oz) / L3;
           const W = K.w * 1.9 * (0.75 + 0.25 * grow) * (1 + Math.sin(t * 24) * 0.03);
-          beam.forEach((l, i) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w; l.me.scale.set(w, w, L3); show(l, t, l.op * fade * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow)); });
+          beam.forEach((l, i) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w * 1.15; l.me.scale.set(w, w, L3); show(l, t, l.op * 0.7 * fade * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow)); });
+          // laser lurus: tebal SAMA dari ujung Ea sampai ujung jauh, berdenyut halus
+          const LW = K.w * 0.8 * (0.55 + 0.45 * Math.min(1, k0 / 0.25)) * (1 + Math.sin(t * 38) * 0.04);
+          laser.forEach((l, i) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = LW * l.w; l.me.scale.set(w, w, L3); show(l, t, l.op * fade * (i === 2 ? 0.9 + Math.sin(t * 45) * 0.1 : 1), Math.max(0.02, grow)); });
           sheath.forEach((l) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w * (1 + Math.sin(t * 9) * 0.05); l.me.scale.set(w, w, L3); show(l, t, l.op * fade, Math.max(0.02, grow)); });
           {
             let gn = 0;
@@ -169,7 +179,7 @@ export function createEaSkillFx() {
             const gx0 = p.x + s.dx * LEN * f + -s.dz * side, gz0 = p.z + s.dz * LEN * f + s.dx * side;
             (Math.random() < 0.55 ? red : black).strike(gx0, 0.12, gz0, gx0 + Math.sin(ga) * gl, 0.12, gz0 + Math.cos(ga) * gl, 0.28, 0.16, 2, 0.35);
           }
-          endGlow.position.set(ex, ey, ez); endGlow.material.opacity = 0.6 * fade * grow; endGlow.scale.setScalar(W * 3);
+          endGlow.position.set(ox + (ex - ox) * grow, oy + (ey - oy) * grow, oz + (ez - oz) * grow); endGlow.material.opacity = 0.75 * fade * Math.min(1, grow * 3); /* REVISI v93: kepala laser ikut maju */ endGlow.scale.setScalar(W * 3);
           // titik hantaman: gelombang kejut tanah beruntun + kilatan + debu
           if (grow > 0.95) {
             const gx = ex, gz = ez;
