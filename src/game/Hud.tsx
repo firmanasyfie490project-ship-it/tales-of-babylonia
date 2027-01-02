@@ -1,5 +1,5 @@
 // FILE: src/game/Hud.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Hud.tsx)
-import { ARS_PAD, GIL_ARS } from "./gilArsenal";
+import { ARS_PAD, GIL_ARS, GIL_SHIELD_PAD } from "./gilArsenal";
 import { useEffect, useId, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -51,7 +51,7 @@ import { saveParty, useHud } from "./store";
 import { LANGS, useSettings, type Quality } from "./settings";
 import { LANG_NAME, useT } from "./i18n";
 import { CULTURE_LABEL, LOBBY_TRACK_INFO, useLobby, type Culture } from "./lobby";
-import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, FIRMAN_SHADOW, FIRMAN_SHADOW_NAMES,} from "./rules";
+import { DASH, GIL_EA_SK, GIL_PARRY, GIL_SHIELD, HEROES, SWITCH_CD, RIN_E, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, FIRMAN_SHADOW, FIRMAN_SHADOW_NAMES,} from "./rules";
 import { FIRMAN_ONLY_TEXT } from "./urukRomance";
 const LOVERS_CD = FIRMAN.lovers.cd;
 import { Lock, LockOpen, KeyRound, EyeOff, Moon, ChevronsUp, ChevronsDown } from "lucide-react";
@@ -1260,6 +1260,9 @@ export function Hud() {
   const hero = HEROES[s.active] ?? HEROES[0];
   const st = s.heroes[s.active] ?? s.heroes[0];
   const L = LOOK[s.active] ?? LOOK[0];
+  // REVISI v96: setelah Raungan Ea semua tombol skill Ea Gilgamesh bertema MERAH (cincin & ikon merah menyala)
+  const ER = s.active === 4 && !!s.gilEaKey;
+  const LR = { ...L!, ...(ER ? { ring: "border-red-500/90", text: "text-red-200 drop-shadow-[0_0_6px_rgba(255,60,40,0.9)]" } : {}) };
   // selama Pedang Hitam dikeluarkan semua skill (E/R/T/Q) terkunci rantai
   const firLock = s.active === 9 && s.firmanSword > 0;
   // REVISI v38: wujud bayangan Firman — semua skill berganti nama & cooldown
@@ -1516,8 +1519,8 @@ export function Hud() {
 
       <div className="combat-pad pointer-events-none absolute size-0">
         {/* Serang utama */}
-        <Btn label="Serang" hint="KLIK" size="size-20" pos="right-5 bottom-5" ring="border-primary-foreground/80" onPress={() => (held.touch = true)} onRelease={() => (held.touch = false)}>
-          <Sword className="size-9" />
+        <Btn label="Serang" hint="KLIK" size="size-20" pos="right-5 bottom-5" ring={ER ? "border-red-500/90" : "border-primary-foreground/80"} onPress={() => (held.touch = true)} onRelease={() => (held.touch = false)}>
+          <Sword className={ER ? "size-9 text-red-200 drop-shadow-[0_0_8px_rgba(255,50,30,0.95)]" : "size-9"} />
         </Btn>
         {/* Skill E */}
         <Btn
@@ -1526,13 +1529,13 @@ export function Hud() {
           locked={firLock}
           size="size-14"
           pos="right-[7.4rem] bottom-3"
-          ring={L.ring}
+          ring={LR.ring}
           cd={s.active === 2 && st.eT > 0 ? 0 : st.eCd}
           max={sh ? SHC.e : s.active === 4 && s.gilEaKey ? GIL_EA_SK.e.cd : hero.eCd}
           lit={st.eT > 0}
           onPress={() => (input.skill = true)}
         >
-          {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
+          {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${LR.text}`}>E</span>}
         </Btn>
         {/* Burst Q */}
         <Btn label={sh ? `Skill: ${SHN.q}` : s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : s.active === 4 && s.gilEaEnergy < 100 && st.qT <= 0 ? `Burst: ${hero.qName} (Energi Ea ${Math.floor(s.gilEaEnergy)}% — serang dulu)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={sh ? "border-sky-400/90" : L.ring} cd={st.qCd} max={sh ? SHC.q : hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
@@ -1567,25 +1570,25 @@ export function Hud() {
         {s.active === 5 && <SealRing seals={s.arthurSeals} />}
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
-          <Btn label={sh ? `Skill: ${SHN.r}` : s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.r.name}` : `Skill: ${hero.rName}`} hint="R" locked={firLock} size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={sh ? SHC.r : hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
-            {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : (() => { const I = R_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
+          <Btn label={sh ? `Skill: ${SHN.r}` : s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.r.name}` : `Skill: ${hero.rName}`} hint="R" locked={firLock} size="size-12" pos="right-[11.6rem] bottom-4" ring={LR.ring} cd={st.rCd} max={sh ? SHC.r : hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
+            {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : (() => { const I = R_ICON[s.active] ?? Link; return <I className={`size-5 ${LR.text}`} />; })()}
           </Btn>
         )}
         {/* Skill ke-3 (T / F): Rukkhadevata & Firman */}
         {hero.tName && (
-          <Btn label={`Skill: ${sh ? SHN.t : hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={sh ? SHC.t : hero.tCd ?? 10} lit={(s.active === 9 && s.firmanSword > 0) || (sh && s.shadowMist > 0)} onPress={() => (input.skill3 = true)}>
-            {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
+          <Btn label={`Skill: ${sh ? SHN.t : hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={LR.ring} cd={st.tCd ?? 0} max={sh ? SHC.t : hero.tCd ?? 10} lit={(s.active === 9 && s.firmanSword > 0) || (sh && s.shadowMist > 0)} onPress={() => (input.skill3 = true)}>
+            {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${LR.text}`} />; })()}
           </Btn>
         )}
         {/* SKILL BARU Gilgamesh (F): Gate of Babylon — Tembok Raja di belakang Gilgamesh */}
         {hero.fName && (
-          <Btn label={s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.f.name}` : `Skill: ${hero.fName}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring={L.ring} cd={st.fCd ?? 0} max={s.active === 4 && s.gilEaKey ? GIL_EA_SK.f.cd : hero.fCd ?? 7} onPress={() => (input.skill4 = true)}>
-            <Swords className={`size-5 ${L.text}`} />
+          <Btn label={s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.f.name}` : `Skill: ${hero.fName}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring={LR.ring} cd={st.fCd ?? 0} max={s.active === 4 && s.gilEaKey ? GIL_EA_SK.f.cd : hero.fCd ?? 7} onPress={() => (input.skill4 = true)}>
+            {ER ? <Zap className={`size-5 rotate-180 fill-red-600/50 ${LR.text}`} /> : <Swords className={`size-5 ${L.text}`} />}
           </Btn>
         )}
         {/* REVISI v94: jurus Ea BARU (C) Gilgamesh — Hujan Laser Langit (hanya saat Ea sudah dipegang) */}
         {s.active === 4 && s.gilEaKey && (
-          <Btn label={`Skill: ${GIL_EA_SK.c.name}`} hint="C" size="size-12" pos="right-[16rem] bottom-[11.2rem]" ring="border-red-500/90" cd={st.cCd ?? 0} max={GIL_EA_SK.c.cd} onPress={() => (input.skill5 = true)}>
+          <Btn label={`Skill: ${GIL_EA_SK.c.name}`} hint="C" size="size-12" pos="right-[16.2rem] bottom-[6.6rem]" ring="border-red-500/90" cd={st.cCd ?? 0} max={GIL_EA_SK.c.cd} onPress={() => (input.skill5 = true)}>
             <Zap className="size-5 fill-red-600/50 text-red-200 drop-shadow-[0_0_6px_rgba(255,60,40,0.9)]" />
           </Btn>
         )}
@@ -1631,7 +1634,7 @@ export function Hud() {
         )}
         {/* khusus Firman × Rukkhadevata satu tim — berpelukan lalu 3 serangan bersama */}
         {s.loversOn && (
-          <Btn label="Kekasih: Firman × Rukkhadevata" hint="G" size="size-12" pos={s.active === 4 ? "right-[15rem] bottom-[7.2rem]" : "right-[11.2rem] bottom-[9rem]"} ring="border-pink-300/80" cd={s.loversCd} max={LOVERS_CD} lit={s.loversActive} onPress={() => (input.lovers = true)}>
+          <Btn label="Kekasih: Firman × Rukkhadevata" hint="G" size="size-12" pos={s.active === 4 ? "right-[20.2rem] bottom-[2.8rem]" : "right-[11.2rem] bottom-[9rem]"} ring="border-pink-300/80" cd={s.loversCd} max={LOVERS_CD} lit={s.loversActive} onPress={() => (input.lovers = true)}>
             <Heart className={`size-5 text-pink-300 ${s.loversCd <= 0 ? "fill-pink-300/70 drop-shadow-[0_0_6px_rgba(249,168,212,0.9)]" : ""}`} />
           </Btn>
         )}
@@ -1640,6 +1643,20 @@ export function Hud() {
           <Wind className="size-6" />
         </Btn>
         {s.active === 4 && <GilArsPad cds={s.gilArsCd} onCast={(i) => (input.gob = i)} />}
+        {/* REVISI v96: Gate of Babylon — Perisai Raja Babylon (H): kolom ke-6 pad Gudang Harta, emas */}
+        {s.active === 4 && (
+          <GilShieldBtn cd={s.gilShieldCd} on={s.gilShieldT} onCast={() => (input.gilShield = true)} />
+        )}
+        {/* REVISI v96: Tangkisan Badai Primordial (OTOMATIS) — indikator kecil siap / cooldown, bukan tombol */}
+        {ER && (
+          <span
+            title={`${GIL_PARRY.name} — otomatis saat lebih dari 5 serangan beruntun`}
+            className={`pointer-events-none absolute right-[16.5rem] bottom-[10rem] flex h-5 items-center gap-1 rounded-full border px-2 text-[8px] font-black tracking-wide ${s.gilParryCd > 0 ? "border-red-900/70 bg-black/60 text-red-300/60" : "border-red-400/90 bg-red-950/80 text-red-100 shadow-[0_0_8px_rgba(255,50,30,0.8)]"}`}
+          >
+            <Shield className="size-3" />
+            {s.gilParryCd > 0 ? `TANGKIS ${Math.ceil(s.gilParryCd)}s` : "TANGKIS SIAP"}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -1687,6 +1704,38 @@ function GilArsPad({ cds, onCast }: { cds: number[]; onCast: (i: number) => void
   );
 }
 /** REVISI v34: catatan "hanya sebagai Firman" — sekilas lalu jadi ikon (tidak terus-terusan menyorot layar) */
+/** REVISI v96: tombol Perisai Raja Babylon (H) — emas seperti pad Gudang Harta, menyala selama perisai aktif. */
+function GilShieldBtn({ cd, on, onCast }: { cd: number; on: number; onCast: () => void }) {
+  const r = GIL_SHIELD_PAD,
+    frac = Math.min(1, cd / GIL_SHIELD.cd);
+  return (
+    <button
+      type="button"
+      aria-label={`Gate of Babylon: ${GIL_SHIELD.name}`}
+      title={`${GIL_SHIELD.name} (${GIL_SHIELD.key})`}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        initAudio();
+        onCast();
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{ right: `${r.right}rem`, bottom: `${r.bottom}rem`, width: `${r.size}rem`, height: `${r.size}rem` }}
+      className={`pointer-events-auto absolute flex touch-none flex-col items-center justify-center overflow-hidden rounded-full border-2 border-[#fff1b8] bg-[radial-gradient(circle_at_35%_28%,#fff6c9_0%,#ffd86b_32%,#e0a526_68%,#8a5a0c_100%)] text-[#3a2200] transition-transform active:scale-90 ${on > 0 ? "shadow-[0_0_16px_4px_rgba(255,214,102,0.95),inset_0_-2px_4px_rgba(90,50,0,0.45)]" : "shadow-[0_0_9px_rgba(255,200,70,0.75),inset_0_-2px_4px_rgba(90,50,0,0.45)]"}`}
+    >
+      <Shield className="size-4 fill-[#c0141f]/70" />
+      <span className="mt-0.5 text-[6.5px] leading-none font-bold tracking-tight">H · PERISAI</span>
+      {cd > 0.05 && (
+        <span
+          className="absolute inset-0 flex items-center justify-center text-xs font-bold text-primary-foreground"
+          style={{ background: `conic-gradient(transparent ${(1 - frac) * 360}deg, oklch(0.2 0.04 265 / 0.8) 0)` }}
+        >
+          {cd >= 1 ? Math.ceil(cd) : cd.toFixed(1)}
+        </span>
+      )}
+    </button>
+  );
+}
 function FirmanNote({ text }: { text: string }) {
   const [full, setFull] = useState(true);
   useEffect(() => {
