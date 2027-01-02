@@ -7,6 +7,7 @@ import type { Game } from "../engine";
 import { GIL_EA_SK } from "../rules";
 import { glowSprite } from "./builders";
 import { eaBasicGrip, eaBasicTip } from "./eaStrikeFx";
+import type { EaCoreLaser } from "./eaCoreLaser";
 import { createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
 
 const PI = Math.PI,
@@ -187,7 +188,7 @@ export function createEaVortexFx() {
     sH = 1.3;
   return {
     root,
-    update(g: Game, t: number, dt: number, cam: THREE.Camera) {
+    update(g: Game, t: number, dt: number, cam: THREE.Camera, coreL?: EaCoreLaser) {
       const d = g.active === 4 ? (g.gilMero?.dash ?? null) : null,
         ea = !!d?.ea,
         p = g.p;
@@ -268,6 +269,8 @@ export function createEaVortexFx() {
         L = Math.max(3.2, Math.min(K.len * 1.25, back + 2.4)) * (0.5 + 0.5 * on);
       const sx = -uz,
         sz = ux;
+      // REVISI v94: laser inti lurus di SUMBU pusaran bor (dari ujung Ea ke belakang jalur terjangan)
+      if (on > 0.01) coreL?.put(ox, oy, oz, ox + ux * L, oy, oz + uz * L, R * 0.3, on, 1);
       layers.forEach((l, i) => {
         l.me.visible = on > 0.01;
         l.me.position.set(ox, oy, oz);
