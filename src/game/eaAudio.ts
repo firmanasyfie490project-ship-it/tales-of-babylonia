@@ -5,6 +5,7 @@ export function eaAudioLane(name: string): string | null {
   if (["gil_q", "ea_q_gate", "ea_q_rise", "ea_q_grip", "ea_gather", "ea_seal", "ea_spinup", "ea_fire"].includes(name)) return "q";
   if (["ea_t_gate", "ea_t_grip", "ea_charge_t", "ea_t_merge", "ea_t_form", "ea_t_spinup", "ea_roar"].includes(name)) return "t";
   if (["ea_e_charge", "ea_beam"].includes(name)) return "e";
+  if (name === "ea_c_rise") return "c"; // REVISI v94: Hujan Laser Langit — deru naik dipotong saat tembakan pertama
   return null;
 }
 
@@ -24,6 +25,7 @@ export function eaAudioDuration(name: string): number | null {
     ea_roar: GIL_T.storm,
     ea_e_charge: GIL_EA_SK.e.charge,
     ea_beam: GIL_EA_SK.e.dur,
+    ea_c_rise: GIL_EA_SK.c.lift + 0.15,
   };
   return durations[name] ?? null;
 }
