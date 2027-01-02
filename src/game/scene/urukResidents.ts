@@ -6,7 +6,7 @@ import { buildHeroView, RIG_OF, type Anim, type HeroView, type Rig } from "./her
 import { siduriRig, type SiduriRig } from "./urukPeople";
 import { FACE_CELL } from "./npcFace";
 import * as W from "../urukWorld";
-import { civicPlaces, civicView, residentAt, type Resident } from "../urukCivic";
+import { civicPlaces, civicView, gilDaySkin, residentAt, type Resident } from "../urukCivic";
 import { blankPose } from "../urukRoutes";
 import { createGame, type Game } from "../engine";
 
@@ -174,6 +174,8 @@ export function createUrukResidents(): UrukResidents {
           s.holder.visible = false;
           continue;
         }
+        // REVISI v94: Gilgamesh penghuni berganti skin acak tiap hari (zirah / tanpa zirah)
+        if (s.r.hero === 4 && s.rig) s.rig.root.userData["gilSkinDay"] = gilDaySkin(civicView.day);
         // REVISI v32 (BEBAS BERJALAN): posisi mengikuti jadwal harian — malam masuk rumah (tak tampil)
         let walking = false;
         if (s.r.plan) {
