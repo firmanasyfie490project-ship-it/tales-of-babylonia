@@ -69,6 +69,7 @@ import {
   stopGameplayMusic,
   updateUrukAmbience,
   prepareSfx,
+  getAudioDiagnostics,
 } from "./audio";
 import { useSettings } from "./settings";
 import { useHud } from "./store";
@@ -1571,6 +1572,7 @@ export default function GameScreen() {
         game,
         input,
         cam,
+        audio: { initAudio, play, prepareSfx, getAudioDiagnostics, setMusicEnabled },
         begin: beginPractice,
         duel: (boss?: number) => beginPractice("duel", boss),
         explore: beginExplore,

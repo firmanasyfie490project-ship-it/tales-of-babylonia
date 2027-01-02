@@ -5,6 +5,7 @@
 import { useSettings } from "./settings";
 import { FIRMAN_SHADOW } from "./rules";
 import { LOBBY_TRACK_COUNT, LOBBY_TRACK_SECONDS, sceneOfTrack, useLobby } from "./lobby";
+import { eaAudioDuration, eaAudioLane, finishEaSamples } from "./eaAudio";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 /** 0..1 dari slider Volume (Pengaturan). 0.8 ≈ volume lama (0.5). */
@@ -786,6 +787,8 @@ function eaGrowl(dur: number, vol: number, delay = 0, f0 = 46, f1 = 34) {
   voice({ f: f0, f2: f1, dur, type: "sawtooth", vol, drive: 5, ff: 420, ff2: 240, q: 1.2, trem: 28, trem2: 13, depth: 0.6, att: 0.03, rel: dur * 0.5, delay });
   voice({ f: f0 * 2, f2: f1 * 2, dur: dur * 0.9, type: "square", vol: vol * 0.35, drive: 3, filt: "bandpass", ff: 260, ff2: 180, q: 1.6, trem: 31, trem2: 16, depth: 0.5, att: 0.04, rel: dur * 0.5, delay, det: 14 });
   voice({ f: f0 * 0.5, f2: f1 * 0.6, dur, type: "sine", vol: vol * 1.2, ff: 140, att: 0.02, rel: dur * 0.6, delay });
+  // Audible rotor body on phone speakers; sub-bass alone disappears on small speakers.
+  voice({ f: f0 * 4, f2: f1 * 4, dur, type: "sawtooth", vol: vol * 0.18, drive: 2, filt: "bandpass", ff: 680, ff2: 420, q: 1.1, trem: 17, trem2: 11, depth: 0.45, att: 0.025, rel: dur * 0.45, delay });
 }
 /** "WUSHHH" — satu hembusan besar yang lewat (naik lalu lenyap) */
 function eaWhoosh(vol: number, delay = 0, dur = 0.6, f0 = 220, f1 = 2600) {
@@ -819,7 +822,8 @@ function eaMajesty(vol: number, delay = 0, len = 2.2) {
   taiko(vol * 1.6, delay + 0.2, 64);
 }
 /** badai dalam satu bungkus gema terbuka (gema lembah, bukan aula) */
-const storm = (len: number, fn: () => void, k = 1) => hall(0.22 * k, len, fn, k);
+// Ea needs a tight mechanical/storm texture, not seconds of hall wash over the next phase.
+const storm = (len: number, fn: () => void, k = 1) => hall(0.1 * k, Math.min(len, 0.65), fn, k);
 // nada kerajaan (D minor → D mayor)
 const N = { D1: 36.7, D2: 73.4, A1: 55, A2: 110, Bb1: 58.3, Bb2: 116.5, C3: 130.8, D3: 146.8, F3: 174.6, Fs3: 185, A3: 220, Bb3: 233.1, D4: 293.7, F4: 349.2, Fs4: 370, A4: 440 };
 const SOUNDS: Record<string, () => void> = {
@@ -1533,6 +1537,24 @@ const ultQuiet = () => !!ctx && ctx.currentTime < ultQuietUntil;
 const sfxCache = new Map<string, AudioBuffer[]>();
 const sfxBusy = new Set<string>();
 let sfxBus: GainNode | null = null;
+const eaLanes = new Map<string, { source: AudioBufferSourceNode | null; gain: GainNode }>();
+function fadeEaLane(lane: string, now: number) {
+  const previous = eaLanes.get(lane);
+  if (!previous) return;
+  previous.gain.gain.cancelScheduledValues(now);
+  previous.gain.gain.setTargetAtTime(0, now, 0.012);
+  previous.source?.stop(now + 0.06);
+}
+/** Dev checks can measure the actual rendered samples, without requiring speakers. */
+export function getAudioDiagnostics() {
+  return [...sfxCache].filter(([name]) => isEaSfx(name)).map(([name, buffers]) => {
+    const buffer = buffers[0]!;
+    let peak = 0, sum = 0;
+    const samples = buffer.getChannelData(0);
+    for (const sample of samples) { peak = Math.max(peak, Math.abs(sample)); sum += sample * sample; }
+    return { name, duration: buffer.duration, peak, rms: Math.sqrt(sum / samples.length) };
+  });
+}
 function sfxLen(name: string) { return Math.max(0.5, (SOUND_LEN[name] ?? 0.55) + 0.25); }
 function renderSfx(name: string): void {
   if (!ctx || sfxCache.has(name) || sfxBusy.has(name)) return;
@@ -1556,6 +1578,10 @@ function renderSfx(name: string): void {
       ctx = off as unknown as AudioContext; master = g; fn();
     } catch { /* lewati */ } finally { ctx = pc; master = pm; }
     jobs.push(off.startRendering().then((b) => {
+      if (isEaSfx(name)) {
+        finishEaSamples(b.getChannelData(0), sr, eaAudioDuration(name));
+        return b;
+      }
       // ekor 25 ms dipudarkan → tidak ada "klik" di ujung sampel
       const d = b.getChannelData(0), n = Math.min(d.length, Math.floor(sr * 0.025));
       for (let k = 0; k < n; k++) d[d.length - 1 - k]! *= k / n;
@@ -1607,11 +1633,43 @@ export function play(name: string) {
     const src = ctx.createBufferSource();
     src.buffer = bufs[Math.floor(Math.random() * bufs.length)]!;
     src.playbackRate.value = PRIORITY_SFX.has(name) || isEaSfx(name) ? 1 : 0.97 + Math.random() * 0.06;   // variasi kecil supaya tidak monoton
-    src.connect(sfxBus);
+    const lane = eaAudioLane(name);
+    if (lane) {
+      fadeEaLane(lane, now);
+      const gain = ctx.createGain();
+      src.connect(gain).connect(sfxBus);
+      const current = { source: src, gain };
+      eaLanes.set(lane, current);
+      src.onended = () => {
+        src.disconnect(); gain.disconnect();
+        if (eaLanes.get(lane) === current) eaLanes.delete(lane);
+      };
+    } else {
+      src.connect(sfxBus);
+      src.onended = () => src.disconnect();
+    }
     src.start(now + 0.005);
     return;
   }
-  SOUNDS[name]?.();
+  if (isEaSfx(name)) {
+    // The first use must also be phase-bounded while its cached sample is being rendered.
+    const gain = ctx.createGain(), previousBus = bus;
+    gain.gain.value = 0.45;
+    gain.connect(master);
+    const duration = eaAudioDuration(name), lane = eaAudioLane(name);
+    if (duration !== null) {
+      gain.gain.setValueAtTime(0.45, now + duration);
+      gain.gain.linearRampToValueAtTime(0, now + duration + 0.12);
+    }
+    const current = { source: null, gain };
+    if (lane) { fadeEaLane(lane, now); eaLanes.set(lane, current); }
+    bus = gain;
+    try { SOUNDS[name]?.(); } finally { bus = previousBus; }
+    setTimeout(() => {
+      gain.disconnect();
+      if (lane && eaLanes.get(lane) === current) eaLanes.delete(lane);
+    }, sfxLen(name) * 1000);
+  } else SOUNDS[name]?.();
   renderSfx(name);
 }
 
