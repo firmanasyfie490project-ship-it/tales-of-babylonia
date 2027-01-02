@@ -24,6 +24,8 @@ export interface Settings {
   weatherRain: boolean;
   /** REVISI v21: berkabut (terpisah dari waktu) */
   weatherFog: boolean;
+  /** REVISI v93: skin Gilgamesh — 0 Zirah Emas (default), 1 Raja Tanpa Zirah (dada telanjang bertato, ala FGO tahap 3) */
+  gilSkin: 0 | 1;
 }
 export type Lang = "en" | "id" | "zh" | "ja" | "ar";
 export const LANGS: Lang[] = ["en", "id", "zh", "ja", "ar"];
@@ -36,7 +38,7 @@ function defaultLang(): Lang {
   } catch { /* SSR */ }
   return "id";
 }
-const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false, music: true, lobbyTrack: -1, lang: "id", oasisTime: -1, weatherRain: false, weatherFog: false };
+const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false, music: true, lobbyTrack: -1, lang: "id", oasisTime: -1, weatherRain: false, weatherFog: false, gilSkin: 0 };
 
 function load(): Settings {
   try {
@@ -50,7 +52,7 @@ function load(): Settings {
       lobbyTrack: typeof v.lobbyTrack === "number" && Number.isInteger(v.lobbyTrack) && v.lobbyTrack >= -1 && v.lobbyTrack < 8 ? v.lobbyTrack : -1,
       lang: LANGS.includes(v.lang as Lang) ? (v.lang as Lang) : defaultLang(),
       oasisTime: typeof v.oasisTime === "number" && Number.isInteger(v.oasisTime) && v.oasisTime >= -1 && v.oasisTime <= 4 ? v.oasisTime : -1,
-      weatherRain: v.weatherRain === true, weatherFog: v.weatherFog === true };
+      weatherRain: v.weatherRain === true, weatherFog: v.weatherFog === true, gilSkin: v.gilSkin === 1 ? 1 : 0 };
   } catch {
     return DEFAULTS;
   }
@@ -60,8 +62,8 @@ export const useSettings = create<Settings & { set: (p: Partial<Settings>) => vo
   ...load(),
   set: (p) => {
     setState(p);
-    const { quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime, weatherRain, weatherFog } = get();
-    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime, weatherRain, weatherFog })); } catch { /* storage penuh/diblokir */ }
+    const { quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime, weatherRain, weatherFog, gilSkin } = get();
+    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime, weatherRain, weatherFog, gilSkin })); } catch { /* storage penuh/diblokir */ }
   },
 }));
 
