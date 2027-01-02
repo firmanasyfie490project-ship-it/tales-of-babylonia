@@ -809,7 +809,8 @@ const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 export const GIL_T = {
   cd: 10,
   /** REVISI v92: cooldown Raungan Ea (T) setelah Ultimate Ea (Enuma Elish) selesai — jauh lebih lama dari CD biasa */
-  afterQ: 35,
+  /** REVISI v95: 40 detik */
+  afterQ: 40,
   portal: 0.45,
   key: 0.6,
   lift: 0.6,
@@ -849,8 +850,9 @@ export const GIL_F = {
   accel: 26,
   spawnR: 13,
   chainMax: 34,
-  linkGap: 0.3,
-  links: 116,
+  /** REVISI v95: mata rantai lebih kecil → jarak 0,3 → 0,25 & kapasitas 116 → 140 (panjang rantai tetap) */
+  linkGap: 0.25,
+  links: 140,
   cols: 12,
   rows: 4,
   spread: 30,
@@ -1609,7 +1611,7 @@ export const HERC = {
    *  damage yang ia terima ×`taken` (+35%). KOMPENSASI — buff hanya tumbuh tiap nyawa HABIS: Crit Rate +8% (dulu 5%) &
    *  Crit DMG +25% (dulu 10%) per nyawa hilang. NYAWA TINGGAL 1 = MODE MENGAMUK: aura jauh lebih mencekam, Crit Rate
    *  +`lastCr` & Crit DMG +`lastCd` ekstra, dan DASH berubah jadi TELEPORT sejauh `blink` m. */
-  god: { lives: 12, hp: 0.25, res: 0.04, resMax: 0.16, revive: 1.6, iframe: 2.2, base: 0.7, atkPer: 0.06, crPer: 0.08, cdPer: 0.25, lsBase: 0.0015, lsPer: 0.0012, lastLs: 0.006, taken: 1.35, lastCr: 0.15, lastCd: 0.5, blink: 10 },
+  god: { lives: 12, hp: 0.25, res: 0.04, resMax: 0.16, revive: 1.6, iframe: 2.2, base: 0.7, atkPer: 0.06, crPer: 0.08, cdPer: 0.25, lsBase: 0.0015, lsPer: 0.0012, lastLs: 0.006, taken: 1.5, lastCr: 0.15, lastCd: 0.5, blink: 10 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
@@ -2830,13 +2832,14 @@ export const ENKIDU = {
     knock: 30,
     boomR: 80,
     dmg: 0.22,
-    mash: 0.04,
+    /** REVISI v95: tiap tekan lebih terasa (mash 0,04 → 0,055, push1 0,12 → 0,15) — adu Gate lebih responsif */
+    mash: 0.055,
     maxPower: 1,
     /** tiap tekan mendorong keseimbangan `bal` (+), Enkidu terus mendorong balik (`enkPush`/dtk,
      *  bergelombang), keseimbangan perlahan kembali ke tengah (`center`). Titik tabrakan tetap di TENGAH (bergeser maks `shift`). */
     /** tarik-ulur lebih adil — tiap tekan lebih kecil, dorongan Enkidu lebih kuat (menekan pelan = kalah,
      *  menekan cepat & konsisten = unggul), titik tabrakan terlihat bergeser mengikuti keseimbangan */
-    push1: 0.12,
+    push1: 0.15,
     enkPush: 0.95,
     center: 0.6,
     shift: 0.28,
