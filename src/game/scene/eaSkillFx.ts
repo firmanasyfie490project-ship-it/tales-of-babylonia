@@ -72,9 +72,22 @@ export function createEaSkillFx() {
     craters = craterMat.map((m) => { const me = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), m); me.visible = false; me.renderOrder = 2; root.add(me); return me; });
   // ===== F: langit terbelah + pilar
   const glowSrc = glowSprite(0xffffff, 1), glowMap = glowSrc.material.map; glowSrc.material.dispose();
-  const cloudMat = new THREE.SpriteMaterial({ map: glowMap, color: 0x10020a, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  // REVISI v96: tekstur AWAN TEBAL bergumpal (bukan cahaya bulat lembut) → awan badai di atas pilar terlihat padat
+  const puffMap = (() => {
+    const S = 256, cv = document.createElement("canvas"); cv.width = cv.height = S;
+    const x = cv.getContext("2d")!;
+    let sd = 7; const rn = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 46; i++) {
+      const a = rn() * TAU, d = Math.pow(rn(), 0.7) * S * 0.3, r = S * (0.09 + rn() * 0.12), cx = S / 2 + Math.cos(a) * d, cy = S / 2 + Math.sin(a) * d * 0.75;
+      const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      gr.addColorStop(0, "rgba(255,255,255,0.55)"); gr.addColorStop(0.6, "rgba(255,255,255,0.32)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill();
+    }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const cloudMat = new THREE.SpriteMaterial({ map: puffMap, color: 0x10020a, transparent: true, opacity: 0, depthWrite: false, fog: false });
   const cloudRed = new THREE.SpriteMaterial({ map: glowMap, color: 0xff1a10, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const CL = 22, clouds = Array.from({ length: CL }, (_, i) => { const sp = new THREE.Sprite(i % 4 === 0 ? cloudRed : cloudMat); sp.visible = false; root.add(sp); return { sp, a: (i / CL) * TAU * 2.3, r: 6 + ((i * 37) % 26), h: (i * 7) % 6, z: 14 + ((i * 13) % 12) }; });
+  const CL = 34, clouds = Array.from({ length: CL }, (_, i) => { const sp = new THREE.Sprite(i % 4 === 0 ? cloudRed : cloudMat); sp.visible = false; root.add(sp); return { sp, a: (i / CL) * TAU * 2.3, r: 6 + ((i * 37) % 26), h: (i * 7) % 6, z: 14 + ((i * 13) % 12) }; });
   const rift = glowSprite(0xff2412, 30, 0), riftCore = glowSprite(0xffd0b0, 10, 0); root.add(rift, riftCore);
   const PIL = 10;
   const warnMat = Array.from({ length: PIL }, () => add(0xff2a14)), warns = warnMat.map((m) => { const me = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-PI / 2), m); me.visible = false; me.renderOrder = 3; root.add(me); return me; });
@@ -88,9 +101,9 @@ export function createEaSkillFx() {
     const flash = glowSprite(0xff5a3a, 10, 0); root.add(flash);
     const ringM = add(0xffb08a), ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 96).rotateX(-PI / 2), ringM); ring.visible = false; root.add(ring);
     // REVISI v14: AWAN PETIR di puncak tiap pilar — pilar lahir dari awan (punya ujung atas), tidak tiba-tiba jatuh dari kosong
-    const capD = new THREE.SpriteMaterial({ map: glowMap, color: 0x12020a, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const capD = new THREE.SpriteMaterial({ map: puffMap, color: 0x12020a, transparent: true, opacity: 0, depthWrite: false, fog: false });
     const capR = new THREE.SpriteMaterial({ map: glowMap, color: 0xff2010, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    const cap = Array.from({ length: 7 }, (_, j) => { const sp = new THREE.Sprite(j === 0 || j === 4 ? capR : capD); sp.visible = false; sp.renderOrder = 9; root.add(sp); return sp; });
+    const cap = Array.from({ length: 12 }, (_, j) => { const sp = new THREE.Sprite(j === 0 || j === 4 || j === 9 ? capR : capD); sp.visible = false; sp.renderOrder = 9; root.add(sp); return sp; });
     return { g, ls, flash, ring, ringM, cap, capD, capR, capBolt: 0 };
   });
   const red = createLightningHD(64, 0xff1608, 0xffd6c8); root.add(red.mesh);
@@ -240,8 +253,8 @@ export function createEaSkillFx() {
         const skyK = Math.min(1, s.t / 0.5) * Math.max(0, Math.min(1, (endT - s.t) / 0.8));
         // langit terbelah di atas Gilgamesh
         const sx = p.x + s.dx * 10, sz = p.z + s.dz * 10, sy = 30;
-        cloudMat.opacity = 0.9 * skyK; cloudRed.opacity = 0.32 * skyK * (0.8 + Math.sin(t * 6) * 0.2);
-        clouds.forEach((c, i) => { c.sp.visible = skyK > 0.01; const a = c.a + t * (0.4 + (i % 3) * 0.1); c.sp.position.set(sx + Math.cos(a) * c.r, sy + c.h + c.r * 0.2, sz + Math.sin(a) * c.r); c.sp.scale.setScalar(c.z * 1.3); });
+        cloudMat.opacity = 1 * skyK; cloudRed.opacity = 0.32 * skyK * (0.8 + Math.sin(t * 6) * 0.2);
+        clouds.forEach((c, i) => { c.sp.visible = skyK > 0.01; const a = c.a + t * (0.4 + (i % 3) * 0.1); c.sp.position.set(sx + Math.cos(a) * c.r, sy + c.h + c.r * 0.2, sz + Math.sin(a) * c.r); c.sp.scale.setScalar(c.z * 1.6); });
         rift.position.set(sx, sy - 2, sz); rift.material.opacity = 0.5 * skyK * (0.8 + Math.sin(t * 9) * 0.2); rift.scale.setScalar(26 + Math.sin(t * 3) * 2);
         riftCore.position.set(sx, sy - 2, sz); riftCore.material.opacity = 0.5 * skyK; riftCore.scale.setScalar(9);
         s.pts.forEach((pt, i) => {
@@ -256,8 +269,9 @@ export function createEaSkillFx() {
           const capK = sm((s.t - (t0 - 0.7)) / 0.55) * (age0 > 0 ? Math.max(0, 1 - age0 / (life0 + 0.6)) : 1);
           if (capK > 0.01) {
             const CR = R * (pt.big ? 2.2 : 1.7) + 3;
-            P.capD.opacity = 0.92 * capK; P.capR.opacity = 0.45 * capK * (0.7 + Math.sin(t * 11 + i) * 0.3);
-            P.cap.forEach((c, j) => { c.visible = true; const a = (j / 7) * TAU + t * (0.6 + (j % 2) * 0.3); const rr = j === 0 ? 0 : CR * (0.45 + (j % 3) * 0.2); c.position.set(pt.x + Math.cos(a) * rr, top + 1.5 + (j % 3) * 0.9, pt.z + Math.sin(a) * rr); c.scale.setScalar(CR * (j === 0 ? 1.6 : 1.1) * (0.8 + 0.2 * capK)); });
+            P.capD.opacity = 1 * capK; P.capR.opacity = 0.45 * capK * (0.7 + Math.sin(t * 11 + i) * 0.3);
+            // REVISI v96: awan lebih TEBAL — 12 gumpal berlapis (lapis atas lebar + lapis bawah menggantung tempat Ea turun)
+            P.cap.forEach((c, j) => { c.visible = true; const low = j >= 7, a = (j / (low ? 5 : 7)) * TAU + t * (0.5 + (j % 2) * 0.3) * (low ? -1 : 1); const rr = j === 0 ? 0 : CR * (low ? 0.35 : 0.5 + (j % 3) * 0.22); c.position.set(pt.x + Math.cos(a) * rr, top + (low ? -0.6 : 1.5 + (j % 3) * 0.9), pt.z + Math.sin(a) * rr); c.scale.setScalar(CR * (j === 0 ? 1.9 : low ? 1.0 : 1.35) * (0.8 + 0.2 * capK)); });
             P.capBolt -= dt;
             if (P.capBolt <= 0) { P.capBolt = 0.08 + Math.random() * 0.12; const a = Math.random() * TAU, r1 = CR * (0.3 + Math.random() * 0.6); (Math.random() < 0.55 ? red : black).strike(pt.x + Math.cos(a) * r1, top + 1 + Math.random() * 2, pt.z + Math.sin(a) * r1, pt.x + Math.cos(a + 1.4) * r1 * 0.7, top - 1 - Math.random() * 3, pt.z + Math.sin(a + 1.4) * r1 * 0.7, 0.4, 0.16, 2, 0.15); }
           }
