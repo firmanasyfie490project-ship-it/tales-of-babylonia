@@ -1082,6 +1082,19 @@ export function createGilEaFx() {
     5,
   );
   const hideLayers = (ls: Layer[]) => ls.forEach((l) => (l.me.visible = false));
+  // REVISI v93 — LASER RAKSASA Enuma Elish (referensi Babylonia ep. 20, Gilgamesh Archer vs Tiamat): di dalam pusaran
+  //  badai (aura tetap ada) kini ada SINAR LURUS raksasa berpenampang sama dari ujung Ea sampai tanah: inti putih-panas,
+  //  badan merah menyala, tepi merah tua berpilin pelan + kilatan tiang cahaya di titik hantaman.
+  const qLaser = mkLayers(
+    [
+      { m: vortexMaterial({ color: 0x4a0004, color2: 0x120001, bands: 3, twist: 2.5, speed: 1.6, flow: 5, rim: 0.9, hard: 0.25, gain: 1.2 }), w: 6.2, op: 0.6, r0: 0.9, pw: 0.35 },
+      { m: vortexMaterial({ color: 0xff2410, color2: 0xb00806, bands: 2, twist: 1.5, speed: 3.5, flow: 8, rim: 0.55, hard: 0.15, gain: 1.7 }), w: 4.6, op: 0.95, r0: 0.9, pw: 0.35 },
+      { m: vortexMaterial({ color: 0xffffff, color2: 0xffb494, bands: 1, twist: 1, speed: 6, flow: 12, rim: 0.1, hard: 0.05, gain: 1.5 }), w: 2.2, op: 1, r0: 0.92, pw: 0.35 },
+    ],
+    30,
+  );
+  const qLaserHit = glowSprite(0xfff0e0, 30, 0), qLaserHitR = glowSprite(0xff2410, 60, 0);
+  root.add(qLaserHit, qLaserHitR);
   const showLayer = (l: Layer, t: number, op: number, end = 1) => {
     l.me.visible = op > 0.004;
     l.m.uniforms.uTime.value = t;
@@ -1780,6 +1793,7 @@ export function createGilEaFx() {
     qAimed = false;
     hideLayers(qSpin);
     hideLayers(qBeam);
+    hideLayers(qLaser); qLaserHit.material.opacity = qLaserHitR.material.opacity = 0;
     hideLayers(tVortex);
     hideLayers(tGather);
     tipShock.visible = tipShock2.visible = false;
@@ -1872,6 +1886,7 @@ export function createGilEaFx() {
         hideCrater();
         hideLayers(qSpin);
         hideLayers(qBeam);
+        hideLayers(qLaser);
         updateBreak(g, t, dt);
         bolt.update(dt, cam);
         return;
@@ -2055,6 +2070,22 @@ export function createGilEaFx() {
         l.me.scale.set(W, W, bLen);
         showLayer(l, t, l.op * beamOn * (i === 1 ? 0.88 + Math.sin(t * 28) * 0.12 : 1), beamEnd);
       });
+      // laser raksasa: menyusul tepat di belakang kepala berkas, tebal konstan, menyala sepanjang hantaman & `hold`
+      {
+        const lk = aiming ? beamOn * Math.min(1, (ea.t - T2) / 0.18) : 0;
+        const lw = (struck ? 1 + Math.min(1, u * 3) * 0.25 : 0.55 + sp * 0.45) * (1 + Math.sin(t * 36) * 0.035);
+        qLaser.forEach((l, i) => {
+          if (lk <= 0.004) { l.me.visible = false; return; }
+          l.me.position.set(tipX, tipY, tipZ);
+          l.me.lookAt(gx, 0, gz);
+          const W = l.w * lw;
+          l.me.scale.set(W, W, bLen + 2);
+          showLayer(l, t, l.op * lk * (i === 2 ? 0.9 + Math.sin(t * 48) * 0.1 : 1), beamEnd);
+        });
+        const hk = struck ? lk : 0;
+        qLaserHit.position.set(gx, 3, gz); qLaserHit.material.opacity = 0.8 * hk * (0.85 + Math.sin(t * 30) * 0.15); qLaserHit.scale.setScalar(26 + Math.sin(t * 20) * 3);
+        qLaserHitR.position.set(gx, 6, gz); qLaserHitR.material.opacity = 0.35 * hk; qLaserHitR.scale.setScalar(60 + u * 30);
+      }
       const beamR = (f: number) =>
         7.5 * (struck ? 1 + u * 0.35 : 1) * (0.08 + 0.92 * Math.pow(f, 0.85));
       // gelombang kejut di ujung Ea saat Ea mulai melepaskan berkas
